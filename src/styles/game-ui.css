@@ -127,13 +127,13 @@
 /* ============================================================== */
 
 :root {
-  --login-cream: #f7f0e3;
-  --login-cream-soft: #fbf6ec;
-  --login-ink: #3a5a3a;
-  --login-ink-soft: #6d7a4f;
-  --login-leaf: #8fc98a;
-  --login-leaf-deep: #6da56b;
-  --login-warm: #d08a3e;
+  --login-cream: #0b1e2a;
+  --login-cream-soft: #091a25;
+  --login-ink: #f2f6f7;
+  --login-ink-soft: #9fb4bd;
+  --login-leaf: #f1c25b;
+  --login-leaf-deep: #d99f35;
+  --login-warm: #f6d16b;
   --login-error: #b3422a;
 }
 

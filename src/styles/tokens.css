@@ -39,18 +39,18 @@
 
 :root {
   /* Color system (cozy-fantasy spec §2) */
-  --forest-950: #18351f;
-  --forest-900: #23482a;
-  --forest-800: #315e37;
-  --forest-600: #5c824a;
-  --sage-300: #afc58c;
-  --cream-50: #fff9e8;
-  --cream-100: #f7ebcb;
-  --cream-200: #ead7a6;
-  --gold-400: #e7bc55;
-  --gold-500: #c99a32;
-  --brown-900: #49351f;
-  --brown-600: #80674b;
+  --forest-950: #06121b;
+  --forest-900: #091a25;
+  --forest-800: #0d2431;
+  --forest-600: #1c4a4c;
+  --sage-300: #9fb4bd;
+  --cream-50: #f2f6f7;
+  --cream-100: #dce7e9;
+  --cream-200: #b7cbd0;
+  --gold-400: #f1c25b;
+  --gold-500: #d99f35;
+  --brown-900: #f2f6f7;
+  --brown-600: #9fb4bd;
   --hp: #e85f57;
   --success: #6f9d58;
   /* Primary class resource bar (design/classes.md): one hue per resource so
