@@ -38,11 +38,13 @@ import { PlayerStatusCard } from "../ui/PlayerStatusCard.ts";
 import { LevelUpBanner } from "../ui/LevelUpBanner.ts";
 import { levelUpMoment } from "../ui/hud/progression.ts";
 import { sfx } from "../audio/sfx.ts";
+import type { CraftedItem, CraftingState, GearUpgraded } from "../types/CraftingTypes.ts";
 import {
   isNewerSnapshotSequence,
   isSnapshotForZone,
 } from "../net/snapshotOrdering.ts";
 import { toasts } from "../ui/ToastStack.ts";
+import type { NetDungeonCompleted, NetDungeonEntered } from "../net/GameSocket.ts";
 import { QuestLogPanel } from "../ui/QuestLogPanel.ts";
 import itemsJson from "../data/items.json" with { type: "json" };
 
@@ -147,6 +149,16 @@ export class NetworkSystem {
   /** The authenticated session landed in a different zone than the boot scene
    * (another tab moved the courier) — the scene should restart there. */
   onServerZoneRedirect: ((zoneId: string) => void) | null = null;
+  /** The server opened a run; the scene rebuilds on its instance id. */
+  onDungeonEntered: ((info: NetDungeonEntered) => void) | null = null;
+  /** The Den's boss fell and completion rewards were granted. */
+  onDungeonCompleted: ((info: NetDungeonCompleted) => void) | null = null;
+  /** Server recipe list with owned counts (crafting panel). */
+  onCraftingState: ((state: CraftingState) => void) | null = null;
+  /** A craft committed; the inventory update follows on the same socket. */
+  onCrafted: ((item: CraftedItem) => void) | null = null;
+  /** One gear instance gained a level. */
+  onGearUpgraded: ((item: GearUpgraded) => void) | null = null;
   /** The server refused a zone switch — the scene should return to `zoneId`
    * (the last zone the server confirmed) and show `message`. */
   onZoneJoinRejected: ((zoneId: string, message: string) => void) | null = null;
@@ -166,6 +178,8 @@ export class NetworkSystem {
   private latestSnapshotSequence = new Map<string, number>();
   /** Authoritative tile for this courier from the latest zone_state. */
   private selfPosition: { x: number; y: number } | null = null;
+  /** Movement root end from the last root combat event (server epoch ms). */
+  private rootedUntil = 0;
   /** Zone the server authenticated this session into (fresher than the
    * character-list snapshot used to pick the boot scene); cleared once a zone
    * has actually been joined. */
@@ -265,6 +279,26 @@ export class NetworkSystem {
     this.socket?.interact(targetId);
   }
 
+  /** Ask the server to open (or resume) the dungeon behind an entrance object. */
+  enterDungeon(targetId: string): void {
+    this.socket?.enterDungeon(targetId);
+  }
+
+  /** Fetch the recipe list for the open crafting panel. */
+  requestCraftingState(): void {
+    this.socket?.requestCraftingState();
+  }
+
+  /** Craft a recipe; the server re-checks station, level, materials and space. */
+  craft(recipeId: string): void {
+    this.socket?.craft(recipeId);
+  }
+
+  /** Raise one owned gear instance; the server re-checks ownership and costs. */
+  upgradeGear(itemInstanceId: number): void {
+    this.socket?.upgradeGear(itemInstanceId);
+  }
+
   /** Accept a quest offered by an NPC. */
   acceptQuest(questId: string): void {
     this.socket?.acceptQuest(questId);
@@ -312,6 +346,11 @@ export class NetworkSystem {
   /** Authoritative tile for this courier from the latest zone_state (join restore). */
   getSelfPosition(): { x: number; y: number } | null {
     return this.selfPosition;
+  }
+
+  /** True while a Charge Stomp root is active (movement only is blocked). */
+  isImmobilized(): boolean {
+    return Date.now() < this.rootedUntil;
   }
 
   /** Attack the monster with the given instance id (server validates all). */
@@ -590,6 +629,28 @@ export class NetworkSystem {
       toasts.show(lootToastText(items), "success");
       this.onLoot?.(sourceId, items);
     };
+    socket.callbacks.onDungeonEntered = (info) => {
+      // The instance id is a new zone for this session: join it before the
+      // scene rebuilds, so its zone_state is accepted as authoritative.
+      this.expectedZoneId = info.zoneId;
+      this.socket?.joinZone(info.zoneId);
+      this.onDungeonEntered?.(info);
+    };
+    socket.callbacks.onCraftingState = (state) => this.onCraftingState?.(state);
+    socket.callbacks.onCrafted = (item) => {
+      toasts.show(`${item.name} crafted`, "success");
+      this.onCrafted?.(item);
+    };
+    socket.callbacks.onGearUpgraded = (item) => {
+      toasts.show(`${item.name} upgraded to level ${item.gearLevel}`, "success");
+      this.onGearUpgraded?.(item);
+    };
+    socket.callbacks.onDungeonCompleted = (info) => {
+      this.statusCard?.setStatus({ stamps: info.stamps });
+      this.statusCard?.flashStamps();
+      toasts.show(`The Den is cleared · +${info.xp} XP · +${info.stampsGranted} Stamps`, "success");
+      this.onDungeonCompleted?.(info);
+    };
     socket.callbacks.onError = (code, message, requestType) => {
       if (
         requestType === "join_zone" &&
@@ -604,6 +665,7 @@ export class NetworkSystem {
       if (
         code === "MOVE_COLLISION" ||
         code === "MOVE_TELEPORT_DETECTED" ||
+        code === "IMMOBILIZED" ||
         code === "OUT_OF_RANGE" ||
         code === "COOLDOWN_ACTIVE"
       ) {
@@ -775,6 +837,10 @@ export class NetworkSystem {
       this.myHp = event.targetHp;
       this.renderHp();
       if (event.damage > 0) this.flashHurtVignette();
+      if (event.status?.kind === "root") {
+        this.rootedUntil = Math.max(this.rootedUntil, event.status.until);
+        this.statusCard?.setRooted(this.rootedUntil);
+      }
       if (event.outcome === "defeated") {
         this.myHp = 0;
         this.onPlayerDefeated?.();
@@ -785,6 +851,9 @@ export class NetworkSystem {
   private handleRespawn(info: NetRespawnInfo): void {
     this.myHp = info.hp;
     this.myMaxHp = info.maxHp;
+    // Defeat clears the server's root; mirror that on the HUD.
+    this.rootedUntil = 0;
+    this.statusCard?.setRooted(0);
     this.renderHp();
     this.onDefeat?.(info);
   }

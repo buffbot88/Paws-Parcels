@@ -1,6 +1,7 @@
 import { ZoneKeys } from "./GameConstants.ts";
 import cloverVillage from "../data/maps/clover-village.json" with { type: "json" };
 import happyValley from "../data/maps/happy-valley.json" with { type: "json" };
+import denOfTheGreatBoar from "../data/maps/den-of-the-great-boar.json" with { type: "json" };
 
 /** A tile-coordinate point on a map. */
 export interface MapPoint {
@@ -28,7 +29,11 @@ export type InteractableKind =
   | "quest-board"
   | "mailbox"
   | "shop"
-  | "sign";
+  | "sign"
+  /** A dungeon entrance: interacting asks the server to open a private run. */
+  | "dungeon"
+  /** The village crafting station: interacting opens the recipe panel. */
+  | "crafting-station";
 
 /** A static, interactable map object (design/world-map.md `object-*` entries). */
 export interface MapInteractable {
@@ -68,12 +73,25 @@ export interface MapData {
 export const MAP_DIMENSIONS: Readonly<Record<string, { width: number; height: number }>> = {
   [ZoneKeys.CloverVillage]: { width: 75, height: 75 },
   [ZoneKeys.HappyValley]: { width: 40, height: 26 },
+  [ZoneKeys.DenOfTheGreatBoar]: { width: 24, height: 18 },
 };
 
 /** Maps currently playable in the live game. */
 export const MAPS: Readonly<Record<string, MapData>> = {
   [ZoneKeys.CloverVillage]: cloverVillage as MapData,
   [ZoneKeys.HappyValley]: happyValley as MapData,
+  [ZoneKeys.DenOfTheGreatBoar]: denOfTheGreatBoar as MapData,
 };
 
 export const PLAYABLE_MAPS: Readonly<Record<string, MapData>> = MAPS;
+
+/** Instance ids are `<template>#run-<id>`; rendering always uses the template. */
+export function templateZoneId(zoneId: string): string {
+  const at = zoneId.indexOf("#run-");
+  return at === -1 ? zoneId : zoneId.slice(0, at);
+}
+
+/** Map data for a zone key or one of its run instances. */
+export function zoneMapFor(zoneId: string): MapData | undefined {
+  return PLAYABLE_MAPS[templateZoneId(zoneId)];
+}

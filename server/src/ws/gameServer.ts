@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { consumeWsToken } from "./tokenStore.ts";
 import { ZoneStore, type ZonePlayer } from "./zoneStore.ts";
 import { validateMoveIntent, moveIntervalMsForSpeed } from "./movement.ts";
+import { recordParcelTravel } from "../models/ParcelCondition.ts";
 import { MonsterStore, type MonsterPlayer } from "./monsterStore.ts";
 import { classCombatProfile, computeDamage, tileDistance, validateAttack } from "./combat.ts";
 import type { MonsterDefinitionRow } from "../models/Monster.ts";
@@ -14,6 +15,8 @@ import type { EquipmentMutationResult, InventoryState } from "../models/Equipmen
 import { logger } from "../middleware/logger.ts";
 import { server as serverConfig } from "../config/index.ts";
 import { getGameplayRates } from "../models/GameplayRates.ts";
+import { GEAR_UPGRADES, recipeById, type CraftResult, type GearUpgradeResult } from "../models/Crafting.ts";
+import type { CraftedItem, CraftingState, GearUpgraded } from "../../../src/types/CraftingTypes.ts";
 import { normalizeAppearance, type Appearance } from "../../../src/game/appearance.ts";
 import { toClassKey } from "../../../src/game/classStats.ts";
 
@@ -68,6 +71,29 @@ export interface SocketLike {
   close(): void;
 }
 
+import { parseInstanceId } from "./instanceId.ts";
+
+/** Empty dungeon instances are released after this long (design/dungeons.md §2). */
+const DEFAULT_INSTANCE_IDLE_MS = 5 * 60 * 1000;
+
+/** Result of asking the server to open (or resume) a dungeon behind an entrance. */
+export interface DungeonEntryOutcome {
+  ok: boolean;
+  reason?: string;
+  runId?: number;
+  instanceZoneId?: string;
+  templateKey?: string;
+}
+
+/** Completion payload sent to the killer when a dungeon boss falls. */
+export interface DungeonCompletionPayload {
+  runId: number;
+  stamps: number;
+  stampsGranted: number;
+  xp: number;
+  progression: QuestProgression | null;
+}
+
 export interface GameServerDeps {
   loadCharacter: (characterId: number) => Promise<CharacterSession | null>;
   getZoneData: (zoneId: string) => ZoneData | null;
@@ -105,6 +131,12 @@ export interface GameServerDeps {
   recordMonsterDefeat?: (characterId: number, monsterKey: string) => Promise<Extract<QuestMutationResult, { ok: true }> | null>;
   getQuestInventory?: (characterId: number) => QuestInventoryItem[];
   getInventoryState?: (characterId: number) => InventoryState;
+  /** Recipe list with owned/required counts; null for an unknown character. */
+  getCraftingState?: (characterId: number) => CraftingState | null;
+  /** Server-authoritative craft. Station range is checked by the socket layer. */
+  craftRecipe?: (characterId: number, recipeId: string) => CraftResult;
+  /** Server-authoritative gear upgrade, keyed by the owned item instance. */
+  upgradeGear?: (characterId: number, itemInstanceId: number) => GearUpgradeResult;
   moveInventoryItem?: (characterId: number, itemInstanceId: number, targetSlot: number) => EquipmentMutationResult;
   equipItem?: (characterId: number, itemInstanceId: number, requestedSlot?: string) => EquipmentMutationResult;
   unequipItem?: (characterId: number, slot: string) => EquipmentMutationResult;
@@ -112,6 +144,20 @@ export interface GameServerDeps {
   getObjectPosition?: (objectId: string, zoneId: string) => { x: number; y: number } | null;
   /** Reset fragile tutorial parcels when a courier is defeated. */
   resetFragileDeliveriesOnDefeat?: (characterId: number) => string[];
+  /** The character's live dungeon run (owner + instance id), or null. */
+  getDungeonRun?: (characterId: number) => { runId: number; instanceZoneId: string } | null;
+  /** Close out a run whose instance was destroyed after the idle window. */
+  endDungeonRun?: (runId: number, state: "destroyed" | "failed") => void;
+  /** Idle window before an empty instance is destroyed (tests shrink it). */
+  instanceIdleMs?: number;
+  /** Gate + run creation for an entrance object (DB); omitted in isolated tests. */
+  enterDungeon?: (characterId: number, entranceId: string) => Promise<DungeonEntryOutcome>;
+  /** Boss defeat → complete the run and grant rewards; null when not a boss. */
+  finishDungeonRun?: (
+    runId: number,
+    killerId: number,
+    defKey: string,
+  ) => Promise<DungeonCompletionPayload | null>;
   tickMs?: number;
   graceMs?: number;
   tilesPerSecond?: number;
@@ -154,6 +200,9 @@ export class GameServer {
   private minMoveIntervalMs: number;
   private persistIntervalMs: number;
   private snapshotSequences = new Map<string, number>();
+  /** Instance zone id → run + when it first became empty (idle cleanup). */
+  private instanceIdle = new Map<string, { runId: number; emptySince: number }>();
+  private instanceIdleMs: number;
 
   constructor(private deps: GameServerDeps) {
     this.tickMs = deps.tickMs ?? DEFAULT_TICK_MS;
@@ -162,6 +211,7 @@ export class GameServer {
       deps.minMoveIntervalMs ??
       moveIntervalMsForSpeed(deps.tilesPerSecond ?? DEFAULT_TILES_PER_SEC);
     this.persistIntervalMs = deps.persistIntervalMs ?? DEFAULT_PERSIST_INTERVAL_MS;
+    this.instanceIdleMs = deps.instanceIdleMs ?? DEFAULT_INSTANCE_IDLE_MS;
   }
 
   /** Attach to an HTTP server and start the snapshot tick. */
@@ -209,7 +259,10 @@ export class GameServer {
     const counts: Record<string, number> = {};
     for (const zoneId of this.zones.zoneIds()) {
       const connected = this.zones.players(zoneId).filter((p) => p.connected).length;
-      if (connected > 0) counts[zoneId] = connected;
+      if (connected === 0) continue;
+      // Instances roll up under their template so ops never see run ids.
+      const key = parseInstanceId(zoneId)?.templateId ?? zoneId;
+      counts[key] = (counts[key] ?? 0) + connected;
     }
     return counts;
   }
@@ -357,6 +410,33 @@ export class GameServer {
         });
       }
     }
+    this.sweepIdleInstances(now);
+  }
+
+  /**
+   * Destroy dungeon instances that have had nobody connected for the idle
+   * window (design/dungeons.md §2 step 6). Presence is memory-only, so the
+   * window is tracked here rather than in `dungeon_runs`.
+   */
+  private sweepIdleInstances(now: number): void {
+    for (const [zoneId, state] of [...this.instanceIdle]) {
+      const connected = this.zones.players(zoneId).filter((p) => p.connected).length;
+      if (connected > 0) {
+        this.instanceIdle.set(zoneId, { runId: state.runId, emptySince: 0 });
+        continue;
+      }
+      if (state.emptySince === 0) {
+        this.instanceIdle.set(zoneId, { runId: state.runId, emptySince: now });
+        continue;
+      }
+      if (now - state.emptySince < this.instanceIdleMs) continue;
+      for (const player of this.zones.players(zoneId)) this.zones.leave(zoneId, player.characterId);
+      this.monsters.removeZone(zoneId);
+      this.snapshotSequences.delete(zoneId);
+      this.instanceIdle.delete(zoneId);
+      this.deps.endDungeonRun?.(state.runId, "destroyed");
+      logger.info("Dungeon instance destroyed after idle window", { zoneId, runId: state.runId });
+    }
   }
 
   /** Advance monster AI for a zone and broadcast their state + hits. */
@@ -450,6 +530,9 @@ export class GameServer {
       case "interact":
         await this.handleInteract(session, msg);
         return;
+      case "enter_dungeon":
+        await this.handleEnterDungeon(session, msg);
+        return;
       case "accept_quest":
         await this.handleAcceptQuest(session, msg);
         return;
@@ -467,6 +550,15 @@ export class GameServer {
         return;
       case "request_inventory":
         this.handleRequestInventory(session);
+        return;
+      case "craft_state":
+        this.handleCraftState(session);
+        return;
+      case "craft":
+        await this.handleCraft(session, msg);
+        return;
+      case "upgrade_gear":
+        await this.handleUpgradeGear(session, msg);
         return;
       case "zone_chat":
         this.handleZoneChat(session, msg);
@@ -555,6 +647,19 @@ export class GameServer {
       return;
     }
 
+    // Dungeon instances are private: a join is legal only for the run's owner,
+    // and the id must be exactly the one bound to their live run. Checked here
+    // rather than trusting the client, so guessing an instance id gets nowhere.
+    const instance = parseInstanceId(zoneId);
+    if (instance !== null && instance.runId !== null) {
+      const run = this.deps.getDungeonRun?.(characterId) ?? null;
+      if (run === null || run.instanceZoneId !== zoneId) {
+        this.sendError(session, "DUNGEON_LOCKED", "That dungeon run is not yours", "join_zone");
+        return;
+      }
+      this.instanceIdle.set(zoneId, { runId: instance.runId, emptySince: 0 });
+    }
+
     const character = await this.deps.loadCharacter(characterId);
     if (character === null) {
       this.sendError(session, "INVALID_TOKEN", "Character no longer exists");
@@ -574,23 +679,29 @@ export class GameServer {
     // deleted zone can never strand a player.
     let pos: { x: number; y: number };
     if (origin.zoneId !== zoneId) {
-      const current = this.deps.getZoneData(origin.zoneId);
-      const via = current?.transitions.find(
-        (t) => t.toZone === zoneId && tileDistance(origin.pos, t) <= TRANSITION_REACH_TILES,
-      );
-      if (current !== null && via === undefined) {
-        this.sendError(
-          session,
-          "ZONE_UNREACHABLE",
-          `Zone "${zoneId}" is not reachable from your position in "${origin.zoneId}"`,
-          "join_zone",
+      if (instance !== null && instance.runId !== null) {
+        // Dungeon entry is authorised by the ownership check above, not by a map
+        // transition; every run starts at the template's spawn tile.
+        pos = { ...zone.spawn };
+      } else {
+        const current = this.deps.getZoneData(origin.zoneId);
+        const via = current?.transitions.find(
+          (t) => t.toZone === zoneId && tileDistance(origin.pos, t) <= TRANSITION_REACH_TILES,
         );
-        return;
+        if (current !== null && via === undefined) {
+          this.sendError(
+            session,
+            "ZONE_UNREACHABLE",
+            `Zone "${zoneId}" is not reachable from your position in "${origin.zoneId}"`,
+            "join_zone",
+          );
+          return;
+        }
+        const arrival = via?.spawn;
+        pos = arrival !== undefined && zone.isWalkable(arrival.x, arrival.y)
+          ? { ...arrival }
+          : { ...zone.spawn };
       }
-      const arrival = via?.spawn;
-      pos = arrival !== undefined && zone.isWalkable(arrival.x, arrival.y)
-        ? { ...arrival }
-        : { ...zone.spawn };
     } else {
       // A world resize can leave stale saved positions on colliding tiles —
       // snap to the zone spawn instead of trusting the DB blindly.
@@ -630,6 +741,8 @@ export class GameServer {
       existing.classKey = character.classKey;
       existing.dirty = false;
       existing.lastPersistAt = Date.now();
+      // A reconnect is a fresh physical state; the root is memory-only.
+      existing.rootedUntil = 0;
     } else {
       const now = Date.now();
       const player: ZonePlayer = {
@@ -655,6 +768,7 @@ export class GameServer {
         critMultiplier: character.critMultiplier,
         lastAttackAt: 0,
         invulnUntil: now,
+        rootedUntil: 0,
       };
       this.zones.join(zoneId, player);
       this.broadcast(zoneId, {
@@ -718,6 +832,49 @@ export class GameServer {
     }
   }
 
+  /**
+   * Enter a dungeon from a shared-world entrance. The gate (level/rank), run
+   * creation and instance id are resolved server-side; the client only names
+   * the object it is standing beside, never a template or run id.
+   */
+  private async handleEnterDungeon(session: Session, msg: Record<string, unknown>): Promise<void> {
+    if (!this.requireAuth(session)) return;
+    const characterId = session.characterId as number;
+    const zoneId = session.zoneId;
+    const entranceId = typeof msg.targetId === "string" ? msg.targetId : "";
+    if (zoneId === null || entranceId === "") {
+      this.sendError(session, "NOT_IN_ZONE", "join_zone before entering a dungeon", "enter_dungeon");
+      return;
+    }
+    const instance = parseInstanceId(zoneId);
+    if (instance !== null && instance.runId !== null) {
+      this.sendError(session, "DUNGEON_ALREADY_ACTIVE", "You are already inside a dungeon", "enter_dungeon");
+      return;
+    }
+    const player = this.zones.get(zoneId, characterId);
+    const entrance = this.deps.getObjectPosition?.(entranceId, zoneId) ?? null;
+    if (player === null || entrance === null || tileDistance(player.pos, entrance) > 2) {
+      this.sendError(session, "OUT_OF_RANGE", "Stand at the dungeon entrance to enter", "enter_dungeon");
+      return;
+    }
+    if (this.deps.enterDungeon === undefined) {
+      this.sendError(session, "DUNGEON_UNKNOWN", "Dungeons are not available", "enter_dungeon");
+      return;
+    }
+    const outcome = await this.deps.enterDungeon(characterId, entranceId);
+    if (!outcome.ok || outcome.instanceZoneId === undefined || outcome.templateKey === undefined) {
+      this.sendError(session, outcome.reason ?? "DUNGEON_UNKNOWN", "The Den will not open for you yet", "enter_dungeon");
+      return;
+    }
+    // The client joins the instance id next; ownership is re-checked on join_zone.
+    session.socket.send({
+      type: "dungeon_entered",
+      runId: outcome.runId ?? null,
+      zoneId: outcome.instanceZoneId,
+      templateKey: outcome.templateKey,
+    });
+  }
+
   private async handleSearchQuest(session: Session, msg: Record<string, unknown>): Promise<void> {
     if (!this.requireAuth(session)) return;
     const characterId = session.characterId;
@@ -749,6 +906,122 @@ export class GameServer {
       return;
     }
     this.sendInventoryState(session, this.deps.getInventoryState(characterId));
+  }
+
+  private handleCraftState(session: Session): void {
+    if (!this.requireAuth(session)) return;
+    const characterId = session.characterId;
+    if (characterId === null || this.deps.getCraftingState === undefined) {
+      this.sendError(session, "INTERNAL_ERROR", "Crafting service is unavailable", "craft_state");
+      return;
+    }
+    const state = this.deps.getCraftingState(characterId);
+    if (state === null) {
+      this.sendError(session, "CHARACTER_NOT_FOUND", "Character no longer exists", "craft_state");
+      return;
+    }
+    session.socket.send({ type: "crafting_state", ...state });
+  }
+
+  /**
+   * The client sends only a recipe id. The station id comes from the recipe,
+   * the tile from the server's map registry, and the distance from the
+   * authoritative player position — never from the client.
+   */
+  private async handleCraft(session: Session, msg: Record<string, unknown>): Promise<void> {
+    if (!this.requireAuth(session)) return;
+    const zoneId = session.zoneId;
+    const characterId = session.characterId;
+    if (zoneId === null || characterId === null) {
+      this.sendError(session, "NOT_IN_ZONE", "join_zone before craft", "craft");
+      return;
+    }
+    const recipeId = typeof msg.recipeId === "string" ? msg.recipeId : "";
+    const recipe = recipeById(recipeId);
+    if (recipe === null) {
+      this.sendError(session, "RECIPE_UNKNOWN", "That recipe does not exist", "craft");
+      return;
+    }
+    const station = this.deps.getObjectPosition?.(recipe.station, zoneId) ?? null;
+    const player = this.zones.get(zoneId, characterId);
+    if (station === null || player === null || tileDistance(player.pos, station) > 2) {
+      this.sendError(session, "NOT_AT_STATION", "Stand beside the crafting station", "craft");
+      return;
+    }
+    if (this.deps.craftRecipe === undefined) {
+      this.sendError(session, "INTERNAL_ERROR", "Crafting service is unavailable", "craft");
+      return;
+    }
+    const result = await this.deps.craftRecipe(characterId, recipeId);
+    if (!result.ok) {
+      // Refresh the panel on rejection too, so a stale Craft button cannot stay
+      // disabled after the server refuses (missing material, no slot, …).
+      const refreshed = this.deps.getCraftingState?.(characterId) ?? null;
+      if (refreshed !== null) session.socket.send({ type: "crafting_state", ...refreshed });
+      this.sendError(session, result.reason, "Craft rejected", "craft");
+      return;
+    }
+    this.sendInventoryState(session, result.inventory, result.message);
+    const crafted = result.inventory.items.find((item) => item.itemKey === recipe.output.key);
+    const ack: CraftedItem = {
+      recipeId,
+      itemKey: recipe.output.key,
+      name: crafted?.name ?? recipe.output.key,
+      quantity: recipe.output.quantity,
+      stamps: result.inventory.stamps,
+    };
+    session.socket.send({ type: "crafted", ...ack });
+    const state = this.deps.getCraftingState?.(characterId) ?? null;
+    if (state !== null) session.socket.send({ type: "crafting_state", ...state });
+  }
+
+  /** Upgrade one owned gear instance beside the station. */
+  private async handleUpgradeGear(session: Session, msg: Record<string, unknown>): Promise<void> {
+    if (!this.requireAuth(session)) return;
+    const zoneId = session.zoneId;
+    const characterId = session.characterId;
+    if (zoneId === null || characterId === null) {
+      this.sendError(session, "NOT_IN_ZONE", "join_zone before upgrade", "upgrade_gear");
+      return;
+    }
+    const itemInstanceId = Number(msg.itemInstanceId);
+    if (!Number.isInteger(itemInstanceId) || itemInstanceId <= 0) {
+      this.sendError(session, "GEAR_NOT_OWNED", "Choose an owned gear item", "upgrade_gear");
+      return;
+    }
+    const rule = GEAR_UPGRADES[0];
+    const station = rule === undefined ? null : this.deps.getObjectPosition?.(rule.station, zoneId) ?? null;
+    const player = this.zones.get(zoneId, characterId);
+    if (station === null || player === null || tileDistance(player.pos, station) > 2) {
+      this.sendError(session, "NOT_AT_STATION", "Stand beside the crafting station", "upgrade_gear");
+      return;
+    }
+    if (this.deps.upgradeGear === undefined) {
+      this.sendError(session, "INTERNAL_ERROR", "Crafting service is unavailable", "upgrade_gear");
+      return;
+    }
+    const result = await this.deps.upgradeGear(characterId, itemInstanceId);
+    if (!result.ok) {
+      const refreshed = this.deps.getCraftingState?.(characterId) ?? null;
+      if (refreshed !== null) session.socket.send({ type: "crafting_state", ...refreshed });
+      this.sendError(session, result.reason, "Upgrade rejected", "upgrade_gear");
+      return;
+    }
+    // A level on equipped gear changes live combat stats; refresh the session
+    // before the client sees the new inventory.
+    await this.refreshSessionStats(session);
+    this.sendInventoryState(session, result.inventory, result.message);
+    const upgraded = result.inventory.items.find((item) => item.itemInstanceId === itemInstanceId);
+    const ack: GearUpgraded = {
+      itemInstanceId,
+      itemKey: upgraded?.itemKey ?? "",
+      name: upgraded?.name ?? "Gear",
+      gearLevel: result.gearLevel,
+      itemStats: upgraded?.itemStats ?? {},
+    };
+    session.socket.send({ type: "gear_upgraded", ...ack });
+    const state = this.deps.getCraftingState?.(characterId) ?? null;
+    if (state !== null) session.socket.send({ type: "crafting_state", ...state });
   }
 
   private handleMoveItem(session: Session, msg: Record<string, unknown>): void {
@@ -888,8 +1161,11 @@ export class GameServer {
     if (this.monsters.monsters(zoneId).length > 0) return;
     const zone = this.deps.getZoneData(zoneId);
     if (zone === null || zone.monsterSpawns.length === 0) return;
+    // Instances share their template's monster catalog but keep their own
+    // spawned instances (the store is keyed by the full instance id).
+    const templateKey = parseInstanceId(zoneId)?.templateId ?? zoneId;
     const defs =
-      (await this.deps.getMonsterDefinitions?.(zoneId)) ?? [];
+      (await this.deps.getMonsterDefinitions?.(templateKey)) ?? [];
     this.monsters.seed(zoneId, zone.monsterSpawns, defs);
   }
 
@@ -907,6 +1183,11 @@ export class GameServer {
     const player = this.zones.get(zoneId, characterId);
     if (player === null || !player.connected) {
       this.sendError(session, "NOT_IN_ZONE", "Character is not in this zone", "move_intent");
+      return;
+    }
+    if (player.rootedUntil > Date.now()) {
+      // Root blocks movement only: attacks, interactions and chat still work.
+      this.sendError(session, "IMMOBILIZED", "Rooted — you cannot move yet", "move_intent");
       return;
     }
     const zone = this.deps.getZoneData(zoneId);
@@ -932,6 +1213,8 @@ export class GameServer {
     player.pos = verdict.to;
     player.lastMoveAt = Date.now();
     player.dirty = true; // mark for the periodic DB flush
+    // One accepted step is one worn tile — the client never reports distance.
+    recordParcelTravel(characterId);
     // No direct reply — the tick broadcasts the authoritative snapshot.
   }
 
@@ -1117,28 +1400,63 @@ export class GameServer {
       const session = this.findSession(killerId);
       if (progress !== null && session !== null) this.sendQuestMutation(session, progress, "progress");
     }
+    // A boss kill inside a run closes the run and pays completion rewards.
+    // The dependency decides what counts as a boss; other kills return null.
+    const run = parseInstanceId(zoneId);
+    if (run !== null && run.runId !== null && this.deps.finishDungeonRun !== undefined) {
+      try {
+        const completion = await this.deps.finishDungeonRun(run.runId, killerId, defKey);
+        const session = this.findSession(killerId);
+        if (completion !== null && session !== null) {
+          session.socket.send({
+            type: "dungeon_completed",
+            runId: completion.runId,
+            stamps: completion.stamps,
+            stampsGranted: completion.stampsGranted,
+            xp: completion.xp,
+            progression: completion.progression,
+          });
+        }
+      } catch (err) {
+        logger.warn("finishDungeonRun failed", { runId: run.runId, killerId, error: String(err) });
+      }
+    }
   }
 
   /** Apply a monster's hit to a player; handle defeat + respawn. */
   private applyMonsterAttack(
     zoneId: string,
-    event: { monsterId: string; playerId: number; damage: number; crit: boolean },
+    event: {
+      monsterId: string;
+      playerId: number;
+      damage: number;
+      crit: boolean;
+      ability?: string;
+      status?: { kind: "root"; durationMs: number };
+    },
     now: number,
   ): void {
     const player = this.zones.get(zoneId, event.playerId);
     if (player === null || !player.connected) return;
     if (player.invulnUntil > now) return;
+    if (event.status?.kind === "root") {
+      // Refresh, never stack or shorten: the later expiry wins.
+      player.rootedUntil = Math.max(player.rootedUntil, now + event.status.durationMs);
+    }
     player.hp = Math.max(0, player.hp - event.damage);
     this.broadcast(zoneId, {
       type: "combat_event",
       instigatorId: event.monsterId,
       targetId: event.playerId,
-      ability: "monster_attack",
+      ability: event.ability ?? "monster_attack",
       damage: event.damage,
       targetHp: player.hp,
       targetMaxHp: player.maxHp,
       outcome: player.hp <= 0 ? "defeated" : "hit",
       resourceCost: {},
+      ...(event.status === undefined
+        ? {}
+        : { status: { kind: event.status.kind, until: now + event.status.durationMs } }),
     });
     if (player.hp <= 0) {
       this.defeatPlayer(zoneId, player, now);
@@ -1150,6 +1468,29 @@ export class GameServer {
    * (design/combat.md §3 — no item/XP loss). Persist HP best-effort.
    */
   private defeatPlayer(zoneId: string, player: ZonePlayer, now: number): void {
+    // Defeat clears any root, so respawn is never spent standing still.
+    player.rootedUntil = 0;
+    const instance = parseInstanceId(zoneId);
+    if (instance !== null && instance.runId !== null) {
+      const run = this.deps.getDungeonRun?.(player.characterId) ?? null;
+      if (run !== null && run.instanceZoneId === zoneId) {
+        // Defeat inside a run costs time, never progress (dungeons.md §5):
+        // revive at the instance spawn with full HP and keep the run open.
+        player.hp = player.maxHp;
+        player.invulnUntil = now + DEFEAT_INVULN_MS;
+        player.pos = { ...(this.deps.getZoneData(zoneId)?.spawn ?? player.pos) };
+        this.persistHp(player.characterId, player.hp, player.maxHp);
+        void this.persist(player.characterId, zoneId, player.pos);
+        this.findSession(player.characterId)?.socket.send({
+          type: "player_respawned",
+          zoneId,
+          pos: { ...player.pos },
+          hp: player.hp,
+          maxHp: player.maxHp,
+        });
+        return;
+      }
+    }
     const resetFragile = this.deps.resetFragileDeliveriesOnDefeat?.(player.characterId) ?? [];
     if (resetFragile.length > 0) {
       this.findSession(player.characterId)?.socket.send({

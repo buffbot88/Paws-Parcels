@@ -70,7 +70,7 @@
   (the shipping renderer frames the courier below centre and leads the walk, measured by
   projecting through the live camera's own matrices). Whether the frame *looks* right — the
   billboard read at a 3/4 angle, camera feel, depth cues — is
-  `REQUIRES SEELLE/BROWSER VERIFICATION`; `artifacts/playwright/render-3d.png` and the
+  `REQUIRES BROWSER VERIFICATION`; `artifacts/playwright/render-3d.png` and the
   `artifacts/visual-baseline/` framings are the captures to judge it from.
 - **Status:** ✅ built for Clover Village and Happy Valley (2026-09-22).
 
@@ -129,7 +129,7 @@
   0.6 tiles while walking north and west, and unwinds to the idle bias when the key
   is released). Whether the courier sits at the right height in the frame, and
   whether the lead reads as anticipation rather than lag, is
-  `REQUIRES SEELLE/BROWSER VERIFICATION` — the numbers are small on purpose.
+  `REQUIRES BROWSER VERIFICATION` — the numbers are small on purpose.
 
 ### Prop size bands — one scale convention, in tiles
 - **Decision:** Every placed prop declares an intended rendered height **in tiles**,
@@ -155,7 +155,7 @@
   against the village's 5.4); no single zone's audit can catch that, and it is left as a
   deliberate choice rather than silently rescaled.
 - **Status:** ✅ built (Pass 3). Final judgement of how the sizes *look* is
-  `REQUIRES SEELLE/BROWSER VERIFICATION`.
+  `REQUIRES BROWSER VERIFICATION`.
 
 ### Composition bands — deliberate density instead of even scatter
 - **Decision:** The scattered layers (canopy, grass islands) draw their odds from a
@@ -207,7 +207,7 @@
 - **Consequences:** Adding a prop means adding a sizing row (`propSizing.ts`), which then
   supplies its shadow automatically. The courier's shadow image keeps its own offset and
   now agrees in direction.
-- **Status:** ✅ built (Pass 6). Appearance is `REQUIRES SEELLE/BROWSER VERIFICATION`.
+- **Status:** ✅ built (Pass 6). Appearance is `REQUIRES BROWSER VERIFICATION`.
 
 ### One size rule for the cast, measured by its figures
 - **Decision:** The tile-based size convention now covers entities, not just props.
@@ -236,7 +236,7 @@
   48px tile the courier's feet land ~5px above the tile's bottom edge while a villager's
   land on it and a monster's sink ~4px below. Correcting that moves sprites relative to
   their collision bodies, which is a feel change, so it is recorded rather than done.
-  Whether the new sizes read right on screen is `REQUIRES SEELLE/BROWSER VERIFICATION`.
+  Whether the new sizes read right on screen is `REQUIRES BROWSER VERIFICATION`.
 - **Status:** ✅ built.
 
 ### Plan properties are reviewed as images, not as screenshots
@@ -260,7 +260,7 @@
   not handle. Panels also record what the plan *planned* against what a zone can actually
   *draw* — the valley authors no canopy or fringe art, so it plans 88 pieces and draws
   none, which is a zone choice made visible rather than a silent gap.
-  Judging whether any of it looks good remains `REQUIRES SEELLE/BROWSER VERIFICATION`.
+  Judging whether any of it looks good remains `REQUIRES BROWSER VERIFICATION`.
 - **Status:** ✅ built.
 
 ### Composition intent lives in per-zone JSON, not in tuning constants
@@ -304,7 +304,7 @@
   0.304 / 0.363 pieces per *woodland* tile, against a spacing floor that caps the dense band
   at 0.39), but the ratio is now the packing ratio rather than the odds ratio. Whether the
   authored clearings and thickets read the way they were meant to is
-  `REQUIRES SEELLE/BROWSER VERIFICATION`; the wiring is not.
+  `REQUIRES BROWSER VERIFICATION`; the wiring is not.
 - **Status:** ✅ built (`tests/data/composition-plan.test.ts` 25 cases: defaults, full parse,
   error collection, region paint order and tile-centre sampling, radii and spread rejection,
   every `validateComposition` rule, and the shipped plans including the cross-check that the
@@ -337,7 +337,7 @@
   action and closes on Escape; `tests/e2e/support/harness.ts` now drives the merged menu, so
   every spec that boots a fresh courier exercises it). Whether the merged menu reads as well
   as it should — panel width, the ellipsised account name, roster scrolling — is
-  `REQUIRES SEELLE/BROWSER VERIFICATION`.
+  `REQUIRES BROWSER VERIFICATION`.
 
 ### The inventory control is icon-only
 - **Decision:** The bottom-right inventory control is **just its icon**: a circular cream
@@ -358,7 +358,7 @@
 - **Status:** ✅ built (`tests/e2e/inventory.spec.ts` pins the control as icon-only: empty
   text, exactly one SVG child, `aria-label`, `title="Inventory - I"`, and a square box — then
   still opens the profile panel). Whether it *looks* like the right satchel at HUD scale is
-  `REQUIRES SEELLE/BROWSER VERIFICATION`.
+  `REQUIRES BROWSER VERIFICATION`.
 
 ### The bottom-left is a column: quest tracker above village chat
 - **Decision:** Panels that stack get a **column**: `hudColumn("bottom-left")` in
@@ -384,7 +384,7 @@
   `aria-expanded="false"`, the tab click restores the card, and the tracker and chat share a
   left edge with the tracker entirely above the chat). Whether the stacked column reads
   better than the old right-edge placement — and whether a collapsed tab is enough of a
-  cue — is `REQUIRES SEELLE/BROWSER VERIFICATION`.
+  cue — is `REQUIRES BROWSER VERIFICATION`.
 
 ### The status card is half the size and carries the class resource
 - **Decision:** The player status card is **121px wide at HUD scale — half the 242px it
@@ -414,7 +414,7 @@
   that width; `tests/data/class-parity.test.ts` pins the resource table to `classes.json`, and
   `tests/systems/network-hud-lifecycle.test.ts` that the card adopts it on mount). Whether a
   121px card is still legible, and whether greyed stamps read as "not yet" rather than "broken",
-  is `REQUIRES SEELLE/BROWSER VERIFICATION`.
+  is `REQUIRES BROWSER VERIFICATION`.
 
 ---
 

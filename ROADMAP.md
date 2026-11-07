@@ -28,7 +28,9 @@ server app, SQLite migrations, health check, ASHAT Hub OIDC auth, account + char
 data models, character list/create/classes endpoints), Phase 2 (**Multiplayer
 Village** — WebSocket presence + movement sync, courier desk), and Phase 3 (**Classes
 and Combat** — Happy Valley open-world monster map, server-authoritative combat loop)
-are complete. Next up: **Phase 5 — Inventory and Courier Equipment**. Phase 4A's tutorial circuit and the Phase 4B village side-quest slice are now implemented before broader Happy Valley progression.
+are complete, along with Phase 4A's tutorial circuit, the Phase 4B village side-quest slice, and
+**Phase 5 — Inventory and Courier Equipment** (closed 2026-11-07). Next up: **Phase 6 — First
+Dungeon and Crafting**.
 
 ---
 
@@ -138,19 +140,26 @@ Goal: add optional local errands and friendship-gated stories before opening bro
 - Kill-count (`defeat`) and multi-stop (`additionalStops`) objectives, server-validated
 - Safe Roads Through Happy Valley, Lumi's Moonlight Survey, Moss burrow-defence quests; legacy errands shipped with dialogue and item sources (32 shipped quests)
 - Quest log, NPC quest markers, compass routing, toasts + `xp_gained`, keybind help, settings panel
-- 3D damage numbers/attack effects, hit flash, defeat puff, fog, ambient particles (REQUIRES SEELLE/BROWSER VERIFICATION)
+- 3D damage numbers/attack effects, hit flash, defeat puff, fog, ambient particles (REQUIRES BROWSER VERIFICATION)
 
-### Phase 5 — Inventory and Equipment 🔄
+### Phase 5 — Inventory and Equipment ✅ (2026-11-07)
 Goal: server-authoritative inventory + equipment with gear stats.
 
-Initial vertical slice implemented:
+Implemented:
 - JSON-authored equipment definitions and six gear slots
 - Ownership/lock/class/level validation for inventory transactions
 - Equip, unequip, move, and request-inventory WebSocket actions
 - Derived combat and courier effects, including satchel capacity and movement
 - Append-only audit events for item grants and equipment transactions
 
-Remaining polish: weather-system integration and deeper navigation/parcel-condition rules.
+Parcel condition is now real: integrity wears per server-accepted tile (normal 0.25, urgent
+0.35, fragile 0.75), `navigationBonus` shortens the charged route, `fragileProtection`
+cushions fragile parcels, and delivery quality (pristine/good/worn/damaged) scales Stamps
+and XP by 1/0.9/0.7/0.5.
+
+Weather-system integration (designed in `design/weather.md`) is **descoped from Phase 5** as of
+2026-11-07: the design stays proposed and unbuilt, and it moves to the Phase 7 content slate.
+The Phase 5 gate — inventory and equipment owned, validated, and audited server-side — is met.
 
 ### Admin Control Panel — Foundation + Player Tools ✅ (new)
 Goal: internal management surface for operating the live game (spec: "Admin Control Panel — UI/UX Design Specification", phases 1–2 of 7).
@@ -179,6 +188,9 @@ Deferred to later admin phases: mob/drop/NPC/quest/dialogue editors, draft→rev
 ### Phase 6 — First Dungeon and Crafting
 Goal: instanced dungeon + crafting station with recipes.
 
+Plan: [`design/phase6-plan.md`](design/phase6-plan.md) — approved 2026-11-07, with D3
+revised to include a minimal status-effect system; Slice A is built.
+
 ### Phase 7 — 2.5D Presentation and Content
 Goal: sprites, depth sorting, animations, audio.
 
@@ -205,7 +217,7 @@ Summary of phases:
 - **Phase 4A:** Clover Village Tutorial Quest Chain — ✅ complete
 - **Phase 4B:** Village Side Quests — ✅ complete (initial slice)
 - **JSON content migration:** Items, classes, monsters, loot tables, zones, and skills — ✅ complete
-- **Phase 5:** Inventory and Equipment — 🔄 vertical slice in progress
+- **Phase 5:** Inventory and Equipment — ✅ complete (weather descoped to Phase 7)
 - **Admin Control Panel (Phases 1–2):** Foundation + Player Tools — ✅ complete (see §2); Roles & Permissions + session hardening — ✅ complete
 - **Phase 6:** First Dungeon and Crafting
 - **Phase 7:** 2.5D Presentation and Content
@@ -219,7 +231,7 @@ Summary of phases:
 - **More monsters:** Shades, Sprites, Fungal Golems
 - **More dungeon encounters**
 - **Abilities at levels 5, 10, 15**
-- **Status effects** (poison, slow, daze)
+- **More status effects** beyond the Phase 6 boss root (poison, slow, daze)
 - **Consumables** (potions, food buffs)
 - **Cosmetic equipment + dyes**
 - **PvP dueling** (opt-in only)

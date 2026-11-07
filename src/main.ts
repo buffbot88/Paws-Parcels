@@ -6,6 +6,7 @@ import "./styles/primitives.css";
 // layers so every panel is positioned before its component mounts.
 import "./styles/hud.css";
 import "./styles/game-ui.css";
+import "./styles/home.css";
 import { initClientUpdateMonitor } from "./clientUpdate.ts";
 import { gameConfig } from "./game/GameConfig.ts";
 import { initErrorLogging } from "./game/ErrorLog.ts";
@@ -49,6 +50,31 @@ type GameWindow = Window & {
 };
 
 const win = window as GameWindow;
+
+/** The home page is the public root; the game is the explicit Play entry. */
+function showHomeView(): void {
+  document.body.classList.add("home-view");
+  document.body.classList.remove("game-view");
+  const home = document.getElementById("home-page");
+  if (home !== null) home.hidden = false;
+}
+
+function showGameView(): void {
+  document.body.classList.remove("home-view");
+  document.body.classList.add("game-view");
+  const home = document.getElementById("home-page");
+  if (home !== null) home.hidden = true;
+}
+
+/** Deep links and returning sessions bypass the home page. */
+function entersGameDirectly(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return (
+    params.get("auth") === "1" ||
+    params.get("dev-login") === "1" ||
+    readAuthToken() !== null
+  );
+}
 
 /** One desk + one HUD menu, reused across boot and in-game switch flows. */
 const desk = new CharacterDesk();
@@ -110,6 +136,7 @@ function startGame(
   characters: CharacterListItem[],
   selectedId: number | null,
 ): void {
+  showGameView();
   win.pawsAccount = detail.account;
   topBar.setAccount(detail.account);
   win.pawsCharacters = characters;
@@ -297,12 +324,19 @@ async function bootAfterAuth(): Promise<void> {
     console.warn("Phase 3 auth check failed; showing login overlay", err);
   }
 
-  // Direct visits use the styled AGP login; Play returns with an OIDC handoff.
+  // The home page owns direct visits; ?auth=1 opens the styled sign-in and
+  // returns with an OIDC handoff. A stale token simply brings the home page
+  // back instead of bouncing the player to the AGP login page.
   if (new URLSearchParams(window.location.search).get("auth") === "1") {
     await overlay.openLogin();
   } else {
-    window.location.assign("https://www.agpstudios.org/#login");
+    showHomeView();
   }
 }
 
-void bootAfterAuth();
+if (entersGameDirectly()) {
+  showGameView();
+  void bootAfterAuth();
+} else {
+  showHomeView();
+}

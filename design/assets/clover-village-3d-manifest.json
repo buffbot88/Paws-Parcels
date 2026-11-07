@@ -1,0 +1,899 @@
+{
+  "assets": [
+    {
+      "artDirection": "Two-story postal hero: green pitched roof, cream stucco + dark timber framing, envelope-emblem gable, red banners, glowing windows, porch + steps. Sets the village material palette (stucco / timber_dark / stone / glow_window).",
+      "export": {
+        "bakedTextures": [
+          "clover_post_office_v4_albedo.png",
+          "clover_post_office_v4_normal.png",
+          "clover_post_office_v4_roughness.png"
+        ],
+        "collisionGlb": "clover_post_office_v4_collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/clover_post_office_v4.glb",
+        "glbBytes": 1613016,
+        "rootTransform": "identity (no translation, no rotation)"
+      },
+      "footprintTiles": "x33-41 / y15-22, door faces plaza (+Y recipe space, half-turned at placement)",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved"
+      },
+      "id": "post-office-v4",
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html (default framing)",
+          "prototype-garden.html?pull=1.55",
+          "prototype-garden.html?annotate=1"
+        ],
+        "placement": "tileCentre(37,18) + z-offset 0.325, rotation.y = PI",
+        "status": "approved as provisional visual foundation (frontage dressing owned by src/prototype/gardenStage.ts)"
+      },
+      "measuredGlbBounds": {
+        "depth": 8.2,
+        "height": 7.35,
+        "width": 8.1
+      },
+      "recipe": {
+        "nodeCount": 124,
+        "palette": [
+          "banner_gold",
+          "banner_red",
+          "dark_recess",
+          "door_wood",
+          "flower_pink",
+          "flower_red",
+          "flower_yellow",
+          "foliage",
+          "glow_window",
+          "lantern_metal",
+          "roof_green",
+          "roof_green_dark",
+          "sign_gold",
+          "stone",
+          "stucco_lower",
+          "stucco_upper",
+          "timber",
+          "timber_dark",
+          "trim_cream"
+        ],
+        "path": "Ultima3D output/export/clover_post_office_v4.recipe.json"
+      },
+      "status": "provisional-hero",
+      "validation": {
+        "budget": 8000,
+        "detail": "all checks green at finalization",
+        "status": "pass",
+        "triangles": 7236
+      }
+    },
+    {
+      "artDirection": "Single-story café hero: terracotta pitched roof, cream stucco + dark timber framing, striped rose/cream awning over glowing display windows, projecting hanging sign, door lantern, sage shutters, flower boxes, side windows, stone chimney, glowing gable oculus. Reuses the Post Office palette (stucco / timber_dark / stone / glow_window / door_wood) plus terracotta / awning_rose / sage.",
+      "export": {
+        "bakedTextures": [
+          "cafe_biscuit_albedo.png",
+          "cafe_biscuit_normal.png",
+          "cafe_biscuit_roughness.png"
+        ],
+        "collisionGlb": "cafe_biscuit_collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/cafe_biscuit.glb",
+        "glbBytes": 1433468,
+        "rootTransform": "translation [0, 0.06, 0] only (ground-snap lift, no rotation)"
+      },
+      "footprintTiles": "x15-19 / y25-28, door faces the plaza (+Y recipe space, half-turned at placement)",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved"
+      },
+      "id": "cafe-biscuit-v2",
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0",
+          "prototype-garden.html?view=wide&labels=0"
+        ],
+        "placement": "buildingPlacement() in src/prototype/villageContext.ts: world (17.5, 0, 26.87), scale 0.59, rotation.y = PI",
+        "status": "placed on its verified footprint in the prototype; the shipped map still uses the 2D café cutout"
+      },
+      "measuredGlbBounds": {
+        "depth": 6.8,
+        "height": 6.6,
+        "width": 8.1
+      },
+      "recipe": {
+        "nodeCount": 70,
+        "palette": [
+          "awning_cream",
+          "awning_rose",
+          "bloom_cream",
+          "bloom_gold",
+          "bloom_pink",
+          "door_wood",
+          "glow_window",
+          "lantern_glow",
+          "lantern_metal",
+          "leaf",
+          "sage",
+          "sign_cream",
+          "stone",
+          "stone_dark",
+          "stucco_lower",
+          "stucco_upper",
+          "terracotta",
+          "timber",
+          "timber_dark"
+        ],
+        "path": "Ultima3D output/export/cafe_biscuit_v2.recipe.json (v1 at cafe_biscuit_v1.recipe.json)"
+      },
+      "status": "provisional-hero",
+      "validation": {
+        "budget": 8000,
+        "detail": "no_duplicate_vertices / no_zero_area_faces / triangle_budget / has_uv / has_material / scale_applied / non_manifold_edges (36, ok for stylized hard-surface)",
+        "status": "pass",
+        "triangles": 5408
+      }
+    },
+    {
+      "id": "research-shop-v1",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved in prototype — low-roof timber-framed hall reads at play scale",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Low-roof research hall for Lumi: sage-green hipped roof with a lighter ridge, cream stucco over a stone plinth, dark timber corner posts and eaves, a deep mullioned display window with sage shutters, stone window box with herbs, plank door with a lantern, and a cream sign board carrying a copper lens emblem.",
+      "footprintTiles": "x51-56 / y22-26, door faces the plaza (+Y recipe space, half-turned at placement)",
+      "recipe": {
+        "path": "design/assets/recipes/research_shop_v1.recipe.json",
+        "nodeCount": 43,
+        "palette": [
+          "copper",
+          "door_wood",
+          "glow_window",
+          "lantern_glow",
+          "lantern_metal",
+          "leaf",
+          "roof_green",
+          "roof_green_dark",
+          "sage",
+          "sign_cream",
+          "stone",
+          "stone_light",
+          "stucco_upper",
+          "timber",
+          "timber_dark"
+        ]
+      },
+      "export": {
+        "glb": "public/experimental/research_shop.glb",
+        "glbBytes": 320872,
+        "bakedTextures": [
+          "research_shop_v1_albedo.png",
+          "research_shop_v1_normal.png",
+          "research_shop_v1_roughness.png"
+        ],
+        "collisionGlb": "output/export/research_shop_v1_collision.glb",
+        "rootTransform": "translation [0, 0.12, 0] only (ground-snap lift, no rotation)"
+      },
+      "measuredGlbBounds": {
+        "width": 5.9,
+        "depth": 5.35,
+        "height": 4.82
+      },
+      "geometry": {
+        "triangles": 2164,
+        "materials": 15,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 8000,
+        "triangles": 2164,
+        "detail": "7 base checks pass; 4 non-manifold edges allowed for stylized hard-surface"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0",
+          "prototype-garden.html?view=wide&labels=0"
+        ],
+        "placement": "buildingPlacement() in src/prototype/villageContext.ts: world (54.0, 0, 24.6), scale 1, front wall 0.2 behind the door row",
+        "status": "placed on its verified footprint in the prototype; the shipped map still uses the 2D shop cutout"
+      }
+    },
+    {
+      "id": "florist-v1",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved in prototype — rose-and-cream flower shopfront reads at play scale",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Cream stucco flower shop with a plum hipped roof and dark ridge, timber sill and eave bands, striped rose-and-cream awning, two deep display windows with timber flower boxes and mixed blooms, a plank door with stone step, hanging baskets on the outer bays, and terracotta pots of greenery flanking the entrance.",
+      "footprintTiles": "x55-59 / y35-38, door faces the plaza (+Y recipe space, half-turned at placement)",
+      "recipe": {
+        "path": "design/assets/recipes/florist_shop_v1.recipe.json",
+        "nodeCount": 60,
+        "palette": [
+          "awning_cream",
+          "awning_rose",
+          "basket",
+          "bloom_cream",
+          "bloom_gold",
+          "bloom_lilac",
+          "bloom_rose",
+          "door_wood",
+          "glow_window",
+          "lantern_metal",
+          "leaf",
+          "roof_plum",
+          "roof_plum_dark",
+          "stone",
+          "stone_light",
+          "stucco_cream",
+          "terracotta",
+          "timber",
+          "timber_dark"
+        ]
+      },
+      "export": {
+        "glb": "public/experimental/florist_shop.glb",
+        "glbBytes": 496964,
+        "bakedTextures": [
+          "florist_shop_v1_albedo.png",
+          "florist_shop_v1_normal.png",
+          "florist_shop_v1_roughness.png"
+        ],
+        "collisionGlb": "output/export/florist_shop_v1_collision.glb",
+        "rootTransform": "translation [0, 0.11, 0] only (ground-snap lift, no rotation)"
+      },
+      "measuredGlbBounds": {
+        "width": 5.18,
+        "depth": 4.54,
+        "height": 4.0
+      },
+      "geometry": {
+        "triangles": 2508,
+        "materials": 19,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 8000,
+        "triangles": 2508,
+        "detail": "7 base checks pass; 8 non-manifold edges allowed for stylized hard-surface"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0",
+          "prototype-garden.html?view=wide&labels=0"
+        ],
+        "placement": "buildingPlacement() in src/prototype/villageContext.ts: world (57.5, 0, 37.1), scale 1, front wall 0.2 behind the door row",
+        "status": "placed on its verified footprint in the prototype; the shipped map still uses the 2D shop cutout"
+      }
+    },
+    {
+      "artDirection": "Storybook canopy tree: leaning bark trunk on a moss mound, five branch beams, seven faceted foliage blobs in two greens, three base rocks. Reusable environmental foundation; future variants branch from this recipe.",
+      "export": {
+        "bakedTextures": [
+          "village_tree_albedo.png",
+          "village_tree_normal.png",
+          "village_tree_roughness.png"
+        ],
+        "collisionGlb": "village_tree_collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/village_tree.glb",
+        "glbBytes": 2805320,
+        "rootTransform": "translation [0, 0.62, 0] only (mound ground-snap lift, no rotation)"
+      },
+      "footprintTiles": "provisional test stand x~42-46 / y~18-23 (final village plots TBD)",
+      "approval": {
+        "technical": "approved",
+        "visual": "superseded — technical prototype only, not a candidate for the vegetation standard"
+      },
+      "id": "village-tree-v1",
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?tree=1&focus=44,20.5&pull=1.1",
+          "prototype-garden.html?cafe=1&tree=1&focus=38,21&pull=2.2"
+        ],
+        "placement": "dev-only ?tree=1 hook in src/prototype-garden.ts: (44, 0, 20.5), no rotation",
+        "status": "rendered in-prototype beside Post Office and Café Biscuit; awaiting approval"
+      },
+      "measuredGlbBounds": {
+        "depth": 4.2,
+        "height": 7.4,
+        "width": 4.9
+      },
+      "recipe": {
+        "nodeCount": 18,
+        "palette": [
+          "bark",
+          "leaf_light",
+          "leaf_mid",
+          "moss",
+          "stone_grey"
+        ],
+        "path": "Ultima3D output/export/village_tree_v1.recipe.json"
+      },
+      "status": "technical-prototype",
+      "validation": {
+        "budget": 8000,
+        "detail": "pass on the full 18-node build (7412 tris, 1 joined object, 0 non-manifold edges). Note: an earlier partial build missing the 3 rock nodes (reserved `detail` key, see conventions) passed at 1652 tris and exported a 3-unit stub with per-node 32MB textures — always verify bounds and size after finalize.",
+        "status": "pass",
+        "triangles": 7412
+      }
+    },
+    {
+      "artDirection": "V2 restructures the canopy: 11 small foliage puffs (r 0.55-0.85) in skirt/mid/crown layers over 8 visible branch beams, 4 greens from deep skirt to gold-lit crown tip. Trunk, moss mound, and 2 rocks carried over from v1. Reads well in Blender turntable (branching visible, asymmetric) but still renders as discrete pale spheres in the gameplay camera — not yet the softer, richer storybook standard.",
+      "export": {
+        "bakedTextures": [
+          "village_tree_v2_albedo.png",
+          "village_tree_v2_normal.png",
+          "village_tree_v2_roughness.png"
+        ],
+        "collisionGlb": "village_tree_v2.collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/village_tree_v2.glb",
+        "glbBytes": 2891644,
+        "rootTransform": "translation [0, 0.62, 0] only (mound ground-snap lift, no rotation)"
+      },
+      "footprintTiles": "provisional test stand x~42-46 / y~18-23 (final village plots TBD)",
+      "id": "village-tree-v2",
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?tree=2&focus=44,20.5&pull=1.1",
+          "prototype-garden.html?cafe=1&tree=2&focus=38,21&pull=2.2"
+        ],
+        "placement": "dev-only ?tree=2 hook in src/prototype-garden.ts (v1 stays on ?tree=1): (44, 0, 20.5), no rotation",
+        "status": "rendered in-prototype beside Post Office and Café Biscuit; visual approval withheld pending a richer foliage pass"
+      },
+      "measuredGlbBounds": {
+        "depth": 5.35,
+        "height": 8.0,
+        "width": 5.5
+      },
+      "recipe": {
+        "nodeCount": 23,
+        "palette": [
+          "bark",
+          "leaf_deep",
+          "leaf_gold",
+          "leaf_light",
+          "leaf_mid",
+          "moss",
+          "stone_grey"
+        ],
+        "path": "Ultima3D output/export/village_tree_v2.recipe.json"
+      },
+      "repetition": {
+        "drawCalls": "1 mesh / 1 draw call per instance; 7 baked materials share one 1024px atlas (3 textures)",
+        "instanceable": "yes — translation-only root, no per-instance rigging; village-wide repeats via the same GLB with yaw variants",
+        "materialCount": 7,
+        "note": "At ~2.9MB and 7904 tris, a dozen village instances cost ~95k tris and one shared texture set in memory. Fits the backdrop-vegetation slot; hero close-up trees (orchard, plaza) may warrant a separate higher-detail recipe later.",
+        "textureSize": "1024px shared albedo/normal/roughness"
+      },
+      "approval": {
+        "technical": "approved",
+        "visual": "withheld — canopy still reads as discrete pale spheres in gameplay lighting; see v2b options"
+      },
+      "status": "pending-review",
+      "validation": {
+        "budget": 8000,
+        "detail": "pass on the 23-node build (7904 tris, 1 joined object, 0 doubles, 0 non-manifold edges). Budget path: 14 puffs at mixed segments peaked at 9576; final is 11 puffs at seg12 (seg10 on mound + 2 crown accents), 8 beams, 2 rocks.",
+        "status": "pass",
+        "triangles": 7904
+      }
+    },
+    {
+      "artDirection": "V2b experiment (Option 1): 5 irregular rock-builder cores (seeded jitter + clouds displace, subsurf applied at join) replace the 11 sphere puffs; 40 solid extrusion leaf-cards (12-gon pointed-oval, 0.03 thick) edge the cores, deep greens beneath to gold accents on top. Renders as a continuous lumpy canopy with visible branch tips, but the leaves read as small floating fragments and the whole mass still bakes pale in both Blender and gameplay lighting — solid cards without translucency do not read as foliage at this scale.",
+      "export": {
+        "bakedTextures": [
+          "village_tree_v2b_albedo.png",
+          "village_tree_v2b_normal.png",
+          "village_tree_v2b_roughness.png"
+        ],
+        "collisionGlb": "village_tree_v2b.collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/village_tree_v2b.glb",
+        "glbBytes": 2135668,
+        "rootTransform": "translation [0, 0.62, 0] only (mound ground-snap lift, no rotation)"
+      },
+      "footprintTiles": "provisional test stand x~42-46 / y~18-23 (final village plots TBD)",
+      "id": "village-tree-v2b",
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?tree=3&focus=44,20.5&pull=1.1",
+          "prototype-garden.html?cafe=1&tree=3&focus=38,21&pull=2.2"
+        ],
+        "placement": "dev-only ?tree=3 hook in src/prototype-garden.ts (v1/v2 preserved on ?tree=1/2): (44, 0, 20.5), no rotation",
+        "status": "compared in-prototype against v2; visual approval withheld — leaves float, mass still pale"
+      },
+      "measuredGlbBounds": {
+        "depth": 5.6,
+        "height": 8.3,
+        "width": 7.0
+      },
+      "performance": {
+        "geometry": "15720 tris (5 rock cores ~2.2k each after subsurf bakes in at join; 40 leaf-cards ~50 each; trunk/beams/mound/rocks ~2.5k)",
+        "headlessFps": "42.8 fps vs 45.7 baseline / 44.7 v1 / 43.0 v2 in headless Chromium (software rendering; deltas are low-single-digit %% and noisy — real GPUs will be far faster, but the ordering shows per-tree cost scales gently)",
+        "textureCost": "one shared 1024px albedo/normal/roughness set; 2.14MB GLB"
+      },
+      "recipe": {
+        "nodeCount": 57,
+        "palette": [
+          "bark",
+          "leaf_deep",
+          "leaf_gold",
+          "leaf_mid",
+          "leaf_warm",
+          "moss",
+          "stone_grey"
+        ],
+        "path": "Ultima3D output/export/village_tree_v2b.recipe.json"
+      },
+      "approval": {
+        "technical": "approved",
+        "visual": "withheld — instructive failure; do not repeat without a dedicated foliage builder"
+      },
+      "status": "experiment",
+      "validation": {
+        "budget": 20000,
+        "detail": "pass on the 57-node build (15720 tris, 1 joined object, 0 doubles, 0 non-manifold edges). No 8000 ceiling applied per experiment brief; geometry measured instead.",
+        "status": "pass",
+        "triangles": 15720
+      }
+    },
+    {
+      "id": "village-tree-v3",
+      "status": "pending-review",
+      "approval": {
+        "technical": "approved",
+        "visual": "withheld — awaiting review"
+      },
+      "artDirection": "First tree built with the dedicated foliage_cluster builder and the corrected color_srgb palette. 40 overlapping clusters (icosphere subdiv 1, capped growth) carrying 744 surface-attached flat leaf cards on four sRGB greens; 7 authored branch beams with cuffs; moss mound and 2 rocks. Branch tips tuck inside the canopy so wood reads through gaps instead of fanning bare above the foliage.",
+      "recipe": {
+        "path": "Ultima3D output/export/village_tree_v3.recipe.json",
+        "nodeCount": 13,
+        "canopyNode": "11_canopy (foliage_cluster, seed 17)",
+        "palette": [
+          "leaf_deep",
+          "leaf_mid",
+          "leaf_warm",
+          "leaf_gold"
+        ],
+        "paletteSpace": "sRGB via color_srgb"
+      },
+      "export": {
+        "glb": "public/experimental/village_tree_v3.glb",
+        "glbBytes": 1660000,
+        "bakedTextures": [
+          "village_tree_v3_albedo.png",
+          "village_tree_v3_normal.png",
+          "village_tree_v3_roughness.png"
+        ],
+        "collisionGlb": "village_tree_v3.collision.glb (Ultima3D output/export/)",
+        "rootTransform": "translation-only, origin at ground (builder bakes join offset)"
+      },
+      "measuredGlbBounds": {
+        "width": 6.27,
+        "depth": 6.54,
+        "height": 9.07
+      },
+      "geometry": {
+        "triangles": 9920,
+        "clusters": 40,
+        "leaves": 744,
+        "leafCard": "flat 8-gon, 6 tris, base buried 30% of length",
+        "materials": 1,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 12000,
+        "triangles": 9920,
+        "detail": "7 base checks + foliage_leaf_contact (0.000 max base gap) + foliage_silhouette (0.063 radial spread over 8 sectors). Non-manifold edges reported for single-sided leaf cards, allowed by design.",
+        "mergedMaterials": "7 authored slots collapsed to 1 (shared baked atlas), verified in the exported GLB"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?cafe=1&tree=4&focus=38,21&pull=2.2",
+          "prototype-garden.html?tree=4&focus=44,20.5&pull=1.15"
+        ],
+        "placement": "dev-only ?tree=4 hook; (44, 0, 20.5), no rotation",
+        "status": "compared against v2 and v2b in the same camera and lighting"
+      },
+      "footprintTiles": "provisional test stand x~42-46 / y~18-23"
+    },
+    {
+      "id": "garden-edging-ring",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved — circular bed reads as raised from the wide camera",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Raised kerb for the central garden: two courses of laid limestone with an overhanging cap, hairline joints and per-block jitter so it reads as hand-built edging rather than an extruded donut. Stone palette shared with the Post Office frontage.",
+      "export": {
+        "bakedTextures": [
+          "garden_edging_ring_albedo.png",
+          "garden_edging_ring_normal.png",
+          "garden_edging_ring_roughness.png"
+        ],
+        "collisionGlb": "garden_edging_ring_collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/garden_edging_ring.glb",
+        "glbBytes": 2767704,
+        "rootTransform": "identity (origin at ground contact, no rotation)"
+      },
+      "footprintTiles": "disc r 3.0 outer face at the provisional bed centre; auto collision hull is a solid disc, so the whole bed is unwalkable",
+      "measuredGlbBounds": {
+        "depth": 6.034,
+        "height": 0.305,
+        "width": 6.035
+      },
+      "recipe": {
+        "builder": "stone_kerb",
+        "nodeCount": 1,
+        "palette": [
+          "kerb_stone",
+          "kerb_stone_light"
+        ],
+        "parameters": {
+          "capHeight": 0.07,
+          "capOverhang": 0.035,
+          "gaps": 0,
+          "height": 0.3,
+          "radius": 2.855,
+          "seed": 11,
+          "segments": 34,
+          "thickness": 0.22
+        },
+        "path": "Ultima3D output/export/garden_edging_ring.recipe.json"
+      },
+      "validation": {
+        "budget": 3000,
+        "kerbContinuity": "0.64 deg largest joint hole, judged per course (338.4 deg laid x 2 courses)",
+        "nonManifoldEdges": 0,
+        "result": "all checks pass",
+        "triangles": 816
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?garden=1&labels=0",
+          "prototype-garden.html?garden=1&labels=0&pull=1.8&focus=37.5,24.8"
+        ],
+        "placement": "dev-only ?garden=1 hook; world (37.5, 0, 27.7), no rotation; tile (37, 27.2) on the concept map",
+        "routeCheck": "tmp/kerb/route-check.ts — all NPCs, interactables, transitions and quest targets stay reachable; 1.8-tile apron / 2 free map rows in front of the Post Office (composition doc 6.2)",
+        "status": "placed in the prototype only; shipped map, collision and dressing untouched"
+      }
+    },
+    {
+      "id": "garden-bed-planting",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved — three tiers read; no soil margin inside the kerb",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "The planted interior of the central bed: domed dark soil under a dense leaf carpet, clover patches, and colour-grouped flower masses (white daisies with warm eyes, gold and cream, pink, rose, lilac, blue). Bloom heads are flat petal discs, not cones, because the game camera looks down.",
+      "export": {
+        "bakedTextures": [
+          "garden_bed_planting_albedo.png",
+          "garden_bed_planting_normal.png",
+          "garden_bed_planting_roughness.png"
+        ],
+        "collisionGlb": "garden_bed_planting_collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/garden_bed_planting.glb",
+        "glbBytes": 2269260,
+        "rootTransform": "identity (origin at ground contact, no rotation, axially symmetric)"
+      },
+      "footprintTiles": "soil disc r 2.64 (inside the kerb's r 2.71 inner face); planting clamped to the soil edge",
+      "measuredGlbBounds": {
+        "depth": 5.28,
+        "height": 0.59,
+        "width": 5.28
+      },
+      "recipe": {
+        "builder": "flower_bed",
+        "nodeCount": 1,
+        "palette": [
+          "bed_soil",
+          "bed_leaf_dark",
+          "bed_leaf_mid",
+          "bed_leaf_light",
+          "bloom_white",
+          "bloom_cream",
+          "bloom_gold",
+          "bloom_pink",
+          "bloom_rose",
+          "bloom_lilac",
+          "bloom_blue"
+        ],
+        "parameters": {
+          "accents": 0,
+          "clear_radius": 0.52,
+          "clovers": 30,
+          "flower_masses": 12,
+          "flower_lift": 0.19,
+          "flower_size": 0.085,
+          "flowers_per_mass": 40,
+          "groundcover": 170,
+          "leaf_length": 0.3,
+          "leaf_width": 0.15,
+          "leaves_per_rosette": 11,
+          "pads": 250,
+          "pad_size": 0.22,
+          "radius": 2.64,
+          "seed": 20261106,
+          "soil_height": 0.245,
+          "tall_blooms": 34
+        },
+        "path": "Ultima3D tmp/garden_bed_planting.json (args file; not yet saved as a .recipe.json)"
+      },
+      "validation": {
+        "budget": 24000,
+        "flowerBedInside": "2.607 max planted reach vs 2.640 radius, top 0.671, 480 blooms, 170 rosettes",
+        "nonManifoldEdges": 20386,
+        "result": "all checks pass (non-manifold edges are the open leaf cards, petal discs and bloom stems, allowed by policy)",
+        "triangles": 17466
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?garden=1&labels=0",
+          "prototype-garden.html?garden=1&labels=0&pull=1.8"
+        ],
+        "placement": "dev-only ?garden=1 hook; world (37.5, 0, 27.7), no rotation, loaded beside the kerb ring",
+        "status": "placed in the prototype only; shipped map, collision and dressing untouched"
+      }
+    },
+    {
+      "id": "rabbit-courier-statue",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "provisionally approved — silhouette and parcel read from the south",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Standing bunny mailman commemorated in warm light stone: long upright ears, rounded friendly face, low postal cap with peaked brim, jacket lapels, belt and a dark strap crossing the chest to a satchel at the front of the hip, and a squared parcel held forward in both paws with green ribbon bands and a postal stamp. Proportions are chunky and soft; the parcel, cap and satchel are the three cues that must survive gameplay distance.",
+      "export": {
+        "bakedTextures": [
+          "courier_statue_albedo.png",
+          "courier_statue_normal.png",
+          "courier_statue_roughness.png"
+        ],
+        "collisionGlb": "courier_statue_collision.glb (Ultima3D output/export/)",
+        "glb": "public/experimental/courier_statue.glb",
+        "glbBytes": 1412616,
+        "rootTransform": "identity; the figure is turned 180° in the builder so it faces the spawn side of the square"
+      },
+      "footprintTiles": "plinth base r 0.46 inside the bed's 0.52 reserved centre",
+      "measuredGlbBounds": {
+        "depth": 0.95,
+        "height": 2.59,
+        "width": 0.95
+      },
+      "recipe": {
+        "builder": "courier_statue",
+        "nodeCount": 1,
+        "palette": [
+          "statue_stone",
+          "statue_stone_mid",
+          "statue_stone_dark",
+          "seal_clover_green",
+          "letter_stone"
+        ],
+        "parameters": {
+          "body_scale": 1.3,
+          "lean": 0.1,
+          "plinth_height": 0.5,
+          "plinth_radius": 0.42,
+          "seed": 20261106
+        },
+        "path": "Ultima3D tmp/courier_statue.json (args file; not yet saved as a .recipe.json)"
+      },
+      "validation": {
+        "budget": 16000,
+        "courierStatueFits": "0.468 horizontal reach vs plinth 0.420, top 2.593",
+        "result": "all checks pass",
+        "triangles": 4614
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?garden=1&labels=0",
+          "prototype-garden.html?garden=1&labels=0&pull=1.8"
+        ],
+        "placement": "dev-only ?garden=1 hook; world (37.5, 0, 27.7), no rotation, standing in the bed's reserved centre",
+        "status": "placed in the prototype only; shipped map, collision and dressing untouched"
+      }
+    },
+    {
+      "id": "bench-clover",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved — angle, seating read and spacing against the bed hold",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Plaza park bench: three open-jointed seat planks over deep timber end frames capped in iron, a five-slat back leaned 9 degrees, top and mid rails, and a front apron with iron bolts. One reusable GLB, repeated and mirrored around the ring rather than modelled per seat.",
+      "recipe": {
+        "builder": "bench",
+        "path": "Ultima3D output/export/bench_clover.recipe.json",
+        "nodeCount": 1,
+        "palette": [
+          "bench_wood",
+          "bench_wood_dark",
+          "bench_iron"
+        ],
+        "parameters": {
+          "length": 2.2,
+          "depth": 0.62,
+          "seat_height": 0.45,
+          "back_height": 1.02,
+          "seed": 11
+        }
+      },
+      "export": {
+        "glb": "public/experimental/bench_clover.glb",
+        "glbBytes": 1638304,
+        "bakedTextures": [
+          "bench_clover_albedo.png",
+          "bench_clover_normal.png",
+          "bench_clover_roughness.png"
+        ],
+        "collisionGlb": "bench_clover_collision.glb (Ultima3D output/export/)",
+        "rootTransform": "translation-only, origin at ground contact, front authored toward +Y"
+      },
+      "measuredGlbBounds": {
+        "width": 2.206,
+        "depth": 0.616,
+        "height": 1.023
+      },
+      "footprintTiles": "2.2 x 0.62, seat 0.45, back 1.02",
+      "geometry": {
+        "triangles": 240,
+        "materials": 1,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 4000,
+        "triangles": 240,
+        "detail": "7 base checks plus bench_seat (seat 0.45, back 1.02, footprint 2.20 x 0.62); 0 doubles, 0 non-manifold edges"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?garden=1&labels=0",
+          "prototype-garden.html?garden=1&labels=0&pull=2.0"
+        ],
+        "placement": "GARDEN_BENCHES in src/prototype/gardenStage.ts: two instances at +/-45 degrees from south, 3.85 from the bed centre, yawed to face the statue",
+        "status": "placed in the prototype only; shipped map, collision and dressing untouched"
+      }
+    },
+    {
+      "id": "lantern-post-clover",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved — one lamp design across the square and the porch",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Warm plaza lantern: iron shoe, tapered octagonal timber post with two iron collars, a square glazed head (1.73-2.07) framed by four iron corner posts, a hipped roof and an iron finial. Axially symmetric, so the porch pair and the plaza pair share one GLB with no facing turn.",
+      "recipe": {
+        "builder": "lantern_post",
+        "path": "Ultima3D output/export/lantern_post_clover.recipe.json",
+        "nodeCount": 1,
+        "palette": [
+          "lantern_timber",
+          "lantern_iron",
+          "lantern_glass"
+        ],
+        "parameters": {
+          "height": 2.32,
+          "seed": 11
+        }
+      },
+      "export": {
+        "glb": "public/experimental/lantern_post_clover.glb",
+        "glbBytes": 944824,
+        "bakedTextures": [
+          "lantern_post_clover_albedo.png",
+          "lantern_post_clover_normal.png",
+          "lantern_post_clover_roughness.png"
+        ],
+        "collisionGlb": "lantern_post_clover_collision.glb (Ultima3D output/export/)",
+        "rootTransform": "translation-only, origin at ground contact, axially symmetric"
+      },
+      "measuredGlbBounds": {
+        "width": 0.39,
+        "depth": 0.39,
+        "height": 2.308
+      },
+      "footprintTiles": "0.34 iron shoe, glazed head 1.73-2.07, top 2.31",
+      "geometry": {
+        "triangles": 236,
+        "materials": 1,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 4000,
+        "triangles": 236,
+        "detail": "7 base checks plus lantern_head (glazed head 1.73..2.07, top 2.32); 0 doubles, 0 non-manifold edges"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?garden=1&labels=0",
+          "prototype-garden.html?garden=1&labels=0&pull=1.45&focus=37.5,28.6"
+        ],
+        "placement": "GARDEN_LANTERNS in src/prototype/gardenStage.ts: 4 instances - 0.85 behind each bench back, plus the porch pair at (35.55, 23.05) and (39.45, 23.05); each still owns a warm point light",
+        "status": "placed in the prototype only; shipped map, collision and dressing untouched"
+      }
+    }
+  ],
+  "conventions": "design/assets/ultima3d-recipe-conventions.md",
+  "approvalScale": "technical approval = pipeline-clean (bounds, root, budget, validation, export, in-engine test). Visual approval = matches the Clover Village storybook concept look; only visually-approved assets become the repetition standard.",
+  "pendingReview": [
+    "village-tree-v3",
+    "garden-edging-ring",
+    "garden-bed-planting",
+    "rabbit-courier-statue",
+    "bench-clover",
+    "lantern-post-clover"
+  ],
+  "experiments": [
+    "village-tree-v2b"
+  ],
+  "version": 1,
+  "zone": "zone-clover-village",
+  "composition": {
+    "doc": "design/assets/clover-village-central-composition.md",
+    "primaryReference": "design/CloverVillage.png",
+    "landmarks": [
+      "post-office-v4",
+      "rabbit-courier-statue (not built)"
+    ],
+    "garden": {
+      "centre": [
+        37,
+        27.2
+      ],
+      "radiusTiles": 3.0,
+      "note": "moved south from 26.2 so the porch keeps a 2-row apron; spawn (37,31) stays outside the bed",
+      "built": [
+        "garden-edging-ring",
+        "garden-bed-planting",
+        "bench-clover",
+        "lantern-post-clover"
+      ],
+      "measuredApronTiles": 1.8,
+      "placementVerdict": "planters cleared from the bench arms and the spawn row; arrangement approved visually"
+    },
+    "nextUp": "village-connection-context-pass",
+    "buildOrder": [
+      "garden-edging-ring",
+      "rabbit-courier-statue",
+      "garden-bed-planting",
+      "cobble-inlay-rings",
+      "clover-medallion",
+      "bench-clover",
+      "lantern-post-clover",
+      "postal-dressing",
+      "frame-pass"
+    ],
+    "rule": "one asset at a time: validate, render, place at final coordinate, record here, then next",
+    "visualReview": {
+      "date": "2026-11-07",
+      "camera": "prototype-garden.html?garden=1&labels=0&pull=2.0",
+      "verdict": "square approved as composed; closed to further decorative objects",
+      "open": [
+        "village connection: paving must run outward, the plaza is not a disc",
+        "browser walk checks (spawn -> porch around both sides of the ring)"
+      ],
+      "note": "The circular edge in the wide shot is prototype scaffolding (plazaStage.ts CircleGeometry + RingGeometry); the shipped renderer paints paving from map P density, so it does not carry into the village layout. See clover-village-central-composition.md section 9."
+    }
+  }
+}

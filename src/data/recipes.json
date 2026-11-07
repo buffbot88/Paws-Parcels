@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "recipes": [
+    {
+      "id": "recipe-valley-helmet",
+      "kind": "craft",
+      "output": { "key": "item-valley-helmet", "quantity": 1 },
+      "materials": [
+        { "key": "item-boar-hide", "quantity": 2 },
+        { "key": "item-boar-sinew", "quantity": 2 },
+        { "key": "item-den-amber", "quantity": 1 }
+      ],
+      "stampCost": 0,
+      "station": "object-crafting-station",
+      "requiredLevel": 3
+    },
+    {
+      "id": "recipe-valley-bow",
+      "kind": "craft",
+      "output": { "key": "item-valley-bow", "quantity": 1 },
+      "materials": [
+        { "key": "item-great-boar-tusk", "quantity": 1 },
+        { "key": "item-boar-sinew", "quantity": 2 },
+        { "key": "item-den-amber", "quantity": 2 }
+      ],
+      "stampCost": 0,
+      "station": "object-crafting-station",
+      "requiredLevel": 3
+    },
+    {
+      "id": "recipe-valley-cloak",
+      "kind": "craft",
+      "output": { "key": "item-valley-cloak", "quantity": 1 },
+      "materials": [
+        { "key": "item-boar-hide", "quantity": 3 },
+        { "key": "item-boar-sinew", "quantity": 1 },
+        { "key": "item-den-amber", "quantity": 2 }
+      ],
+      "stampCost": 0,
+      "station": "object-crafting-station",
+      "requiredLevel": 3
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "upgrade-gear",
+      "kind": "upgrade",
+      "materials": [
+        { "key": "item-boar-sinew", "quantity": 2 },
+        { "key": "item-den-amber", "quantity": 1 }
+      ],
+      "stampCost": 0,
+      "station": "object-crafting-station",
+      "requiredLevel": 3,
+      "maxLevel": 3,
+      "statBonusPerLevel": 0.1
+    }
+  ]
+}

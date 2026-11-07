@@ -778,6 +778,227 @@
 }
 
 /* ============================================================== */
+/* Phase 6 — Dungeon objective card (inside run instances only)    */
+/* ============================================================== */
+.dungeon-panel {
+  position: absolute;
+  left: 50%;
+  /* Clear the centred skill bar: the objective card sat on top of the hotbar
+     and made both unreadable during the Den fight (live pass, 2026-11-07). */
+  bottom: calc(var(--hud-edge, 16px) + 56px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(420px, calc(100% - 32px));
+  padding: 10px 16px;
+  border: 2px solid var(--brown-600);
+  border-radius: 12px;
+  background: var(--paper, #f6ecd6);
+  box-shadow: 0 6px 18px rgba(40, 28, 16, 0.28);
+  text-align: center;
+  pointer-events: none;
+}
+
+.dungeon-panel[hidden] {
+  display: none;
+}
+
+.dungeon-panel__title {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-size: 14px;
+  color: var(--ink, #34261a);
+}
+
+.dungeon-panel__objective {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-size: 12px;
+  color: var(--ink-soft, #5c4a37);
+}
+
+/* Village crafting station -------------------------------------------------- */
+
+.crafting {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 220px;
+}
+
+.crafting__status {
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 12px;
+}
+
+.crafting__muted {
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 12px;
+}
+
+.crafting__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crafting-recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid rgba(176, 138, 95, 0.42);
+  border-radius: 12px;
+  background: rgba(234, 217, 188, 0.25);
+}
+
+.crafting-recipe--ready {
+  border-color: rgba(109, 165, 107, 0.7);
+  background: rgba(143, 201, 138, 0.14);
+}
+
+.crafting-recipe__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.crafting-recipe__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(109, 165, 107, 0.24);
+  font-size: 18px;
+}
+
+.crafting-recipe__header strong,
+.crafting-recipe__header span {
+  display: block;
+}
+
+.crafting-recipe__header span {
+  margin-top: 2px;
+  color: var(--login-ink-soft);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.crafting-recipe__description {
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 12px;
+}
+
+.crafting-recipe__materials {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crafting-material {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(255, 249, 237, 0.7);
+  font-size: 12px;
+}
+
+.crafting-material--ok span:last-child { color: #3f7a45; }
+.crafting-material--missing span:last-child { color: #a4472f; font-weight: bold; }
+
+.crafting-recipe__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.crafting-recipe__cost {
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-recipe__button {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: #fffdf6;
+  background: var(--login-leaf-deep);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.crafting-recipe__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.crafting-upgrade {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(109, 165, 107, 0.35);
+}
+
+.crafting-upgrade__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.crafting-upgrade__heading span {
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-gear {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid rgba(176, 138, 95, 0.42);
+  border-radius: 12px;
+  background: rgba(234, 217, 188, 0.22);
+}
+
+.crafting-gear__heading strong,
+.crafting-gear__heading span { display: block; }
+
+.crafting-gear__heading span {
+  margin-top: 2px;
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-gear__stats {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-gear .crafting-recipe__button { grid-row: 1; grid-column: 2; }
+
+@media (max-width: 560px) {
+  .crafting-recipe__footer { flex-direction: column; align-items: stretch; }
+  .crafting-recipe__button { width: 100%; }
+  .crafting-gear { grid-template-columns: 1fr; }
+  .crafting-gear .crafting-recipe__button { grid-row: auto; grid-column: auto; }
+}
+
+/* ============================================================== */
 /* Phase 2 — Courier network status chip (DOM-over-Canvas)         */
 /* ============================================================== */
 
@@ -1103,12 +1324,18 @@
 .inventory-slot[draggable="true"]:active { cursor: grabbing; }
 .inventory-slot__icon { font-size: 22px; color: var(--login-leaf-deep); }
 .inventory-slot__quantity { position: absolute; right: 5px; bottom: 3px; color: var(--login-ink); font-size: 10px; font-weight: bold; }
+.inventory-slot__parcel { position: absolute; left: 4px; top: 3px; color: var(--login-ink-soft); font-size: 9px; font-weight: bold; }
+.inventory-slot--gear .inventory-slot__icon { position: absolute; left: 0; right: 0; top: 17px; text-align: center; font-size: 20px; }
+.inventory-slot__level { position: absolute; left: 4px; top: 3px; padding: 1px 5px; border-radius: 999px; background: rgba(109,165,107,.2); color: var(--login-leaf-deep); font-size: 9px; font-weight: bold; line-height: 1.35; }
+.inventory-slot__level--upgraded { background: rgba(232,196,106,.4); color: #6b4d1e; }
+.inventory-slot__stats { position: absolute; left: 3px; right: 3px; bottom: 34px; overflow: hidden; color: var(--login-ink-soft); font-size: 9px; line-height: 1.15; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .inventory-slot__action { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 3px 4px; font-size: 9px; }
 .equipment-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .equipment-card { display: flex; flex-direction: column; gap: 4px; min-height: 74px; padding: 9px; border: 1px solid rgba(109,165,107,.55); border-radius: 10px; background: rgba(143,201,138,.14); }
 .equipment-card--empty { border-color: rgba(176,138,95,.35); background: rgba(234,217,188,.2); opacity: .7; }
 .equipment-card__slot { color: var(--login-ink-soft); font-size: 10px; }
 .equipment-card strong { font-size: 12px; }
+.equipment-card__meta { color: var(--login-ink-soft); font-size: 10px; line-height: 1.25; }
 .equipment-card .profile-panel__action { align-self: flex-start; padding: 4px 8px; font-size: 10px; }
 .skill-tree { display: flex; flex-direction: column; gap: 8px; }
 .skill-tree__node { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid rgba(176,138,95,.42); border-radius: 12px; background: rgba(234,217,188,.25); }

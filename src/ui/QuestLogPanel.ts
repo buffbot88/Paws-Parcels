@@ -117,8 +117,11 @@ function questCard(quest: NetQuestSnapshot, inventory: readonly HeldItem[]): HTM
   }
   if (quest.state === "active") {
     card.appendChild(paragraph("quest-log__progress", questProgressLabel(quest, inventory)));
-    if (quest.type === "delivery" && quest.parcelCondition !== "normal") {
-      card.appendChild(paragraph("quest-log__meta", `Parcel: ${quest.parcelCondition === "fragile" ? "Fragile — handle with care" : "Urgent — keep moving"}`));
+    if (quest.type === "delivery" && quest.parcel !== null) {
+      const condition = quest.parcel.condition === "fragile"
+        ? "Fragile — handle with care"
+        : quest.parcel.condition === "urgent" ? "Urgent — keep moving" : "Normal";
+      card.appendChild(paragraph("quest-log__meta", `Parcel: ${condition} · ${Math.round(quest.parcel.integrity)}% condition (${quest.parcel.quality})`));
     }
     if (quest.deadlineAt !== null) {
       card.appendChild(paragraph("quest-log__meta", `Due by ${new Date(quest.deadlineAt).toLocaleTimeString()}`));

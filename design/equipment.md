@@ -3,9 +3,10 @@
 > Companion docs: [`BuildPlan.md`](../BuildPlan.md), [`decisions.md`](decisions.md),
 > [`combat.md`](combat.md), [`network-protocol.md`](network-protocol.md),
 > [`database-schema.md`](database-schema.md).
-> Status: 🔄 **Phase 5 vertical slice built** — server-authoritative inventory, six gear
-> slots, equip/unequip/move transactions with audit events. Remaining: weather-system
-> integration and deeper navigation/parcel-condition rules.
+> Status: ✅ **Phase 5 complete** — server-authoritative inventory, six gear slots,
+> equip/unequip/move transactions with audit events, and parcel-condition wear with
+> navigation-aware routes. Weather integration is descoped to Phase 7 ([`weather.md`](weather.md),
+> proposed, not built).
 
 ---
 
@@ -27,12 +28,15 @@
 
 | Slot | Key | Example gear |
 |---|---|---|
-| Head | `head` | `item-valley-helmet` (planned) |
-| Body | `body` | `item-valley-cloak` (planned) |
-| Weapon | `weapon` | `item-valley-bow` (planned) |
-| Accessory | `accessory` | Valley Set accessory (planned) |
-| Boots | `boots` | courier boots |
-| Courier bag | `courier-bag` | satchels that raise parcel capacity |
+| Head | `head` | `item-courier-cap-gear` (Courier Cap) |
+| Body | `body` | `item-courier-coat` (Courier Coat) |
+| Weapon | `weapon` | `item-training-blade` (Training Blade) |
+| Accessory | `accessory` | `item-route-compass` (Route Compass) |
+| Boots | `boots` | `item-trail-boots` (Trail Boots) |
+| Courier bag | `courier-bag` | `item-courier-satchel` (Courier Satchel) |
+
+Exactly one authored item exists per slot, and no quest, loot, or shop source grants gear yet —
+today a character can only receive gear from an admin grant.
 
 Gear definitions carry `equipment_slot`, `equipment_stats` (combat), `courier_effects`
 (courier), `required_class`, and `required_level`. The item catalog is editable at
@@ -62,10 +66,17 @@ patches partial state.
 Equipment stats are folded into the server-computed combat math (attack/defense feed the
 [`combat.md`](combat.md) damage formula) and into courier gameplay:
 
-- **Satchel capacity** (`parcelCapacity`) — how many quest parcels can be carried.
+- **Satchel space** (`parcelCapacity`) — adds inventory slots, one per point (the Courier
+  Satchel therefore holds six more loose items). It does not cap how many parcels are carried:
+  a bound parcel simply occupies one of those slots.
 - **Movement** — speed modifiers from gear.
-- **Fragile/urgent parcels & weather/navigation rules** — 🔄 reserved for the remaining
-  Phase 5 work.
+- **Parcel condition** (`server/src/models/ParcelCondition.ts`) — a bound parcel starts at
+  100 integrity and loses wear per server-accepted tile: normal 0.25, urgent 0.35, fragile
+  0.75. `navigationBonus` divides the charged distance (a route compass halves wear at 1.0);
+  `fragileProtection` divides fragile wear only. Delivery quality (pristine ≥ 90, good ≥ 70,
+  worn ≥ 40, damaged below) scales Stamps and XP by 1 / 0.9 / 0.7 / 0.5.
+- **Weather** — proposed, not built: [`weather.md`](weather.md). Weather multiplies parcel
+  wear and `weatherProtection` divides the excess; fog instead eats the navigation bonus.
 
 ## 5. Client UI
 
@@ -74,8 +85,12 @@ Equipment stats are folded into the server-computed combat math (attack/defense 
 - Admin panel integration: the Item Database / Item Editor screens author the catalog;
   the admin player-detail Inventory tab reads through
   `GET /api/characters/:id/profile`.
+- Locked parcel slots show the server-reported integrity and quality band; the quest log
+  repeats the same numbers on the delivery card.
 
-## 6. Remaining Phase 5 work (⬜)
+## 6. Phase 5 status
 
-- Weather-system integration with courier effects.
-- Deeper navigation / parcel-condition rules (e.g. condition degradation on routes).
+- ✅ Parcel-condition degradation and the navigation bonus — `ParcelCondition.ts`, §4.
+- ✅ Parcel integrity in the inventory and the quest log, read from the server snapshot.
+- 🗃 Weather-system integration — **descoped from Phase 5** (2026-11-07). The design in
+  [`weather.md`](weather.md) stays proposed and unbuilt; it is listed on the Phase 7 slate.

@@ -76,5 +76,6 @@ All violations produce an `error` message with code (see protocol); no state cha
 
 - Abilities unlocked at levels 5, 10, 15.
 - Gear provides active abilities and set bonuses.
-- Status effects (poison, slow, daze) — Phase 8+.
+- Status effects beyond the single movement root shipped with the Phase 6 boss (poison,
+  slow, daze, stacking) — Phase 8+.
 - PvP dueling (optional, opt-in only).

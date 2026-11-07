@@ -194,8 +194,8 @@ function syncMonsters(): void {
   );
   const statement = db.prepare(`INSERT INTO monster_definitions
     (key, display_name, zone_id, family_id, level_min, level_max, max_hp, attack, defense, speed,
-     aggro_behavior, attack_behavior, loot_table, respawn_seconds, experience_reward)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     aggro_behavior, attack_behavior, abilities, loot_table, respawn_seconds, experience_reward)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(key) DO UPDATE SET
       display_name = excluded.display_name,
       zone_id = excluded.zone_id,
@@ -208,6 +208,7 @@ function syncMonsters(): void {
       speed = excluded.speed,
       aggro_behavior = excluded.aggro_behavior,
       attack_behavior = excluded.attack_behavior,
+      abilities = excluded.abilities,
       loot_table = excluded.loot_table,
       respawn_seconds = excluded.respawn_seconds,
       experience_reward = excluded.experience_reward`);
@@ -227,6 +228,7 @@ function syncMonsters(): void {
       monster.speed,
       monster.aggroBehavior,
       monster.attackBehavior,
+      JSON.stringify(monster.abilities ?? []),
       JSON.stringify(monster.lootTable),
       monster.respawnSeconds,
       monster.experienceReward,

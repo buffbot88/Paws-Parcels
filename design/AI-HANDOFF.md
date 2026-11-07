@@ -46,7 +46,7 @@ The current codebase includes:
 These are not claims that the game is finished:
 
 - Dungeons and crafting are planned Phase 6 systems, not an implemented playable loop.
-- Weather integration and deeper navigation/parcel-condition rules remain after the current inventory/equipment foundation.
+- Phase 5 is complete (2026-11-07): inventory, six gear slots, equip/unequip/move with audit events, and parcel-condition wear with navigation-aware routes are implemented and tested. Weather is **descoped** from Phase 5 to the Phase 7 slate — designed only (`design/weather.md`, proposed) and it must not be described as built.
 - Daily/repeatable quests are not implemented (`daily` is ignored), only one quest can be active at a time, and all quest givers live in Clover Village.
 - The local map panel is intentionally conservative: waypoint selection and interactive pan/zoom are not complete. Its unfinished controls are marked as coming soon rather than presented as working.
 - The visual presentation still needs browser/gameplay review for layout, camera, depth sorting, sprite alignment, animation, mobile behavior, HUD overlap, and overall feel.
@@ -54,11 +54,12 @@ These are not claims that the game is finished:
   a 3/4 angle, whether the fixed camera's pitch/span feels right, and how depth, shadows and
   scale look in motion are all open review items. `three` is not code-split yet, and
   mouse/raycast world picking does not exist.
+- The Clover Village central square exists only in the dev prototype (`prototype-garden.html?garden=1`). The shipped map still paints the garden as flat art and keeps 2D benches and lamp posts until the browser walk checks pass, so it must not be described as shipped.
 - Some production art categories remain reference-only or require future runtime selection; the asset catalog is an inventory and review tool, not permission to replace authored art.
 - Admin editors for mobs, drops, NPCs, quests, dialogue, markets, seasons, events, zones, and draft/publish workflows are deferred.
 - Load testing, browser compatibility review, security review for public alpha, and large-scale operational hardening remain future gates.
 
-Visual and live-play checks are explicitly **REQUIRES SEELLE/BROWSER VERIFICATION**.
+Visual and live-play checks are explicitly **REQUIRES BROWSER VERIFICATION**.
 
 ## Experimental systems
 
@@ -96,6 +97,10 @@ Historical migrations are immutable. The repository currently contains two disti
 A browser/game-capable agent can reasonably focus on:
 
 - visual inspection and polish of Clover Village and Happy Valley;
+- connecting the approved central square to the village: paving that runs outward to the shops and
+  the southern road, and the café / Research Shop / Florist frontages present in context. The square
+  itself is closed to new decoration — see `design/assets/clover-village-central-composition.md` §7
+  decisions 5–6 and §9;
 - camera framing, depth ordering, sprite/prop alignment, animation presentation, HUD and responsive layout;
 - live keyboard, touch, modal, accessibility, and inventory interaction verification;
 - finishing the Local Map experience with browser-tested waypoint/pan/zoom behavior;

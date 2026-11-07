@@ -34,6 +34,12 @@ export interface ZonePlayer {
   lastAttackAt: number;
   /** Respawn invulnerability window end (ms epoch). */
   invulnUntil: number;
+  /**
+   * Movement root end (ms epoch) from Charge Stomp. Memory-only: it blocks
+   * movement only, never attacks or interactions, and clears on defeat or a
+   * zone change. Never persisted, so a restart cannot strand a courier.
+   */
+  rootedUntil: number;
   /** Time of the last zone-chat message for server-side rate limiting. */
   lastChatAt?: number;
   /** Time of the last accepted set_appearance, for server-side rate limiting. */

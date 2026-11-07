@@ -119,6 +119,17 @@
    ]
   },
   {
+   "id": "object-crafting-station",
+   "kind": "crafting-station",
+   "label": "Village Crafting Station",
+   "x": 36,
+   "y": 24,
+   "lines": [
+    "A sturdy workbench of oak and brass, kept tidy beside the post office counter.",
+    "Den hide, sinew and amber wait in labelled drawers. Bring the materials and the station does the rest."
+   ]
+  },
+  {
    "id": "object-quest-board",
    "kind": "quest-board",
    "label": "Quest Board",
@@ -126,6 +137,17 @@
    "y": 30,
    "lines": [
     "A corkboard of quest cards stands at the edge of Courier Square — check back often."
+   ]
+  },
+  {
+   "id": "object-dungeon-den",
+   "kind": "dungeon",
+   "label": "Den of the Great Boar",
+   "x": 15,
+   "y": 60,
+   "lines": [
+    "A root-choked burrow sinks beneath the old oak on the square's edge.",
+    "Something very large snorts in the dark below. The air smells of loam, tusks, and trouble."
    ]
   },
   {

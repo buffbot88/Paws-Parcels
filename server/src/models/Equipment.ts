@@ -1,5 +1,7 @@
 import type { EquipmentSlot } from "../../../src/types/ItemTypes.ts";
 import { getDb } from "../db/connection.ts";
+import { parseParcelMeta, parcelSnapshot, type ParcelSnapshot } from "./parcelMeta.ts";
+import { gearLevelOf, scaleGearStats } from "../../../src/game/gear.ts";
 
 type SqlRow = Record<string, unknown>;
 
@@ -31,6 +33,10 @@ export interface InventoryItemSnapshot {
   equipmentSlot: EquipmentSlot | null;
   itemStats: Record<string, number>;
   courierEffects: Record<string, number>;
+  /** Instance gear level (1 = as crafted); stack_meta.gearLevel. */
+  gearLevel: number;
+  /** Wear state for a locked quest parcel; null for every other item. */
+  parcel: ParcelSnapshot | null;
 }
 
 export interface EquipmentSnapshot {
@@ -43,6 +49,7 @@ export interface EquipmentSnapshot {
   icon: string | null;
   itemStats: Record<string, number>;
   courierEffects: Record<string, number>;
+  gearLevel: number;
 }
 
 export interface InventoryState {
@@ -94,7 +101,7 @@ export function getDerivedEquipmentStats(characterId: number, base: {
   critChance: number;
   critMultiplier: number;
 }): EquipmentStats {
-  const rows = getDb().prepare(`SELECT d.base_stats, d.courier_effects
+  const rows = getDb().prepare(`SELECT d.base_stats, d.courier_effects, i.stack_meta
     FROM equipment e JOIN inventory_items i ON i.id = e.item_instance_id
     JOIN item_definitions d ON d.id = i.item_definition_id
    WHERE e.character_id = ?`).all(characterId) as SqlRow[];
@@ -111,7 +118,7 @@ export function getDerivedEquipmentStats(characterId: number, base: {
     navigationBonus: 0,
   };
   for (const row of rows) {
-    const itemStats = parseNumericObject(row.base_stats);
+    const itemStats = scaleGearStats(parseNumericObject(row.base_stats), gearLevelOf(row.stack_meta));
     const effects = parseNumericObject(row.courier_effects);
     stats.attack += itemStats.attack ?? 0;
     stats.defense += itemStats.defense ?? 0;
@@ -236,9 +243,16 @@ function rowToInventoryItem(row: SqlRow): InventoryItemSnapshot {
     locked: isLocked(row.stack_meta),
     equippedSlot: row.equipped_slot === null ? null : String(row.equipped_slot) as EquipmentSlot,
     equipmentSlot: row.equipment_slot === null ? null : String(row.equipment_slot) as EquipmentSlot,
-    itemStats: parseNumericObject(row.base_stats),
+    itemStats: scaleGearStats(parseNumericObject(row.base_stats), gearLevelOf(row.stack_meta)),
     courierEffects: parseNumericObject(row.courier_effects),
+    gearLevel: gearLevelOf(row.stack_meta),
+    parcel: parcelOf(row.stack_meta),
   };
+}
+
+function parcelOf(raw: unknown): ParcelSnapshot | null {
+  const meta = parseParcelMeta(raw);
+  return meta === null ? null : parcelSnapshot(meta);
 }
 
 function rowToEquipment(row: SqlRow): EquipmentSnapshot {
@@ -250,8 +264,9 @@ function rowToEquipment(row: SqlRow): EquipmentSnapshot {
     description: String(row.description ?? ""),
     rarity: String(row.rarity ?? "common"),
     icon: row.icon === null ? null : String(row.icon ?? ""),
-    itemStats: parseNumericObject(row.base_stats),
+    itemStats: scaleGearStats(parseNumericObject(row.base_stats), gearLevelOf(row.stack_meta)),
     courierEffects: parseNumericObject(row.courier_effects),
+    gearLevel: gearLevelOf(row.stack_meta),
   };
 }
 

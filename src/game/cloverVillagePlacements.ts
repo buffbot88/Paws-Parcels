@@ -200,6 +200,9 @@ export const SET_PIECES: CloverVillageSetPieceDefinition[] = [
   { texture: CloverVillageTextureKeys.mailbox, tileX: 33.4, baseTileY: 31, scale: 0.2499 },
   // Quest Board (object-quest-board at 41,30) — decor_9 notice board.
   { texture: CloverVillageTextureKeys.questBoard, tileX: 41.6, baseTileY: 30.2, scale: 0.34 },
+  // Crafting station (object-crafting-station at 36,24) — a sturdy bench
+  // tucked beside the Post Office counter, reusing authored bench art.
+  { texture: CloverVillageTextureKeys.bench, tileX: 35.4, baseTileY: 24.9, scale: 0.24 },
   // Lost-item clutter from the quest-items sheet: Pip's letter opener dropped
   // by the Post Office counter, Moss's polished pebble on the cottage lawns.
   { texture: CloverVillageTextureKeys.questItems, frame: "letterOpener", tileX: 42.9, baseTileY: 22.9, scale: 1.08 },

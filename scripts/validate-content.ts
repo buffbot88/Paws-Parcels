@@ -14,7 +14,10 @@ import {
   validateQuestDefeatMonsters,
   validateZoneMapParity,
   validateMonsterSpawnKeys,
+  validateRecipes,
+  validateGearUpgrades,
 } from "../src/systems/ContentValidator.ts";
+import type { CraftingData } from "../src/types/CraftingTypes.ts";
 import type { ContentData, StaticContentData } from "../src/types/ContentData.ts";
 import { validateAllMaps, validateNpcPlacement } from "../src/systems/MapValidator.ts";
 import { ARCHIVED_MAPS } from "../src/game/ArchivedMaps.ts";
@@ -64,10 +67,18 @@ const parityResult = validateZoneMapParity(staticData.zones, ARCHIVED_MAPS);
 const monsterKeys = new Set(staticData.monsters.map((monster) => monster.key));
 const spawnKeyResult = validateMonsterSpawnKeys(ARCHIVED_MAPS, monsterKeys);
 const defeatResult = validateQuestDefeatMonsters(data.quests, monsterKeys);
+const crafting: CraftingData = {
+  version: 1,
+  recipes: load("recipes.json", "recipes"),
+  upgrades: load("recipes.json", "upgrades"),
+};
+const recipeItems = new Set(data.items.map((item) => item.id));
+const recipeResult = validateRecipes(crafting.recipes, recipeItems, interactableIds);
+const upgradeResult = validateGearUpgrades(crafting.upgrades, recipeItems, interactableIds);
 
 for (const w of [...result.warnings, ...searchResult.warnings]) console.warn(`  ! ${w}`);
 
-const allResults = [result, staticResult, searchResult, parityResult, spawnKeyResult, defeatResult];
+const allResults = [result, staticResult, searchResult, parityResult, spawnKeyResult, defeatResult, recipeResult, upgradeResult];
 if (allResults.some((r) => !r.ok)) {
   const errors = allResults.flatMap((r) => r.errors);
   console.error(`Content validation FAILED (${errors.length} error${errors.length > 1 ? "s" : ""}):`);
@@ -108,5 +119,5 @@ console.log(
   `Composition validation PASSED — ${Object.keys(COMPOSITION_PLAN_JSON).length} authored plan(s).`,
 );
 console.log(
-  `Content validation PASSED — ${data.npcs.length} npcs, ${data.items.length} items, ${data.quests.length} quests, ${data.upgrades.length} upgrades, ${data.dialogue.length} dialogue sets; ${staticData.classes.length} classes, ${staticData.skills.length} skills, ${staticData.monsters.length} monsters, ${staticData.zones.length} zones; ${Object.keys(ARCHIVED_MAPS).length} zone(s) mapped, ${interactableCount} interactable(s).`
+  `Content validation PASSED — ${data.npcs.length} npcs, ${data.items.length} items, ${data.quests.length} quests, ${data.upgrades.length} upgrades, ${data.dialogue.length} dialogue sets, ${crafting.recipes.length} recipes, ${crafting.upgrades.length} gear upgrade rule(s); ${staticData.classes.length} classes, ${staticData.skills.length} skills, ${staticData.monsters.length} monsters, ${staticData.zones.length} zones; ${Object.keys(ARCHIVED_MAPS).length} zone(s) mapped, ${interactableCount} interactable(s).`
 );

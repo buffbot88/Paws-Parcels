@@ -43,6 +43,13 @@ export interface Zone3DInput {
   readonly plan: TerrainPlan;
   readonly placements: readonly PlacedPiece[];
   readonly sizing: Readonly<Record<string, PropSizing>>;
+  /**
+   * Ultima3D experiment: when true and `mailboxModel` is set, the
+   * `clover-valley-mailbox` billboard is swapped for the GLB clone.
+   * Absent in every shipped path.
+   */
+  readonly experimentalGlb?: boolean;
+  readonly mailboxModel?: THREE.Object3D | null;
 }
 
 /** The built zone: one object to add, one call to free it. */
@@ -375,9 +382,44 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
   const shadowBatch = new Batch(group, shadowMaterial, owned);
   const byTexture = new Map<string, QuadSpec[]>();
 
+  // Ultima3D experiment: one GLB swap, one placement. The blob shadow stays
+  // so grounding matches every other prop while lighting is evaluated.
+  const glbSwap =
+    input.experimentalGlb === true &&
+    input.mailboxModel !== undefined &&
+    input.mailboxModel !== null;
+  if (glbSwap) {
+    // Billboards are unlit; the GLB's baked PBR needs real lights. NW key so
+    // shadows fall SE, matching the authored 2D shadow recipe.
+    const sky = new THREE.HemisphereLight(0xfff2dd, 0x3a5f3a, 0.9);
+    group.add(sky);
+    const sun = new THREE.DirectionalLight(0xffe8c0, 1.2);
+    sun.position.set(-4, 6, -2);
+    group.add(sun);
+  }
+
   for (const piece of input.placements) {
+    const isMailboxSwap = glbSwap && piece.texture === "clover-valley-mailbox";
+    if (isMailboxSwap && input.mailboxModel !== undefined && input.mailboxModel !== null) {
+      // Model is 1.66 units tall; the authored prop is 1.1 tiles (propSmall).
+      const model = input.mailboxModel.clone(true);
+      model.scale.setScalar(1.1 / 1.66);
+      model.position.set(piece.tileX, 0, piece.baseTileY);
+      // Camera sits south (+Z) looking north; art fronts face south. The slot
+      // face leaves Blender pointing north, so turn the model to face +Z.
+      model.rotation.y = BILLBOARD_YAW + Math.PI;
+      group.add(model);
+    }
     const size = pieceSize(cache, piece);
     if (size === null) continue;
+    if (isMailboxSwap) {
+      const spec = input.sizing[piece.texture];
+      const footprint = spec === undefined ? undefined : footprintWidthPx(spec, piece.scale);
+      shadowBatch.add(
+        shadowQuadFor(piece.tileX, piece.baseTileY, footprint ?? DEFAULT_FOOTPRINT_PX, TILE_SIZE),
+      );
+      continue;
+    }
     const quads = byTexture.get(piece.texture) ?? [];
     // The two authored fields that only mean something in a draw-order list:
     // the piece stands `depthOffset` nearer the camera than its host, and a

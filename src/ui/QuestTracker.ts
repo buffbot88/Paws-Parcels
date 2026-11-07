@@ -185,7 +185,7 @@ export class QuestTracker {
     this.title.textContent = next?.title ?? (circuitDone ? "Clover Village routes" : "Explore Clover Village");
     this.objective.textContent = next === undefined
       ? "Meet village friends to unlock errands, stories, and keepsakes."
-      : `${next.description}${next.state === "active" && next.type === "delivery" ? ` · Parcel: ${parcelConditionLabel(next.parcelCondition)}` : ""}`;
+      : `${next.description}${next.state === "active" && next.type === "delivery" ? ` · Parcel: ${parcelConditionLabel(next.parcelCondition)}${next.parcel == null ? "" : ` · ${Math.round(next.parcel.integrity)}%`}` : ""}`;
     // Clamped to two lines by CSS; the tooltip keeps the full text.
     this.objective.title = this.objective.textContent ?? "";
     let status: string;

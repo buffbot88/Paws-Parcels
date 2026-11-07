@@ -1,4 +1,5 @@
 import { apiPath } from "../config.ts";
+import type { CraftedItem, CraftingState, GearUpgraded } from "../types/CraftingTypes.ts";
 
 /**
  * Transport/protocol boundary for the Phase 2 game server (design/network-protocol.md).
@@ -52,6 +53,23 @@ export interface NetCombatEvent {
   targetHp: number;
   targetMaxHp: number;
   outcome: "hit" | "crit" | "defeated";
+  /** Movement root applied by this hit (Charge Stomp); `until` is server epoch ms. */
+  status?: { kind: "root"; until: number };
+}
+
+/** The server opened (or resumed) a private dungeon run for this courier. */
+export interface NetDungeonEntered {
+  runId: number | null;
+  zoneId: string;
+  templateKey: string;
+}
+
+/** The dungeon boss fell; the run is complete and rewards were granted. */
+export interface NetDungeonCompleted {
+  runId: number;
+  stamps: number;
+  stampsGranted: number;
+  xp: number;
 }
 
 /** Player defeat payload — respawn the scene at the safe hub. */
@@ -96,6 +114,8 @@ export interface NetQuestSnapshot {
   reputationPoints: number;
   chainPosition: number;
   parcelCondition: "normal" | "fragile" | "urgent";
+  /** Server-authoritative wear on the carried parcel; null when none is carried. */
+  parcel: NetParcelWear | null;
   deadlineAt: number | null;
   sideQuest: boolean;
   findAt: string | null;
@@ -124,12 +144,21 @@ export interface NetQuestProgression {
   rankPromotion: string | null;
 }
 
+/** Server-authoritative wear on a carried parcel. */
+export interface NetParcelWear {
+  condition: "normal" | "fragile" | "urgent";
+  integrity: number;
+  quality: "pristine" | "good" | "worn" | "damaged";
+  travelled: number;
+}
+
 export interface NetQuestInventoryItem {
   itemInstanceId: number;
   itemKey: string;
   slot: number | null;
   quantity: number;
   locked: boolean;
+  parcel: NetParcelWear | null;
   name?: string;
   category?: string;
   rarity?: string;
@@ -180,6 +209,14 @@ export interface GameSocketCallbacks {
   onMonsterSnapshot?: (monsters: NetMonsterInfo[]) => void;
   onChatMessage?: (message: NetChatMessage) => void;
   onCombatEvent?: (event: NetCombatEvent) => void;
+  onDungeonEntered?: (info: NetDungeonEntered) => void;
+  onDungeonCompleted?: (info: NetDungeonCompleted) => void;
+  /** Server recipe list with owned material counts. */
+  onCraftingState?: (state: CraftingState) => void;
+  /** The server committed a craft; inventory_updated follows. */
+  onCrafted?: (item: CraftedItem) => void;
+  /** The server raised one gear instance's level. */
+  onGearUpgraded?: (item: GearUpgraded) => void;
   onRespawn?: (info: NetRespawnInfo) => void;
   onLoot?: (sourceId: string, items: { itemKey: string; quantity: number }[]) => void;
   onNpcInteraction?: (npcId: string, quests: NetQuestSnapshot[]) => void;
@@ -434,6 +471,27 @@ export class GameSocket {
     this.ws.send(encodeMessage({ type: "move_intent", dx, dy }));
   }
 
+  /** Ask for the recipe list and owned material counts. */
+  requestCraftingState(): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "craft_state" }));
+  }
+
+  /** Raise one owned gear instance by a level; the server re-checks everything. */
+  upgradeGear(itemInstanceId: number): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "upgrade_gear", itemInstanceId }));
+  }
+
+  /** Craft a recipe; the server re-checks station, level, materials and space. */
+  craft(recipeId: string): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "craft", recipeId }));
+  }
+
   /** Ask the server to interact with an NPC; range and quest completion are server-validated. */
   interact(targetId: string): void {
     if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
@@ -491,6 +549,13 @@ export class GameSocket {
     if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
     if (this.ws.readyState !== WS_READY_OPEN) return;
     this.ws.send(encodeMessage({ type: "set_appearance", appearance }));
+  }
+
+  /** Ask the server to open (or resume) the dungeon behind an entrance object. */
+  enterDungeon(targetId: string): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "enter_dungeon", targetId }));
   }
 
   /** Send an attack intent against a monster entity (server validates all). */
@@ -604,6 +669,46 @@ export class GameSocket {
         this.callbacks.onInventoryUpdated?.(state.items, Number(msg.stamps ?? 0), state);
         break;
       }
+      case "crafting_state":
+        if (Array.isArray(msg.recipes)) {
+          const upgrade = typeof msg.upgrade === "object" && msg.upgrade !== null
+            ? msg.upgrade as CraftingState["upgrade"]
+            : null;
+          this.callbacks.onCraftingState?.({
+            level: Number(msg.level ?? 1),
+            stamps: Number(msg.stamps ?? 0),
+            recipes: msg.recipes as CraftingState["recipes"],
+            upgrade,
+          });
+        }
+        break;
+      case "gear_upgraded": {
+        const itemInstanceId = Number(msg.itemInstanceId ?? 0);
+        if (Number.isInteger(itemInstanceId) && itemInstanceId > 0) {
+          this.callbacks.onGearUpgraded?.({
+            itemInstanceId,
+            itemKey: typeof msg.itemKey === "string" ? msg.itemKey : "",
+            name: typeof msg.name === "string" ? msg.name : "Gear",
+            gearLevel: Number(msg.gearLevel ?? 1),
+            itemStats: normalizeNumericRecord(msg.itemStats),
+          });
+        }
+        break;
+      }
+      case "crafted": {
+        const recipeId = typeof msg.recipeId === "string" ? msg.recipeId : "";
+        const itemKey = typeof msg.itemKey === "string" ? msg.itemKey : "";
+        if (recipeId !== "" && itemKey !== "") {
+          this.callbacks.onCrafted?.({
+            recipeId,
+            itemKey,
+            name: typeof msg.name === "string" ? msg.name : itemKey,
+            quantity: Number(msg.quantity ?? 1),
+            stamps: Number(msg.stamps ?? 0),
+          });
+        }
+        break;
+      }
       case "player_joined":
         this.callbacks.onPlayerJoined?.(normalizePlayer(msg));
         break;
@@ -647,6 +752,11 @@ export class GameSocket {
           msg.outcome === "crit" || msg.outcome === "defeated"
             ? msg.outcome
             : "hit";
+        const rawStatus = msg.status as { kind?: unknown; until?: unknown } | undefined;
+        const status =
+          rawStatus?.kind === "root" && Number.isFinite(Number(rawStatus.until))
+            ? { kind: "root" as const, until: Number(rawStatus.until) }
+            : undefined;
         this.callbacks.onCombatEvent?.({
           instigatorId: String(msg.instigatorId),
           targetId: String(msg.targetId),
@@ -655,6 +765,7 @@ export class GameSocket {
           targetHp: Number(msg.targetHp ?? 0),
           targetMaxHp: Number(msg.targetMaxHp ?? 0),
           outcome,
+          ...(status === undefined ? {} : { status }),
         });
         break;
       }
@@ -676,6 +787,27 @@ export class GameSocket {
           String(msg.sourceId ?? ""),
           normalizeLoot(msg.items),
         );
+        break;
+      case "dungeon_entered": {
+        const zoneId = typeof msg.zoneId === "string" ? msg.zoneId : "";
+        const templateKey = typeof msg.templateKey === "string" ? msg.templateKey : "";
+        if (zoneId !== "") {
+          const runId = Number(msg.runId);
+          this.callbacks.onDungeonEntered?.({
+            runId: Number.isInteger(runId) ? runId : null,
+            zoneId,
+            templateKey,
+          });
+        }
+        break;
+      }
+      case "dungeon_completed":
+        this.callbacks.onDungeonCompleted?.({
+          runId: Number(msg.runId ?? 0),
+          stamps: Number(msg.stamps ?? 0),
+          stampsGranted: Number(msg.stampsGranted ?? 0),
+          xp: Number(msg.xp ?? 0),
+        });
         break;
       case "error": {
         const code = typeof msg.code === "string" ? msg.code : "UNKNOWN";
@@ -812,6 +944,22 @@ function normalizeMonsters(raw: unknown): NetMonsterInfo[] {
   });
 }
 
+/** Carried-parcel wear from the server; null for quests with no parcel. */
+function normalizeParcel(raw: unknown, fallback: NetQuestSnapshot["parcelCondition"]): NetParcelWear | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const parcel = raw as Record<string, unknown>;
+  const condition: NetParcelWear["condition"] =
+    parcel.condition === "fragile" || parcel.condition === "urgent" ? parcel.condition : fallback;
+  const quality: NetParcelWear["quality"] =
+    parcel.quality === "good" || parcel.quality === "worn" || parcel.quality === "damaged" ? parcel.quality : "pristine";
+  return {
+    condition,
+    integrity: Math.min(100, Math.max(0, Number(parcel.integrity ?? 100))),
+    quality,
+    travelled: Math.max(0, Number(parcel.travelled ?? 0)),
+  };
+}
+
 /** loot_received items. */
 function normalizeQuests(raw: unknown): NetQuestSnapshot[] {
   if (!Array.isArray(raw)) return [];
@@ -837,6 +985,7 @@ function normalizeQuests(raw: unknown): NetQuestSnapshot[] {
       reputationPoints: Number(q.reputationPoints ?? 0),
       chainPosition: Number(q.chainPosition ?? 0),
       parcelCondition,
+      parcel: normalizeParcel(q.parcel, parcelCondition),
       deadlineAt: q.deadlineAt === null || q.deadlineAt === undefined ? null : Number(q.deadlineAt),
       sideQuest: q.sideQuest === true,
       findAt: q.findAt === null ? null : String(q.findAt ?? ""),
@@ -896,6 +1045,7 @@ function normalizeQuestInventory(raw: unknown): NetQuestInventoryItem[] {
       slot: item.slot === null ? null : Number(item.slot ?? 0),
       quantity: Number(item.quantity ?? 1),
       locked: item.locked === true,
+      parcel: normalizeParcel(item.parcel, "normal"),
       ...(typeof item.name === "string" ? { name: item.name } : {}),
       ...(typeof item.category === "string" ? { category: item.category } : {}),
       ...(typeof item.rarity === "string" ? { rarity: item.rarity } : {}),

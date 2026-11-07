@@ -8,7 +8,7 @@
  * is server-memory (no persistence between restarts).
  */
 
-import type { MonsterDefinitionRow, MonsterLootEntry } from "../models/Monster.ts";
+import type { MonsterAbility, MonsterDefinitionRow, MonsterLootEntry } from "../models/Monster.ts";
 import { tileDistance, computeDamage } from "./combat.ts";
 import type { BrainMonsterDecision } from "../ai/prompts.ts";
 
@@ -28,6 +28,10 @@ export interface MonsterInstance {
   tilesPerSecond: number;
   aggroBehavior: "aggro" | "passive";
   attackBehavior: "melee" | "ranged";
+  /** Authored abilities (design/phase6-plan.md §3.6); empty for every other monster. */
+  abilities: MonsterAbility[];
+  /** Per-ability cooldown end (ms epoch), index-aligned with `abilities`. */
+  abilityReadyAt: number[];
   respawnSeconds: number;
   experienceReward: number;
   lootTable: MonsterLootEntry[];
@@ -54,12 +58,16 @@ export interface MonsterPlayer {
   invulnUntil: number;
 }
 
-/** Result of one AI tick for a monster that landed a hit. */
+/** Result of one AI tick for a monster hit (basic attack or ability). */
 export interface MonsterAttackEvent {
   monsterId: string;
   playerId: number;
   damage: number;
   crit: boolean;
+  /** Ability display name; absent for a basic attack. */
+  ability?: string;
+  /** Status applied by the hit (root only in this phase). */
+  status?: { kind: "root"; durationMs: number };
 }
 
 const TILE_SIZE = 48;
@@ -104,6 +112,12 @@ export class MonsterStore {
   /** A single monster by zone + instance id, or null. */
   get(zoneId: string, monsterId: string): MonsterInstance | null {
     return this.zones.get(zoneId)?.find((m) => m.id === monsterId) ?? null;
+  }
+
+  /** Drop a dungeon instance's monsters when its run ends (design/dungeons.md §2 step 6). */
+  removeZone(zoneId: string): void {
+    this.zones.delete(zoneId);
+    this.definitions.delete(zoneId);
   }
 
   /**
@@ -157,6 +171,7 @@ export class MonsterStore {
     monster.pos = { ...monster.home };
     monster.grudgeTargetId = null;
     monster.lastAttackAt = now;
+    monster.abilityReadyAt = monster.abilityReadyAt.map(() => 0);
   }
 
   private aiStep(
@@ -196,6 +211,10 @@ export class MonsterStore {
     const range = tileDistance(m.pos, target.pos);
     const attackRange =
       m.attackBehavior === "ranged" ? RANGED_RANGE : MELEE_RANGE;
+    // Abilities replace this tick's basic attack, never stack with it. They fire
+    // only here in the deterministic AI — a world-brain decision goes through
+    // applyBrainDecision and can never trigger one.
+    if (this.tryAbility(m, target, now, players, events)) return;
     if (range <= attackRange && target.invulnUntil <= now) {
       if (now - m.lastAttackAt >= 2000) {
         m.lastAttackAt = now;
@@ -218,6 +237,67 @@ export class MonsterStore {
     } else {
       this.moveToward(m, target.pos, isWalkable, elapsedMs);
     }
+  }
+
+  /**
+   * Fire the first ready ability whose range reaches the primary target.
+   * Returns true when it fired, so the caller skips the basic attack.
+   * Invulnerable couriers are never hit or rooted, and an ability whose whole
+   * AoE is invulnerable is skipped rather than burned on nothing.
+   */
+  private tryAbility(
+    m: MonsterInstance,
+    target: MonsterPlayer,
+    now: number,
+    players: MonsterPlayer[],
+    events: MonsterAttackEvent[],
+  ): boolean {
+    for (let index = 0; index < m.abilities.length; index += 1) {
+      const ability = m.abilities[index]!;
+      if (now < m.abilityReadyAt[index]!) continue;
+      if (tileDistance(m.pos, target.pos) > ability.range) continue;
+
+      if (ability.kind === "aoe") {
+        const victims = players.filter(
+          (p) => p.invulnUntil <= now && tileDistance(p.pos, target.pos) <= ability.radius,
+        );
+        if (victims.length === 0) continue;
+        m.abilityReadyAt[index] = now + ability.cooldownMs;
+        m.lastAttackAt = now;
+        for (const victim of victims) {
+          const result = computeDamage(
+            {
+              attack: Math.round(m.attack * ability.damageMultiplier),
+              critChance: 0,
+              critMultiplier: 1,
+            },
+            { defense: victim.defense },
+          );
+          events.push({
+            monsterId: m.id,
+            playerId: victim.characterId,
+            damage: result.damage,
+            crit: false,
+            ability: ability.name,
+          });
+        }
+        return true;
+      }
+
+      if (target.invulnUntil > now) continue;
+      m.abilityReadyAt[index] = now + ability.cooldownMs;
+      m.lastAttackAt = now;
+      events.push({
+        monsterId: m.id,
+        playerId: target.characterId,
+        damage: 0,
+        crit: false,
+        ability: ability.name,
+        status: { kind: "root", durationMs: ability.durationMs },
+      });
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -395,6 +475,8 @@ function instanceFromSpawn(
     tilesPerSecond: def.speed / TILE_SIZE,
     aggroBehavior: def.aggro_behavior === "aggro" ? "aggro" : "passive",
     attackBehavior: def.attack_behavior === "ranged" ? "ranged" : "melee",
+    abilities: def.abilities ?? [],
+    abilityReadyAt: (def.abilities ?? []).map(() => 0),
     respawnSeconds: def.respawn_seconds,
     experienceReward: def.experience_reward,
     lootTable: def.loot_table,

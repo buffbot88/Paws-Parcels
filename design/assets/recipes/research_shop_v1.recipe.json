@@ -1,0 +1,954 @@
+{
+  "asset": "research_shop_v1",
+  "recipe": {
+    "foundation": {
+      "builder": "box",
+      "size": [
+        5.8,
+        4.8,
+        0.24
+      ],
+      "location": [
+        0,
+        0,
+        0.12
+      ],
+      "material": {
+        "name": "stone",
+        "color": [
+          0.62,
+          0.59,
+          0.54
+        ],
+        "roughness": 0.92
+      }
+    },
+    "plinth_step": {
+      "builder": "box",
+      "size": [
+        4.8,
+        0.6,
+        0.16
+      ],
+      "location": [
+        0,
+        2.45,
+        0.08
+      ],
+      "material": {
+        "name": "stone_light",
+        "color": [
+          0.72,
+          0.69,
+          0.63
+        ],
+        "roughness": 0.9
+      }
+    },
+    "body": {
+      "builder": "box",
+      "size": [
+        5.5,
+        4.4,
+        2.55
+      ],
+      "location": [
+        0,
+        0,
+        1.515
+      ],
+      "material": {
+        "name": "stucco_upper",
+        "color": [
+          0.86,
+          0.78,
+          0.63
+        ],
+        "roughness": 0.96
+      }
+    },
+    "sill_band": {
+      "builder": "box",
+      "size": [
+        5.56,
+        4.46,
+        0.16
+      ],
+      "location": [
+        0,
+        0,
+        0.32
+      ],
+      "material": {
+        "name": "stone_light",
+        "color": [
+          0.72,
+          0.69,
+          0.63
+        ],
+        "roughness": 0.9
+      }
+    },
+    "upper_band": {
+      "builder": "box",
+      "size": [
+        5.56,
+        4.46,
+        0.18
+      ],
+      "location": [
+        0,
+        0,
+        2.62
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "corner_post_w": {
+      "builder": "box",
+      "size": [
+        0.22,
+        0.22,
+        2.55
+      ],
+      "location": [
+        -2.66,
+        2.1,
+        1.515
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "corner_post_e": {
+      "builder": "box",
+      "size": [
+        0.22,
+        0.22,
+        2.55
+      ],
+      "location": [
+        2.66,
+        2.1,
+        1.515
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "corner_post_bw": {
+      "builder": "box",
+      "size": [
+        0.22,
+        0.22,
+        2.55
+      ],
+      "location": [
+        -2.66,
+        -2.1,
+        1.515
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "corner_post_be": {
+      "builder": "box",
+      "size": [
+        0.22,
+        0.22,
+        2.55
+      ],
+      "location": [
+        2.66,
+        -2.1,
+        1.515
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "front_beam": {
+      "builder": "box",
+      "size": [
+        5.34,
+        0.18,
+        0.22
+      ],
+      "location": [
+        0,
+        2.29,
+        2.66
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "roof": {
+      "builder": "roof",
+      "width": 5.46,
+      "depth": 4.46,
+      "height": 1.95,
+      "overhang": 0.22,
+      "location": [
+        0,
+        0,
+        2.79
+      ],
+      "material": {
+        "name": "roof_green_dark",
+        "color": [
+          0.2,
+          0.3,
+          0.24
+        ],
+        "roughness": 0.9
+      }
+    },
+    "ridge_cap": {
+      "builder": "box",
+      "size": [
+        0.2,
+        5.1,
+        0.16
+      ],
+      "location": [
+        0,
+        0,
+        4.74
+      ],
+      "material": {
+        "name": "roof_green",
+        "color": [
+          0.29,
+          0.41,
+          0.33
+        ],
+        "roughness": 0.85
+      }
+    },
+    "chimney": {
+      "builder": "box",
+      "size": [
+        0.58,
+        0.62,
+        1.5
+      ],
+      "location": [
+        -1.95,
+        -1.2,
+        3.68
+      ],
+      "material": {
+        "name": "stone",
+        "color": [
+          0.62,
+          0.59,
+          0.54
+        ],
+        "roughness": 0.92
+      }
+    },
+    "chimney_cap": {
+      "builder": "box",
+      "size": [
+        0.72,
+        0.76,
+        0.12
+      ],
+      "location": [
+        -1.95,
+        -1.2,
+        4.49
+      ],
+      "material": {
+        "name": "stone_light",
+        "color": [
+          0.72,
+          0.69,
+          0.63
+        ],
+        "roughness": 0.9
+      }
+    },
+    "door_frame_l": {
+      "builder": "box",
+      "size": [
+        0.14,
+        0.22,
+        2.08
+      ],
+      "location": [
+        -1.06,
+        2.2,
+        1.04
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "door_frame_r": {
+      "builder": "box",
+      "size": [
+        0.14,
+        0.22,
+        2.08
+      ],
+      "location": [
+        0.06,
+        2.2,
+        1.04
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "door_lintel": {
+      "builder": "box",
+      "size": [
+        1.5,
+        0.22,
+        0.16
+      ],
+      "location": [
+        -0.5,
+        2.2,
+        2.08
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "window_sill": {
+      "builder": "box",
+      "size": [
+        1.92,
+        0.24,
+        0.12
+      ],
+      "location": [
+        1.5,
+        2.25,
+        0.9
+      ],
+      "material": {
+        "name": "stone_light",
+        "color": [
+          0.72,
+          0.69,
+          0.63
+        ],
+        "roughness": 0.9
+      }
+    },
+    "window_box": {
+      "builder": "box",
+      "size": [
+        1.78,
+        0.32,
+        0.3
+      ],
+      "location": [
+        1.5,
+        2.36,
+        0.73
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "herb_1": {
+      "builder": "sphere",
+      "radius": 0.14,
+      "segments": 10,
+      "location": [
+        0.95,
+        2.38,
+        0.94
+      ],
+      "material": {
+        "name": "leaf",
+        "color": [
+          0.24,
+          0.42,
+          0.2
+        ],
+        "roughness": 0.95
+      }
+    },
+    "herb_2": {
+      "builder": "sphere",
+      "radius": 0.15,
+      "segments": 10,
+      "location": [
+        1.5,
+        2.38,
+        0.96
+      ],
+      "material": {
+        "name": "leaf",
+        "color": [
+          0.27,
+          0.46,
+          0.22
+        ],
+        "roughness": 0.95
+      }
+    },
+    "herb_3": {
+      "builder": "sphere",
+      "radius": 0.13,
+      "segments": 10,
+      "location": [
+        2.03,
+        2.38,
+        0.93
+      ],
+      "material": {
+        "name": "leaf",
+        "color": [
+          0.22,
+          0.4,
+          0.19
+        ],
+        "roughness": 0.95
+      }
+    },
+    "sign_board": {
+      "builder": "box",
+      "size": [
+        2.5,
+        0.14,
+        0.56
+      ],
+      "location": [
+        0.2,
+        2.37,
+        2.38
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "sign_face": {
+      "builder": "box",
+      "size": [
+        2.26,
+        0.06,
+        0.4
+      ],
+      "location": [
+        0.2,
+        2.45,
+        2.38
+      ],
+      "material": {
+        "name": "sign_cream",
+        "color": [
+          0.93,
+          0.87,
+          0.72
+        ],
+        "roughness": 0.8
+      }
+    },
+    "sign_lens": {
+      "builder": "torus",
+      "major_radius": 0.13,
+      "minor_radius": 0.035,
+      "location": [
+        0.2,
+        2.49,
+        2.38
+      ],
+      "rotation": [
+        1.5708,
+        0,
+        0
+      ],
+      "material": {
+        "name": "copper",
+        "color": [
+          0.55,
+          0.34,
+          0.2
+        ],
+        "roughness": 0.5,
+        "metalness": 0.35
+      }
+    },
+    "door_lantern": {
+      "builder": "box",
+      "size": [
+        0.18,
+        0.18,
+        0.26
+      ],
+      "location": [
+        0.3,
+        2.5,
+        2.05
+      ],
+      "material": {
+        "name": "lantern_metal",
+        "color": [
+          0.18,
+          0.17,
+          0.15
+        ],
+        "roughness": 0.6,
+        "metalness": 0.4
+      }
+    },
+    "door_lantern_glass": {
+      "builder": "box",
+      "size": [
+        0.13,
+        0.13,
+        0.17
+      ],
+      "location": [
+        0.3,
+        2.53,
+        2.05
+      ],
+      "material": {
+        "name": "lantern_glow",
+        "color": [
+          1,
+          0.82,
+          0.48
+        ],
+        "emissive": [
+          0.5,
+          0.3,
+          0.08
+        ],
+        "roughness": 0.4
+      }
+    },
+    "door_slab": {
+      "builder": "box",
+      "size": [
+        1,
+        0.14,
+        1.95
+      ],
+      "location": [
+        -0.5,
+        2.22,
+        0.975
+      ],
+      "material": {
+        "name": "door_wood",
+        "color": [
+          0.32,
+          0.21,
+          0.13
+        ],
+        "roughness": 0.82
+      }
+    },
+    "door_band_1": {
+      "builder": "box",
+      "size": [
+        0.84,
+        0.03,
+        0.12
+      ],
+      "location": [
+        -0.5,
+        2.3,
+        0.5
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "door_band_2": {
+      "builder": "box",
+      "size": [
+        0.84,
+        0.03,
+        0.12
+      ],
+      "location": [
+        -0.5,
+        2.3,
+        1.45
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "door_handle": {
+      "builder": "sphere",
+      "radius": 0.06,
+      "segments": 10,
+      "location": [
+        -0.12,
+        2.31,
+        1.02
+      ],
+      "material": {
+        "name": "lantern_metal",
+        "color": [
+          0.18,
+          0.17,
+          0.15
+        ],
+        "roughness": 0.5,
+        "metalness": 0.5
+      }
+    },
+    "window_glass": {
+      "builder": "box",
+      "size": [
+        1.6,
+        0.06,
+        1.1
+      ],
+      "location": [
+        1.5,
+        2.23,
+        1.6
+      ],
+      "material": {
+        "name": "glow_window",
+        "color": [
+          0.95,
+          0.76,
+          0.42
+        ],
+        "emissive": [
+          0.35,
+          0.2,
+          0.05
+        ],
+        "roughness": 0.42
+      }
+    },
+    "win_frame_top": {
+      "builder": "box",
+      "size": [
+        1.86,
+        0.1,
+        0.1
+      ],
+      "location": [
+        1.5,
+        2.23,
+        2.2
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "win_frame_bottom": {
+      "builder": "box",
+      "size": [
+        1.86,
+        0.1,
+        0.1
+      ],
+      "location": [
+        1.5,
+        2.23,
+        1
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "win_frame_l": {
+      "builder": "box",
+      "size": [
+        0.1,
+        0.1,
+        1.3
+      ],
+      "location": [
+        0.62,
+        2.23,
+        1.6
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "win_frame_r": {
+      "builder": "box",
+      "size": [
+        0.1,
+        0.1,
+        1.3
+      ],
+      "location": [
+        2.38,
+        2.23,
+        1.6
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "win_mullion_v": {
+      "builder": "box",
+      "size": [
+        0.07,
+        0.09,
+        1.1
+      ],
+      "location": [
+        1.5,
+        2.24,
+        1.6
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "win_mullion_h": {
+      "builder": "box",
+      "size": [
+        1.6,
+        0.09,
+        0.07
+      ],
+      "location": [
+        1.5,
+        2.24,
+        1.6
+      ],
+      "material": {
+        "name": "timber",
+        "color": [
+          0.34,
+          0.24,
+          0.16
+        ],
+        "roughness": 0.88
+      }
+    },
+    "shutter_l": {
+      "builder": "box",
+      "size": [
+        0.3,
+        0.07,
+        1.3
+      ],
+      "location": [
+        0.42,
+        2.24,
+        1.6
+      ],
+      "material": {
+        "name": "sage",
+        "color": [
+          0.47,
+          0.56,
+          0.45
+        ],
+        "roughness": 0.9
+      }
+    },
+    "shutter_r": {
+      "builder": "box",
+      "size": [
+        0.3,
+        0.07,
+        1.3
+      ],
+      "location": [
+        2.58,
+        2.24,
+        1.6
+      ],
+      "material": {
+        "name": "sage",
+        "color": [
+          0.47,
+          0.56,
+          0.45
+        ],
+        "roughness": 0.9
+      }
+    },
+    "door_step": {
+      "builder": "box",
+      "size": [
+        1.6,
+        0.5,
+        0.14
+      ],
+      "location": [
+        -0.5,
+        2.55,
+        0.07
+      ],
+      "material": {
+        "name": "stone_light",
+        "color": [
+          0.72,
+          0.69,
+          0.63
+        ],
+        "roughness": 0.9
+      }
+    },
+    "bracket_w": {
+      "builder": "box",
+      "size": [
+        0.14,
+        0.55,
+        0.16
+      ],
+      "location": [
+        -2.5,
+        2.36,
+        2.7
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    },
+    "bracket_e": {
+      "builder": "box",
+      "size": [
+        0.14,
+        0.55,
+        0.16
+      ],
+      "location": [
+        2.5,
+        2.36,
+        2.7
+      ],
+      "material": {
+        "name": "timber_dark",
+        "color": [
+          0.24,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      }
+    }
+  },
+  "blueprint": null
+}

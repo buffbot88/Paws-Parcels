@@ -101,6 +101,57 @@
       ],
       "respawnSeconds": 45,
       "experienceReward": 15
+    },
+    {
+      "key": "monster-den-sentinel",
+      "displayName": "Den Sentinel",
+      "zoneKey": "zone-den-of-the-great-boar",
+      "familyId": "den",
+      "levelMin": 3,
+      "levelMax": 3,
+      "maxHp": 70,
+      "attack": 10,
+      "defense": 5,
+      "speed": 110.0,
+      "aggroBehavior": "aggro",
+      "attackBehavior": "melee",
+      "lootTable": [
+        { "key": "item-boar-hide", "chance": 0.5, "quantity": 1 },
+        { "key": "item-boar-tusk", "chance": 0.15, "quantity": 1 },
+        { "key": "item-boar-sinew", "chance": 0.6, "quantity": 1 },
+        { "key": "item-den-amber", "chance": 0.35, "quantity": 1 }
+      ],
+      "respawnSeconds": 120,
+      "experienceReward": 30
+    },
+    {
+      "key": "monster-great-boar",
+      "displayName": "The Great Boar",
+      "zoneKey": "zone-den-of-the-great-boar",
+      "familyId": "den",
+      "levelMin": 4,
+      "levelMax": 4,
+      "maxHp": 130,
+      "attack": 10,
+      "defense": 4,
+      "speed": 100.0,
+      "aggroBehavior": "aggro",
+      "attackBehavior": "melee",
+      "abilities": [
+        { "kind": "aoe", "name": "Tusk Slam", "range": 1, "radius": 1, "damageMultiplier": 1.35, "cooldownSeconds": 7 },
+        { "kind": "root", "name": "Charge Stomp", "range": 3, "durationSeconds": 2, "cooldownSeconds": 10 }
+      ],
+      "lootTable": [
+        { "key": "item-great-boar-tusk", "chance": 1.0, "quantity": 1 },
+        { "key": "item-boar-hide", "chance": 0.8, "quantity": 2 },
+        { "key": "item-boar-sinew", "chance": 1.0, "quantity": 1 },
+        { "key": "item-den-amber", "chance": 0.75, "quantity": 1 },
+        { "key": "item-valley-helmet", "chance": 1.0, "quantity": 1 },
+        { "key": "item-valley-bow", "chance": 0.45, "quantity": 1 },
+        { "key": "item-valley-cloak", "chance": 0.45, "quantity": 1 }
+      ],
+      "respawnSeconds": 600,
+      "experienceReward": 120
     }
   ]
 }

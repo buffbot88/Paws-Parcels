@@ -1,4 +1,5 @@
 import { apiPath } from "../config.ts";
+import { MAX_GEAR_LEVEL } from "../game/gear.ts";
 import { NetworkSystem } from "../systems/NetworkSystem.ts";
 
 export interface CharacterProfileData {
@@ -37,6 +38,17 @@ export interface CharacterProfileData {
       icon: string | null;
       equippedSlot: string | null;
       equipmentSlot?: string | null;
+      /** Instance gear level (1 = as crafted). */
+      gearLevel?: number;
+      /** Item stats after server-side gear-level scaling. */
+      itemStats?: Record<string, number>;
+      /** Server-reported wear, present only on a bound quest parcel. */
+      parcel?: {
+        condition: "normal" | "fragile" | "urgent";
+        integrity: number;
+        quality: "pristine" | "good" | "worn" | "damaged";
+        travelled: number;
+      } | null;
     }[];
   };
   equipment: {
@@ -49,6 +61,7 @@ export interface CharacterProfileData {
     icon: string | null;
     itemStats: Record<string, number>;
     courierEffects: Record<string, number>;
+    gearLevel?: number;
   }[];
   derived: {
     attack: number;
@@ -286,6 +299,13 @@ export class CharacterProfilePanel {
       name.textContent = equipped?.name ?? "Empty";
       card.append(label, name);
       if (equipped !== undefined) {
+        const gearStats = this.gearStatsText(equipped.itemStats);
+        const meta = document.createElement("span");
+        meta.className = "equipment-card__meta";
+        meta.textContent = `Gear Lv ${equipped.gearLevel ?? 1}${gearStats === "" ? "" : ` · ${gearStats}`}`;
+        card.appendChild(meta);
+      }
+      if (equipped !== undefined) {
         const action = document.createElement("button");
         action.type = "button";
         action.className = "profile-panel__action";
@@ -307,7 +327,7 @@ export class CharacterProfilePanel {
     const bonuses = document.createElement("div");
     bonuses.className = "profile-stat-grid";
     const bonusValues: [string, string][] = [
-      ["Parcel capacity", `+${profile.derived.parcelCapacity}`],
+      ["Satchel space", `+${profile.derived.parcelCapacity}`],
       ["Movement", `+${Math.round(profile.derived.movementBonus * 100)}%`],
       ["Fragile protection", `+${profile.derived.fragileProtection}`],
       ["Weather protection", `+${profile.derived.weatherProtection}`],
@@ -349,8 +369,14 @@ export class CharacterProfilePanel {
         cell.addEventListener("dragstart", (event) => {
           event.dataTransfer?.setData("text/plain", String(item.instanceId));
         });
-        cell.title = `${item.name}: ${item.description}`;
-        cell.setAttribute("aria-label", `${item.name}, quantity ${item.quantity}`);
+        const isGear = item.equipmentSlot !== null && item.equipmentSlot !== undefined;
+        const gearLevel = item.gearLevel ?? 1;
+        const gearStats = isGear ? this.gearStatsText(item.itemStats) : "";
+        const gearDetail = isGear
+          ? `Gear Lv ${gearLevel}${gearStats === "" ? "" : ` · ${gearStats}`}`
+          : "";
+        cell.title = `${item.name}: ${item.description}${gearDetail === "" ? "" : `\n${gearDetail}`}`;
+        cell.setAttribute("aria-label", `${item.name}, quantity ${item.quantity}${gearDetail === "" ? "" : `, ${gearDetail}`}`);
         const icon = document.createElement("span");
         icon.className = "inventory-slot__icon";
         icon.textContent = item.icon?.startsWith("material") ? "◆" : item.category === "delivery" ? "✉" : "✦";
@@ -358,6 +384,29 @@ export class CharacterProfilePanel {
         quantity.className = "inventory-slot__quantity";
         quantity.textContent = String(item.quantity);
         cell.append(icon, quantity);
+        if (isGear) {
+          cell.classList.add("inventory-slot--gear");
+          const level = document.createElement("span");
+          level.className = "inventory-slot__level";
+          level.classList.toggle("inventory-slot__level--upgraded", gearLevel > 1);
+          level.textContent = `Lv ${gearLevel}`;
+          level.title = `Gear level ${gearLevel} of ${MAX_GEAR_LEVEL}`;
+          cell.appendChild(level);
+          if (gearStats !== "") {
+            const stats = document.createElement("span");
+            stats.className = "inventory-slot__stats";
+            stats.textContent = gearStats;
+            stats.title = `Scaled stats at gear level ${gearLevel}`;
+            cell.appendChild(stats);
+          }
+        }
+        if (item.parcel != null) {
+          const wear = document.createElement("span");
+          wear.className = "inventory-slot__parcel";
+          wear.textContent = `${Math.round(item.parcel.integrity)}%`;
+          wear.title = `Parcel integrity ${Math.round(item.parcel.integrity)}% · ${item.parcel.quality}`;
+          cell.appendChild(wear);
+        }
         if (item.equipmentSlot !== null && item.equipmentSlot !== undefined && item.equippedSlot === null) {
           const equip = document.createElement("button");
           equip.type = "button";
@@ -429,6 +478,25 @@ export class CharacterProfilePanel {
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * Compact display form for the server-scaled item stats. The scaling itself
+   * stays server-side; this only labels and rounds the already-scaled values.
+   */
+  private gearStatsText(stats: Record<string, number> | undefined): string {
+    const labels: Record<string, string> = {
+      attack: "ATK",
+      defense: "DEF",
+      speed: "SPD",
+      crit_chance: "CRIT",
+      critChance: "CRIT",
+      crit_multiplier: "CRIT DMG",
+    };
+    return Object.entries(stats ?? {})
+      .filter(([, value]) => Number.isFinite(value) && value !== 0)
+      .map(([key, value]) => `${labels[key] ?? key.toUpperCase()} ${Number(value.toFixed(1))}`)
+      .join(" · ");
   }
 
   private text(tag: "span" | "strong", value: string): HTMLElement {

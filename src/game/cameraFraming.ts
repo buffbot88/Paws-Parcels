@@ -34,7 +34,7 @@
  *
  * Whether the result *feels* right — how far below centre the courier should sit,
  * and whether the look-ahead reads as anticipation or as lag — is
- * `REQUIRES SEELLE/BROWSER VERIFICATION`. The defaults below are deliberately
+ * `REQUIRES BROWSER VERIFICATION`. The defaults below are deliberately
  * small: at 960×540 they are ~49 screen px of bias (9% of the viewport) and at
  * most ~0.6 tiles of lead.
  */

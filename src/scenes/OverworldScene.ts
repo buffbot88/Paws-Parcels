@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../game/GameConfig.ts";
 import { OBJECT_MARKER_SIZE_PX, SceneKeys, TextureKeys, ZoneKeys } from "../game/GameConstants.ts";
-import { PLAYABLE_MAPS, type MapData, type MapInteractable, type MapPoint } from "../game/Maps.ts";
+import { MAPS, PLAYABLE_MAPS, zoneMapFor, templateZoneId, type MapData, type MapInteractable, type MapPoint } from "../game/Maps.ts";
 import { COLLIDING_TILE_INDICES, TILE_INDEX } from "../game/Tiles.ts";
 import { InputSystem } from "../systems/InputSystem.ts";
 import { NetworkSystem } from "../systems/NetworkSystem.ts";
@@ -27,6 +27,8 @@ import { queueHappyValleyAssets } from "../game/happyValleyAssets.ts";
 import { ViewCuller, type Cullable } from "./viewCulling.ts";
 import { propBlockedTiles } from "../game/propCollision.ts";
 import { openSalon } from "../ui/SalonPanel.ts";
+import { DungeonPanel } from "../ui/DungeonPanel.ts";
+import { CraftingPanel } from "../ui/CraftingPanel.ts";
 import { InteractionSystem, type InteractionTarget } from "../systems/InteractionSystem.ts";
 import { sanitizeSpawn } from "../systems/MapValidator.ts";
 import { selectDialogueSet } from "../systems/DialogueService.ts";
@@ -88,6 +90,7 @@ import type { DialogueSet } from "../types/DialogueTypes.ts";
 import type { QuestDefinition } from "../types/QuestTypes.ts";
 import { DEPTH_OFFSET, worldDepth } from "../game/WorldDepth.ts";
 import type { WorldRenderer3D } from "../render3d/WorldRenderer3D.ts";
+import type { Object3D } from "three";
 import { entityBillboards } from "../render3d/entityView.ts";
 import { readRendererMode, type RendererMode } from "../render3d/rendererMode.ts";
 
@@ -278,7 +281,7 @@ export class OverworldScene extends Phaser.Scene {
     const boot = resolveBootTarget(readBootCharacters());
     const requestedZone =
       data?.zoneId ?? this.network.getAuthoritativeZone() ?? boot.zoneId;
-    const map = PLAYABLE_MAPS[requestedZone];
+    const map = zoneMapFor(requestedZone);
     if (!map) {
       this.add
         .text(this.scale.width / 2, this.scale.height / 2, "Maps are offline while the new world is being built.", {
@@ -294,6 +297,7 @@ export class OverworldScene extends Phaser.Scene {
     const zoneId = requestedZone;
     const resolved = map;
     this.mapData = resolved;
+    this.syncDungeonPanel(zoneId);
     const character = pickCharacter(
       readBootCharacters(),
       readSelectedCharacterId(),
@@ -527,6 +531,22 @@ export class OverworldScene extends Phaser.Scene {
     // Keep snapping to zone_state so a page refresh, defeat respawn, or any
     // scene restart with a spawn never lets the render diverge from the server.
     this.network.onSelfPosition = (tile) => this.placeAtTile(tile);
+    // Dungeon entry: the server opened a run, so rebuild the scene on its
+    // instance id (the renderer resolves that id to the template map).
+    this.network.onDungeonEntered = (info) => {
+      if (info.zoneId === this.mapData.id) return;
+      const templateMap = MAPS[templateZoneId(info.zoneId)];
+      this.scene.restart({
+        zoneId: info.zoneId,
+        spawn: templateMap?.spawn ?? { x: 12, y: 15 },
+      } satisfies OverworldSceneData);
+    };
+    this.network.onDungeonCompleted = (info) => {
+      DungeonPanel.ensure().show(
+        "Den cleared!",
+        `+${info.xp} XP · +${info.stampsGranted} Stamps — step on the den mouth to leave`,
+      );
+    };
     const authoritativeTile = this.network.getSelfPosition();
     if (authoritativeTile !== null) this.placeAtTile(authoritativeTile);
 
@@ -648,7 +668,10 @@ export class OverworldScene extends Phaser.Scene {
     }
 
     this.skillBar.setVisible(true);
-    const vector = this.inputSystem.getMoveVector();
+    // Rooted (Charge Stomp): movement is refused server-side, so neither walk
+    // in place nor keep sending intents. Attacks and interactions stay usable.
+    const rooted = this.network.isImmobilized();
+    const vector = rooted ? { x: 0, y: 0 } : this.inputSystem.getMoveVector();
     this.player.move(vector);
     this.player.setDepth(worldDepth(this.player.y));
     this.shadow.setPosition(this.player.x, this.player.y + this.player.shadowOffsetPx);
@@ -659,10 +682,12 @@ export class OverworldScene extends Phaser.Scene {
 
     // Phase 2 — send a throttled move intent (dominant axis only; the server
     // rejects diagonals) and interpolate other couriers' snapshots.
-    if (Math.abs(vector.x) >= Math.abs(vector.y)) {
-      this.network.moveIntent(Math.sign(vector.x), 0);
-    } else {
-      this.network.moveIntent(0, Math.sign(vector.y));
+    if (!rooted) {
+      if (Math.abs(vector.x) >= Math.abs(vector.y)) {
+        this.network.moveIntent(Math.sign(vector.x), 0);
+      } else {
+        this.network.moveIntent(0, Math.sign(vector.y));
+      }
     }
 
     // Inventory: I opens the same server-backed profile panel as the HUD
@@ -744,10 +769,30 @@ export class OverworldScene extends Phaser.Scene {
    * the default 2D session never downloads it.
    */
   private async buildWorld3D(map: MapData, terrain: TerrainMaterials | undefined): Promise<void> {
-    if (this.renderMode !== "3d" || terrain === undefined || this.terrainPlan === null) return;
+    if (this.renderMode === "2d" || terrain === undefined || this.terrainPlan === null) return;
+    const build = ++this.world3dBuild;
+    // Ultima3D experiment (`?renderer=3d-glb`): preload the mailbox GLB so the
+    // zone builder can swap one billboard for real geometry. A failed load
+    // leaves `mailboxModel` null and the billboard path renders unchanged.
+    let mailboxModel: Object3D | null = null;
+    if (this.renderMode === "3d-glb") {
+      try {
+        const [{ GLTFLoader }] = await Promise.all([
+          import("three/examples/jsm/loaders/GLTFLoader.js"),
+        ]);
+        if (build !== this.world3dBuild) return;
+        const gltf = await new GLTFLoader().loadAsync("/experimental/clover_mailbox.glb");
+        if (build !== this.world3dBuild) return;
+        mailboxModel = gltf.scene;
+        console.info("[glb-exp] mailbox GLB loaded");
+      } catch (error) {
+        console.info("[glb-exp] mailbox GLB load failed, keeping billboard");
+        console.warn("OverworldScene: experimental mailbox GLB unavailable, keeping billboard", error);
+        mailboxModel = null;
+      }
+    }
     const host = document.getElementById("game-container");
     if (host === null) return;
-    const build = ++this.world3dBuild;
     try {
       const [{ WorldRenderer3D }, camera] = await Promise.all([
         import("../render3d/WorldRenderer3D.ts"),
@@ -760,6 +805,8 @@ export class OverworldScene extends Phaser.Scene {
         map,
         materials: terrain,
         plan: this.terrainPlan,
+        experimentalGlb: this.renderMode === "3d-glb",
+        mailboxModel,
         placements:
           map.id === ZoneKeys.CloverVillage
             ? getCloverVillageSetPieceDefinitions()
@@ -1301,11 +1348,39 @@ export class OverworldScene extends Phaser.Scene {
       // (the canned intro is the fallback that must never block) with a scene
       // snapshot; the line replaces the first one while the reader is on it.
       void this.requestAiNpcLine(npcId);
+    } else if (target.kind === "dungeon") {
+      dialoguePanel.open({ speaker: target.label, lines: target.lines ?? [] }, () => undefined);
+      // The server re-checks range, level and rank; this is only a request.
+      this.network.enterDungeon(target.id);
+    } else if (target.kind === "crafting-station") {
+      // The server re-checks station range, level, materials and space on every
+      // craft; the panel only renders the recipe state it is handed.
+      const panel = CraftingPanel.ensure(
+        (recipeId) => this.network.craft(recipeId),
+        (itemInstanceId) => this.network.upgradeGear(itemInstanceId),
+      );
+      this.network.onCraftingState = (state) => panel.setState(state);
+      this.network.requestCraftingState();
+      panel.open();
     } else {
       dialoguePanel.open({ speaker: target.label, lines: target.lines ?? [] }, () => undefined);
       const active = this.questTracker.getActiveQuest();
       if (active?.searchObjectId === target.id) this.network.searchQuest(target.id);
     }
+  }
+
+  /** Show the objective card only while the scene is a run instance. */
+  private syncDungeonPanel(zoneId: string): void {
+    const templateId = templateZoneId(zoneId);
+    if (templateId === zoneId) {
+      DungeonPanel.instance?.hide();
+      return;
+    }
+    const template = MAPS[templateId];
+    DungeonPanel.ensure().show(
+      template?.name ?? "Dungeon",
+      "Defeat the Great Boar · step on the den mouth to leave",
+    );
   }
 
   /** The villager menu's three choices. Quest reuses the accept flow; the

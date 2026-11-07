@@ -145,4 +145,4 @@ network behavior, interaction, deterministic state, and screenshots. It must
 never assert subjective quality — camera feel, art direction, animation
 quality, or whether combat effects are attractive. Those stay human
 visual-review tasks, and any remaining gap is reported as
-`REQUIRES SEELLE/BROWSER VERIFICATION` in `reports/PLAYWRIGHT-RUNTIME-AUDIT.md`.
+`REQUIRES BROWSER VERIFICATION` in `reports/PLAYWRIGHT-RUNTIME-AUDIT.md`.

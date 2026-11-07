@@ -129,6 +129,34 @@
   text-transform: uppercase;
 }
 
+/* Slice B2 — movement root chip (Charge Stomp). */
+.player-card__root {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--brown-600);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brown-600) 16%, transparent);
+  color: var(--brown-700, #3a2617);
+  font-size: calc(var(--hud-scale) * 8px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  animation: player-card-root-pulse 900ms ease-in-out infinite alternate;
+}
+
+.player-card__root[hidden] {
+  display: none;
+}
+
+@keyframes player-card-root-pulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-card__root { animation: none; }
+}
+
 .player-card__level {
   flex: none;
   margin-left: auto;

@@ -3,12 +3,16 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TILES } from "../../../src/game/Tiles.ts";
 import { propBlockedTiles } from "../../../src/game/propCollision.ts";
+import { parseInstanceId } from "./instanceId.ts";
 import zonesJson from "../../../src/data/zones.json" with { type: "json" };
 
 /** zones.json is the single authored source for zone capacity. */
 const ZONE_CAPACITY = new Map(
   zonesJson.zones.map((zone) => [zone.key, zone.maxPlayers]),
 );
+
+/** Zone kind, so a dungeon blueprint can never be joined without a run. */
+const ZONE_KIND = new Map(zonesJson.zones.map((zone) => [zone.key, zone.kind]));
 
 /**
  * Server-side zone geometry for movement validation. Reads the same custom
@@ -67,12 +71,30 @@ const MAPS_DIR = resolve(
 
 const zoneCache = new Map<string, ZoneData | null>();
 
-/** Load (cached) zone geometry for a zones.json zone id, or null when unknown. */
+/** A dungeon instance is solo-sized in Phase 6 (one run = one courier). */
+export const INSTANCE_MAX_PLAYERS = 1;
+
+/** Load (cached) zone geometry for a zones.json zone id or a run instance id, or null when unknown. */
 export function loadZoneData(zoneId: string): ZoneData | null {
+  const parsed = parseInstanceId(zoneId);
+  if (parsed === null) return null;
   // Client-supplied ids never reach the filesystem unless zones.json authors them.
-  if (!ZONE_CAPACITY.has(zoneId)) return null;
-  if (!zoneCache.has(zoneId)) zoneCache.set(zoneId, readZoneData(zoneId));
-  return zoneCache.get(zoneId) ?? null;
+  if (!ZONE_CAPACITY.has(parsed.templateId)) return null;
+  const template = loadTemplateData(parsed.templateId);
+  if (template === null) return null;
+  if (parsed.runId === null) {
+    // A dungeon template is a run's blueprint: joinable only through its own
+    // instance id, so a direct `join_zone` is refused as a full zone.
+    return ZONE_KIND.get(parsed.templateId) === "dungeon" ? { ...template, maxPlayers: 0 } : template;
+  }
+  // An instance reuses the template's geometry, spawn and transitions, but is
+  // its own presence/monster key and never the shared world's player cap.
+  return { ...template, zoneId, maxPlayers: INSTANCE_MAX_PLAYERS };
+}
+
+function loadTemplateData(templateId: string): ZoneData | null {
+  if (!zoneCache.has(templateId)) zoneCache.set(templateId, readZoneData(templateId));
+  return zoneCache.get(templateId) ?? null;
 }
 
 function readZoneData(zoneId: string): ZoneData | null {
