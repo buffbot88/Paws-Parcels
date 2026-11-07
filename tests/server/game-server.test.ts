@@ -664,6 +664,7 @@ describe("GameServer — Phase 3 combat", () => {
     speed: 120,
     aggro_behavior: "aggro" as const,
     attack_behavior: "melee" as const,
+    abilities: [],
     loot_table: [{ key: "item-boar-hide", chance: 1, quantity: 1 }],
     respawn_seconds: 30,
     experience_reward: 20,

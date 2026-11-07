@@ -57,17 +57,28 @@
 | Item | Chance | Quantity |
 |---|---|---|
 | item-great-boar-tusk | 100% | 1 |
-| item-valley-crown-shard | 50% | 1 |
-| item-boar-hide | 80% | 2–3 |
-| item-deer-antler | 60% | 1–2 |
+| item-boar-sinew | 100% | 1 |
+| item-den-amber | 75% | 1 |
+| item-valley-helmet | 100% | 1 |
+| item-valley-bow | 45% | 1 |
+| item-valley-cloak | 45% | 1 |
+| item-boar-hide | 80% | 2 |
+
+Den Sentinels drop `item-boar-hide` (50%), `item-boar-tusk` (15%), `item-boar-sinew`
+(30%) and `item-den-amber` (10%).
 
 ## 4. Rewards
 
-- **Gear-crafting materials:** `item-great-boar-tusk`, `item-valley-crown-shard` — used to
-  craft a Valley Set weapon or accessory.
-- **Monster materials:** `item-boar-hide`, `item-deer-antler` — general crafting.
-- **XP:** per-encounter + boss completion bonus.
-- **Stamps:** 25 on boss completion.
+- **Gear-crafting materials:** `item-great-boar-tusk`, `item-boar-sinew`, `item-den-amber` —
+  the upgrade materials the Valley Set recipes and gear upgrades consume.
+- **Unique gear:** the Valley Set (`item-valley-helmet`, `item-valley-bow`,
+  `item-valley-cloak`) drops only here; the helmet is guaranteed.
+- **Monster materials:** `item-boar-hide`, `item-boar-tusk` — general crafting.
+- **XP:** per-encounter + 120 on boss completion.
+- **Stamps:** 8 on boss completion.
+
+Authored values live in `src/data/monsters.json` and are pinned by
+`tests/data/dungeon-rewards.test.ts`.
 
 ## 5. Failure and respawn
 

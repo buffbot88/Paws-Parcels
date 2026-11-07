@@ -288,6 +288,9 @@ export function validateStaticContent(data: StaticContentData, itemIds: Readonly
       if (!itemIds.has(loot.key)) fail(`monster ${monster.key}: loot references unknown item "${loot.key}"`);
       if (loot.chance < 0 || loot.chance > 1 || loot.quantity < 1) fail(`monster ${monster.key}: loot entry "${loot.key}" has invalid chance/quantity`);
     }
+    for (const message of validateMonsterAbilities(monster.key, (monster as { abilities?: unknown }).abilities)) {
+      fail(message);
+    }
   }
   return { errors, warnings: [], ok: errors.length === 0 };
 }
@@ -298,6 +301,60 @@ export function validateStaticContent(data: StaticContentData, itemIds: Readonly
  * dangling reference; quests the server filters out only warn, since they
  * cannot be played anyway.
  */
+/**
+ * Ability rules for monsters.json (Slice B2, design/phase6-plan.md §3.6).
+ * Absent or empty is valid: the five original monsters have no abilities.
+ * Content authors durations in seconds; the server parses them to milliseconds.
+ */
+export function validateMonsterAbilities(key: string, raw: unknown): string[] {
+  const errors: string[] = [];
+  if (raw === undefined) return errors;
+  if (!Array.isArray(raw)) return [`monster ${key}: abilities must be an array`];
+  const names = new Set<string>();
+  raw.forEach((entry, index) => {
+    if (typeof entry !== "object" || entry === null) {
+      errors.push(`monster ${key}: ability #${index} must be an object`);
+      return;
+    }
+    const ability = entry as Record<string, unknown>;
+    const name = typeof ability.name === "string" && ability.name !== "" ? ability.name : `#${index}`;
+    const label = `monster ${key}: ability ${name}`;
+    if (name !== `#${index}`) {
+      if (names.has(name)) errors.push(`monster ${key}: ability "${name}" is declared twice`);
+      names.add(name);
+    }
+    if (ability.kind !== "aoe" && ability.kind !== "root") {
+      errors.push(`${label} has unknown kind "${String(ability.kind)}"`);
+      return;
+    }
+    const range = ability.range;
+    if (typeof range !== "number" || !Number.isInteger(range) || range < 1 || range > 5) {
+      errors.push(`${label} needs an integer range between 1 and 5`);
+    }
+    const cooldown = ability.cooldownSeconds;
+    if (typeof cooldown !== "number" || !Number.isFinite(cooldown) || cooldown <= 0 || cooldown > 120) {
+      errors.push(`${label} needs a cooldownSeconds greater than 0 and at most 120`);
+    }
+    if (ability.kind === "aoe") {
+      const radius = ability.radius;
+      if (typeof radius !== "number" || !Number.isInteger(radius) || radius < 0 || radius > 3) {
+        errors.push(`${label} needs an integer radius between 0 and 3`);
+      }
+      const multiplier = ability.damageMultiplier;
+      if (typeof multiplier !== "number" || !Number.isFinite(multiplier) || multiplier <= 0 || multiplier > 5) {
+        errors.push(`${label} needs a damageMultiplier greater than 0 and at most 5`);
+      }
+    } else {
+      const duration = ability.durationSeconds;
+      if (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0 || duration > 10) {
+        errors.push(`${label} needs a durationSeconds greater than 0 and at most 10`);
+      }
+    }
+  });
+  return errors;
+}
+
+/** Every quest's searchObjectId must reference a real map interactable. */
 export function validateQuestSearchObjects(
   quests: readonly QuestDefinition[],
   interactableIds: ReadonlySet<string>,

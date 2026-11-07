@@ -5,8 +5,9 @@
 > [`architecture.md`](architecture.md), [`network-protocol.md`](network-protocol.md),
 > [`database-schema.md`](database-schema.md), [`BuildPlan.md`](../BuildPlan.md).
 >
-> **Status: ✅ approved 2026-11-07 — Slices A and B built; D3 revised 2026-11-07 to include a
-> minimal status-effect system.** Decisions D1–D7 stand as revised; Slices B–B2–E remain. Phase 6 stays ⬜ planned in `BuildPlan.md` and `ROADMAP.md`
+> **Status: ✅ approved 2026-11-07 — Slices A, B and B2 built, plus the Den's unique reward
+> gear and upgrade materials; the status-effect system (D3) is implemented. Crafting
+> (Slice C's station/recipes) and gear upgrades (Slice D) remain.** Decisions D1–D7 stand as revised; Slices B–B2–E remain. Phase 6 stays ⬜ planned in `BuildPlan.md` and `ROADMAP.md`
 > until its gate passes, and dungeons/crafting must not be described as playable yet.
 
 ---
@@ -40,7 +41,7 @@ abilities, consumables, enchanting, gear sets, dungeon difficulty tiers, a marke
 | **D2** | Party support | **Solo only in Phase 6.** `dungeon_runs.owner_character_id` is the only member; occupancy is capped at 1. `party_id` stays nullable and unused. | Build a party system first (much larger; it is on the post-MVP backlog). |
 | **D3** | Boss abilities | **Ship both abilities on a minimal status-effect system** (§3.6): Tusk Slam is a radius-1 AoE at 150% damage; Charge Stomp roots its target for 3 s. Root is the *only* status — one `rootedUntil` timestamp on the player, memory-only, no registry, no stacking, no damage-over-time. Adds ~2–3 engineer-days (§10). | Defer both (the previous decision): the Great Boar ships as a tuned melee elite, slowing Phase 6 by ~25–35%. |
 | **D4** | Entry gate | Level 3+ **and** the Clover Village Courier Circuit finished (rank `Courier`, i.e. not `Trainee`). `dungeons.md` names "Pip's First Delivery", which does not exist as authored content. | A new dedicated prerequisite quest. |
-| **D5** | Crafting outputs | Author the three items `crafting.md` names — `item-valley-helmet` (head), `item-valley-bow` (weapon), `item-valley-cloak` (body) — as new equipment in `items.json`, replacing the "planned" placeholders that were removed from `equipment.md` §2. | Reuse the six existing courier items as outputs (no new goals, and the materials would compete with nothing). |
+| **D5** | Crafting outputs | Author the three items `crafting.md` names — `item-valley-helmet` (head), `item-valley-bow` (weapon), `item-valley-cloak` (body) — as new equipment in `items.json`, replacing the "planned" placeholders that were removed from `equipment.md` §2. *Revised 2026-11-07:* the Great Boar also drops the three pieces directly (helmet guaranteed, bow/cloak 45%), so the Den is a real reward source and not only a material run. Slice C still decides whether the station recipes craft the same pieces or consume the Den materials for upgrades (§10). | Reuse the six existing courier items as outputs (no new goals, and the materials would compete with nothing). |
 | **D6** | Gear upgrades | Include the upgrade path (gear level 1–3, +10% base stat per level, 2 × `item-boar-hide` + 50 Stamps). Gear level lives in `inventory_items.stack_meta` as `{ "gearLevel": n }` (no migration). | Defer upgrades to Phase 6.1 to shrink the slice. |
 | **D7** | Dungeon art | Reuse the Clover Village ground pipeline plus a dark vignette/tint overlay; props from the existing village pack. No new asset pack, no new sprite sheets. `REQUIRES BROWSER VERIFICATION`. | Wait for the "shared dungeon interaction mini-pack" the asset audit lists as missing. |
 
@@ -288,7 +289,21 @@ existing 13 C→S / 15 S→C messages.
   grants the tusk exactly once; defeat inside respawns at the dungeon spawn without
   failing the run; leaving early leaves the run open.
 - Gate: focused server tests + `npm run validate` (new map/zone parity).
-- Built (2026-11-07): the Den map with two Sentinels and the Great Boar, the village
+- Built (2026-11-07, Slice B2 as well): migration 018 adds `monster_definitions.abilities`;
+  `MonsterStore` fires Tusk Slam (radius-1 AoE at 150%) and Charge Stomp (range-2 root) on
+  per-ability cooldowns in the deterministic AI only; `rootedUntil` blocks movement with
+  `IMMOBILIZED`, refreshes rather than stacks, and clears on defeat or rejoin. The status
+  card shows a Rooted chip and the scene stops sending movement while rooted. Tests:
+  `tests/server/monster-abilities.test.ts` (unit + root lifecycle),
+  `tests/data/monster-abilities-validation.test.ts`. Fight feel and the chip remain
+  `REQUIRES BROWSER VERIFICATION`.
+- Den rewards built (2026-11-07): `item-valley-helmet`, `item-valley-bow` and
+  `item-valley-cloak` (level 3, rare, head/weapon/body) drop only from the Great Boar, along
+  with `item-boar-sinew` and `item-den-amber`; the sentinels drop the materials at a lower
+  rate. The tusk and sinew are guaranteed, the helmet is guaranteed, and the bow/cloak are
+  45% each. Pinned by `tests/data/dungeon-rewards.test.ts`. Gear upgrades and the crafting
+  recipe that consumes these materials are still Slices D and C.
+- Earlier build note (Slice B): the Den map with two Sentinels and the Great Boar, the village
   `object-dungeon-den` entrance, the level-3/Courier gate in `DungeonEntrance.ts`, the
   `enter_dungeon` flow, boss completion (Stamps + XP once), instance respawn on defeat, and
   the client objective panel. `tests/server/dungeon-entry.test.ts` covers the gate and

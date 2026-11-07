@@ -38,6 +38,7 @@ const BOAR_DEF = {
   speed: 120,
   aggro_behavior: "aggro" as const,
   attack_behavior: "melee" as const,
+  abilities: [],
   loot_table: [],
   respawn_seconds: 30,
   experience_reward: 20,

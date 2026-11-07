@@ -59,6 +59,8 @@ export class PlayerStatusCard {
   private stamps = 0;
   private flashTimer: number | null = null;
   private ratingFlashTimer: number | null = null;
+  private readonly rootChip: HTMLElement;
+  private rootTimer: number | null = null;
 
   constructor() {
     const panel = createPanel({ className: "player-card", leaf: true });
@@ -82,9 +84,14 @@ export class PlayerStatusCard {
     this.level = document.createElement("span");
     this.level.className = "player-card__level";
     this.level.title = "Courier level";
+    this.rootChip = document.createElement("span");
+    this.rootChip.className = "player-card__root";
+    this.rootChip.textContent = "Rooted";
+    this.rootChip.title = "Rooted — movement paused";
+    this.rootChip.hidden = true;
     // Rank and level share the right-hand slot: the card is too narrow for both
     // side by side, and rank is only populated for named ranks.
-    identity.append(this.name, this.rank, this.level);
+    identity.append(this.name, this.rank, this.level, this.rootChip);
 
     const health = document.createElement("div");
     this.hpRow = health;
@@ -228,9 +235,33 @@ export class PlayerStatusCard {
     }, RATING_FLASH_MS);
   }
 
+  /**
+   * Show the movement-root chip until `until` (server epoch ms). Refreshing
+   * replaces the countdown rather than stacking chips, matching the server's
+   * max(current, new) rule.
+   */
+  setRooted(until: number): void {
+    if (this.rootTimer !== null) {
+      window.clearTimeout(this.rootTimer);
+      this.rootTimer = null;
+    }
+    const remaining = until - Date.now();
+    if (remaining <= 0) {
+      this.rootChip.hidden = true;
+      return;
+    }
+    this.rootChip.hidden = false;
+    this.rootChip.title = `Rooted by Charge Stomp — ${(remaining / 1000).toFixed(1)}s`;
+    this.rootTimer = window.setTimeout(() => {
+      this.rootTimer = null;
+      this.rootChip.hidden = true;
+    }, remaining);
+  }
+
   destroy(): void {
     if (this.flashTimer !== null) window.clearTimeout(this.flashTimer);
     if (this.ratingFlashTimer !== null) window.clearTimeout(this.ratingFlashTimer);
+    if (this.rootTimer !== null) window.clearTimeout(this.rootTimer);
     if (this.revealTimer !== null) window.clearTimeout(this.revealTimer);
     this.root.remove();
   }

@@ -22,6 +22,7 @@ function player(overrides: Partial<ZonePlayer> = {}): ZonePlayer {
     critMultiplier: 1.5,
     lastAttackAt: 0,
     invulnUntil: 0,
+    rootedUntil: 0,
     ...overrides,
   };
 }

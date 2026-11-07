@@ -10,6 +10,26 @@ export interface MonsterLootEntry {
   quantity: number;
 }
 
+/**
+ * One authored monster ability (design/phase6-plan.md §3.6). Durations and
+ * cooldowns are parsed from the content's seconds into milliseconds here, so
+ * nothing downstream has to remember which unit it was handed.
+ */
+export interface MonsterAbility {
+  kind: "aoe" | "root";
+  name: string;
+  /** Max Chebyshev tiles from the monster to the primary target. */
+  range: number;
+  /** Extra tiles hit around the primary target (aoe only; 0 = single target). */
+  radius: number;
+  /** Damage as a multiple of the monster's attack (aoe only). */
+  damageMultiplier: number;
+  /** Root duration (root only). */
+  durationMs: number;
+  /** Per-ability cooldown, independent of the basic-attack cooldown. */
+  cooldownMs: number;
+}
+
 /** Monster template from the JSON-synchronized `monster_definitions` lookup table. */
 export interface MonsterDefinitionRow {
   id: number;
@@ -25,6 +45,7 @@ export interface MonsterDefinitionRow {
   speed: number;
   aggro_behavior: string;
   attack_behavior: string;
+  abilities: MonsterAbility[];
   loot_table: MonsterLootEntry[];
   respawn_seconds: number;
   experience_reward: number;
@@ -41,8 +62,8 @@ export async function getMonsterDefinitionsByZone(
     .prepare(
       `SELECT m.id, m.\`key\`, m.display_name, m.zone_id, m.family_id,
               m.level_min, m.level_max, m.max_hp, m.attack, m.defense,
-              m.speed, m.aggro_behavior, m.attack_behavior, m.loot_table,
-              m.respawn_seconds, m.experience_reward
+              m.speed, m.aggro_behavior, m.attack_behavior, m.abilities,
+              m.loot_table, m.respawn_seconds, m.experience_reward
          FROM monster_definitions m
          JOIN zones z ON z.id = m.zone_id
         WHERE z.\`key\` = ?
@@ -67,10 +88,34 @@ function rowToMonster(row: SqlRow): MonsterDefinitionRow {
     speed: Number(row.speed ?? 100),
     aggro_behavior: String(row.aggro_behavior ?? "passive"),
     attack_behavior: String(row.attack_behavior ?? "melee"),
+    abilities: parseAbilities(row.abilities),
     loot_table: parseLootTable(row.loot_table),
     respawn_seconds: Number(row.respawn_seconds ?? 30),
     experience_reward: Number(row.experience_reward ?? 10),
   };
+}
+
+/** abilities is a JSON array authored in seconds; tolerate junk and old rows. */
+function parseAbilities(raw: unknown): MonsterAbility[] {
+  if (typeof raw !== "string") return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((e): e is Record<string, unknown> => typeof e === "object" && e !== null)
+      .map((e) => ({
+        kind: (e.kind === "root" ? "root" : "aoe") as "aoe" | "root",
+        name: typeof e.name === "string" && e.name !== "" ? e.name : String(e.kind ?? "ability"),
+        range: Math.max(1, Math.floor(Number(e.range ?? 1))),
+        radius: Math.max(0, Math.floor(Number(e.radius ?? 0))),
+        damageMultiplier: Math.max(1, Number(e.damageMultiplier ?? 1)),
+        durationMs: Math.max(0, Math.round(Number(e.durationSeconds ?? 0) * 1000)),
+        cooldownMs: Math.max(0, Math.round(Number(e.cooldownSeconds ?? 0) * 1000)),
+      }))
+      .filter((e) => e.kind === "aoe" || e.durationMs > 0);
+  } catch {
+    return [];
+  }
 }
 
 /** loot_table is a JSON array of { key, chance, quantity } — tolerate junk. */

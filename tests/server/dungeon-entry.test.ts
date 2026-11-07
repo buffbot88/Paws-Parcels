@@ -58,6 +58,7 @@ function monsterDef(overrides: Partial<MonsterDefinitionRow>): MonsterDefinition
     speed: 110,
     aggro_behavior: "aggro",
     attack_behavior: "melee",
+    abilities: [],
     loot_table: [],
     respawn_seconds: 120,
     experience_reward: 30,

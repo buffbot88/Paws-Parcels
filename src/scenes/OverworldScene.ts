@@ -667,7 +667,10 @@ export class OverworldScene extends Phaser.Scene {
     }
 
     this.skillBar.setVisible(true);
-    const vector = this.inputSystem.getMoveVector();
+    // Rooted (Charge Stomp): movement is refused server-side, so neither walk
+    // in place nor keep sending intents. Attacks and interactions stay usable.
+    const rooted = this.network.isImmobilized();
+    const vector = rooted ? { x: 0, y: 0 } : this.inputSystem.getMoveVector();
     this.player.move(vector);
     this.player.setDepth(worldDepth(this.player.y));
     this.shadow.setPosition(this.player.x, this.player.y + this.player.shadowOffsetPx);
@@ -678,10 +681,12 @@ export class OverworldScene extends Phaser.Scene {
 
     // Phase 2 — send a throttled move intent (dominant axis only; the server
     // rejects diagonals) and interpolate other couriers' snapshots.
-    if (Math.abs(vector.x) >= Math.abs(vector.y)) {
-      this.network.moveIntent(Math.sign(vector.x), 0);
-    } else {
-      this.network.moveIntent(0, Math.sign(vector.y));
+    if (!rooted) {
+      if (Math.abs(vector.x) >= Math.abs(vector.y)) {
+        this.network.moveIntent(Math.sign(vector.x), 0);
+      } else {
+        this.network.moveIntent(0, Math.sign(vector.y));
+      }
     }
 
     // Inventory: I opens the same server-backed profile panel as the HUD

@@ -117,7 +117,9 @@
       "attackBehavior": "melee",
       "lootTable": [
         { "key": "item-boar-hide", "chance": 0.5, "quantity": 1 },
-        { "key": "item-boar-tusk", "chance": 0.15, "quantity": 1 }
+        { "key": "item-boar-tusk", "chance": 0.15, "quantity": 1 },
+        { "key": "item-boar-sinew", "chance": 0.3, "quantity": 1 },
+        { "key": "item-den-amber", "chance": 0.1, "quantity": 1 }
       ],
       "respawnSeconds": 120,
       "experienceReward": 30
@@ -135,9 +137,18 @@
       "speed": 100.0,
       "aggroBehavior": "aggro",
       "attackBehavior": "melee",
+      "abilities": [
+        { "kind": "aoe", "name": "Tusk Slam", "range": 1, "radius": 1, "damageMultiplier": 1.5, "cooldownSeconds": 6 },
+        { "kind": "root", "name": "Charge Stomp", "range": 2, "durationSeconds": 3, "cooldownSeconds": 9 }
+      ],
       "lootTable": [
         { "key": "item-great-boar-tusk", "chance": 1.0, "quantity": 1 },
-        { "key": "item-boar-hide", "chance": 0.8, "quantity": 2 }
+        { "key": "item-boar-hide", "chance": 0.8, "quantity": 2 },
+        { "key": "item-boar-sinew", "chance": 1.0, "quantity": 1 },
+        { "key": "item-den-amber", "chance": 0.75, "quantity": 1 },
+        { "key": "item-valley-helmet", "chance": 1.0, "quantity": 1 },
+        { "key": "item-valley-bow", "chance": 0.45, "quantity": 1 },
+        { "key": "item-valley-cloak", "chance": 0.45, "quantity": 1 }
       ],
       "respawnSeconds": 600,
       "experienceReward": 120

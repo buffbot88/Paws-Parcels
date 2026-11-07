@@ -171,6 +171,8 @@ export class NetworkSystem {
   private latestSnapshotSequence = new Map<string, number>();
   /** Authoritative tile for this courier from the latest zone_state. */
   private selfPosition: { x: number; y: number } | null = null;
+  /** Movement root end from the last root combat event (server epoch ms). */
+  private rootedUntil = 0;
   /** Zone the server authenticated this session into (fresher than the
    * character-list snapshot used to pick the boot scene); cleared once a zone
    * has actually been joined. */
@@ -322,6 +324,11 @@ export class NetworkSystem {
   /** Authoritative tile for this courier from the latest zone_state (join restore). */
   getSelfPosition(): { x: number; y: number } | null {
     return this.selfPosition;
+  }
+
+  /** True while a Charge Stomp root is active (movement only is blocked). */
+  isImmobilized(): boolean {
+    return Date.now() < this.rootedUntil;
   }
 
   /** Attack the monster with the given instance id (server validates all). */
@@ -627,6 +634,7 @@ export class NetworkSystem {
       if (
         code === "MOVE_COLLISION" ||
         code === "MOVE_TELEPORT_DETECTED" ||
+        code === "IMMOBILIZED" ||
         code === "OUT_OF_RANGE" ||
         code === "COOLDOWN_ACTIVE"
       ) {
@@ -798,6 +806,10 @@ export class NetworkSystem {
       this.myHp = event.targetHp;
       this.renderHp();
       if (event.damage > 0) this.flashHurtVignette();
+      if (event.status?.kind === "root") {
+        this.rootedUntil = Math.max(this.rootedUntil, event.status.until);
+        this.statusCard?.setRooted(this.rootedUntil);
+      }
       if (event.outcome === "defeated") {
         this.myHp = 0;
         this.onPlayerDefeated?.();
@@ -808,6 +820,9 @@ export class NetworkSystem {
   private handleRespawn(info: NetRespawnInfo): void {
     this.myHp = info.hp;
     this.myMaxHp = info.maxHp;
+    // Defeat clears the server's root; mirror that on the HUD.
+    this.rootedUntil = 0;
+    this.statusCard?.setRooted(0);
     this.renderHp();
     this.onDefeat?.(info);
   }

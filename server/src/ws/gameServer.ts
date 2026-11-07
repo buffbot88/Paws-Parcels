@@ -724,6 +724,8 @@ export class GameServer {
       existing.classKey = character.classKey;
       existing.dirty = false;
       existing.lastPersistAt = Date.now();
+      // A reconnect is a fresh physical state; the root is memory-only.
+      existing.rootedUntil = 0;
     } else {
       const now = Date.now();
       const player: ZonePlayer = {
@@ -749,6 +751,7 @@ export class GameServer {
         critMultiplier: character.critMultiplier,
         lastAttackAt: 0,
         invulnUntil: now,
+        rootedUntil: 0,
       };
       this.zones.join(zoneId, player);
       this.broadcast(zoneId, {
@@ -1049,6 +1052,11 @@ export class GameServer {
       this.sendError(session, "NOT_IN_ZONE", "Character is not in this zone", "move_intent");
       return;
     }
+    if (player.rootedUntil > Date.now()) {
+      // Root blocks movement only: attacks, interactions and chat still work.
+      this.sendError(session, "IMMOBILIZED", "Rooted — you cannot move yet", "move_intent");
+      return;
+    }
     const zone = this.deps.getZoneData(zoneId);
     if (zone === null) return; // zone vanished; next join_zone will surface it
 
@@ -1285,23 +1293,37 @@ export class GameServer {
   /** Apply a monster's hit to a player; handle defeat + respawn. */
   private applyMonsterAttack(
     zoneId: string,
-    event: { monsterId: string; playerId: number; damage: number; crit: boolean },
+    event: {
+      monsterId: string;
+      playerId: number;
+      damage: number;
+      crit: boolean;
+      ability?: string;
+      status?: { kind: "root"; durationMs: number };
+    },
     now: number,
   ): void {
     const player = this.zones.get(zoneId, event.playerId);
     if (player === null || !player.connected) return;
     if (player.invulnUntil > now) return;
+    if (event.status?.kind === "root") {
+      // Refresh, never stack or shorten: the later expiry wins.
+      player.rootedUntil = Math.max(player.rootedUntil, now + event.status.durationMs);
+    }
     player.hp = Math.max(0, player.hp - event.damage);
     this.broadcast(zoneId, {
       type: "combat_event",
       instigatorId: event.monsterId,
       targetId: event.playerId,
-      ability: "monster_attack",
+      ability: event.ability ?? "monster_attack",
       damage: event.damage,
       targetHp: player.hp,
       targetMaxHp: player.maxHp,
       outcome: player.hp <= 0 ? "defeated" : "hit",
       resourceCost: {},
+      ...(event.status === undefined
+        ? {}
+        : { status: { kind: event.status.kind, until: now + event.status.durationMs } }),
     });
     if (player.hp <= 0) {
       this.defeatPlayer(zoneId, player, now);
@@ -1313,6 +1335,8 @@ export class GameServer {
    * (design/combat.md §3 — no item/XP loss). Persist HP best-effort.
    */
   private defeatPlayer(zoneId: string, player: ZonePlayer, now: number): void {
+    // Defeat clears any root, so respawn is never spent standing still.
+    player.rootedUntil = 0;
     const instance = parseInstanceId(zoneId);
     if (instance !== null && instance.runId !== null) {
       const run = this.deps.getDungeonRun?.(player.characterId) ?? null;

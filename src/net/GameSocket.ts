@@ -52,6 +52,8 @@ export interface NetCombatEvent {
   targetHp: number;
   targetMaxHp: number;
   outcome: "hit" | "crit" | "defeated";
+  /** Movement root applied by this hit (Charge Stomp); `until` is server epoch ms. */
+  status?: { kind: "root"; until: number };
 }
 
 /** The server opened (or resumed) a private dungeon run for this courier. */
@@ -682,6 +684,11 @@ export class GameSocket {
           msg.outcome === "crit" || msg.outcome === "defeated"
             ? msg.outcome
             : "hit";
+        const rawStatus = msg.status as { kind?: unknown; until?: unknown } | undefined;
+        const status =
+          rawStatus?.kind === "root" && Number.isFinite(Number(rawStatus.until))
+            ? { kind: "root" as const, until: Number(rawStatus.until) }
+            : undefined;
         this.callbacks.onCombatEvent?.({
           instigatorId: String(msg.instigatorId),
           targetId: String(msg.targetId),
@@ -690,6 +697,7 @@ export class GameSocket {
           targetHp: Number(msg.targetHp ?? 0),
           targetMaxHp: Number(msg.targetMaxHp ?? 0),
           outcome,
+          ...(status === undefined ? {} : { status }),
         });
         break;
       }
