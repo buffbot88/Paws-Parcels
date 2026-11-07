@@ -129,6 +129,17 @@
    ]
   },
   {
+   "id": "object-dungeon-den",
+   "kind": "dungeon",
+   "label": "Den of the Great Boar",
+   "x": 15,
+   "y": 60,
+   "lines": [
+    "A root-choked burrow sinks beneath the old oak on the square's edge.",
+    "Something very large snorts in the dark below. The air smells of loam, tusks, and trouble."
+   ]
+  },
+  {
    "id": "object-mailbox",
    "kind": "mailbox",
    "label": "Mailbox",

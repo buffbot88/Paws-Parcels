@@ -83,9 +83,9 @@ describe("SQLite persistence layer", () => {
       "cat-mage",
       "fox-archer",
     ]);
-    expect((getDb().prepare("SELECT COUNT(*) AS count FROM item_definitions").get() as { count: number }).count).toBe(37);
+    expect((getDb().prepare("SELECT COUNT(*) AS count FROM item_definitions").get() as { count: number }).count).toBe(38);
     expect((getDb().prepare("SELECT COUNT(*) AS count FROM skill_definitions").get() as { count: number }).count).toBe(9);
-    expect((getDb().prepare("SELECT COUNT(*) AS count FROM monster_definitions").get() as { count: number }).count).toBe(5);
+    expect((getDb().prepare("SELECT COUNT(*) AS count FROM monster_definitions").get() as { count: number }).count).toBe(7);
   });
 
   it("is idempotent — re-running migrations applies nothing new", async () => {

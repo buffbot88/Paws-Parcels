@@ -29,6 +29,7 @@
     { "id": "item-courier-satchel", "name": "Courier Satchel", "description": "A roomy satchel that keeps parcels snug and makes space for six more items.", "category": "equipment", "maxStack": 1, "icon": "equipment-satchel", "equipmentSlot": "courier-bag", "courierEffects": { "parcelCapacity": 6, "fragileProtection": 1 }, "value": 45 },
     { "id": "item-boar-hide", "name": "Boar Hide", "description": "A tough hide from a Wild Boar — good for leathercraft.", "category": "material", "maxStack": 20, "icon": "material-hide", "value": 5 },
     { "id": "item-boar-tusk", "name": "Boar Tusk", "description": "A chipped tusk. Sturdy enough for a blade.", "category": "material", "maxStack": 20, "icon": "material-tusk", "value": 8 },
+    { "id": "item-great-boar-tusk", "name": "Great Boar Tusk", "description": "The Great Boar's crown tusk — a trophy from the Den, and the finest carving material in the valley.", "category": "material", "maxStack": 5, "icon": "material-tusk", "value": 40 },
     { "id": "item-fox-pelt", "name": "Fox Pelt", "description": "A soft, warm pelt with a reddish sheen.", "category": "material", "maxStack": 20, "icon": "material-pelt", "value": 6 },
     { "id": "item-sharp-claw", "name": "Sharp Claw", "description": "A curved claw from a Valley Fox.", "category": "material", "maxStack": 20, "icon": "material-claw", "value": 7 },
     { "id": "item-hare-fur", "name": "Hare Fur", "description": "Fluffy white fur from a Meadow Hare.", "category": "material", "maxStack": 20, "icon": "material-fur", "value": 4 },

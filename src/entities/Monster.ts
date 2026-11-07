@@ -19,6 +19,8 @@ const SPECIES_TINTS: Readonly<Record<string, number>> = {
   "monster-meadow-hare": 0xe8e0d0,
   "monster-forest-deer": 0xb08d57,
   "monster-black-grouse": 0x5a5a6a,
+  "monster-den-sentinel": 0x6b5544,
+  "monster-great-boar": 0x4d3728,
 };
 
 /** How quickly a monster eases toward its server target each frame. */

@@ -306,6 +306,17 @@ export async function updateCharacterHp(characterId: number, hp: number, maxHp: 
   getDb().prepare("UPDATE characters SET hp = ?, max_hp = ?, updated_at = ? WHERE id = ?").run(hp, maxHp, new Date().toISOString(), characterId);
 }
 
+/** Add Stamps (dungeon completion); returns the new total, or null for an unknown character. */
+export function grantStamps(characterId: number, amount: number): number | null {
+  const db = getDb();
+  const row = db.prepare("SELECT stamps FROM characters WHERE id = ?").get(characterId) as SqlRow | undefined;
+  if (row === undefined) return null;
+  const next = Math.max(0, Number(row.stamps ?? 0) + Math.max(0, Math.round(amount)));
+  db.prepare("UPDATE characters SET stamps = ?, updated_at = ? WHERE id = ?")
+    .run(next, new Date().toISOString(), characterId);
+  return next;
+}
+
 /** Add XP and return the post-grant progression (same shape deliveries send), or null for an unknown character. */
 export async function grantExperience(characterId: number, amount: number): Promise<QuestProgression | null> {
   const db = getDb();

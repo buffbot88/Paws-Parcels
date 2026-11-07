@@ -29,7 +29,9 @@ export type InteractableKind =
   | "quest-board"
   | "mailbox"
   | "shop"
-  | "sign";
+  | "sign"
+  /** A dungeon entrance: interacting asks the server to open a private run. */
+  | "dungeon";
 
 /** A static, interactable map object (design/world-map.md `object-*` entries). */
 export interface MapInteractable {
@@ -80,3 +82,14 @@ export const MAPS: Readonly<Record<string, MapData>> = {
 };
 
 export const PLAYABLE_MAPS: Readonly<Record<string, MapData>> = MAPS;
+
+/** Instance ids are `<template>#run-<id>`; rendering always uses the template. */
+export function templateZoneId(zoneId: string): string {
+  const at = zoneId.indexOf("#run-");
+  return at === -1 ? zoneId : zoneId.slice(0, at);
+}
+
+/** Map data for a zone key or one of its run instances. */
+export function zoneMapFor(zoneId: string): MapData | undefined {
+  return PLAYABLE_MAPS[templateZoneId(zoneId)];
+}

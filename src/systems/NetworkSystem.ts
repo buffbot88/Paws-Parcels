@@ -43,6 +43,7 @@ import {
   isSnapshotForZone,
 } from "../net/snapshotOrdering.ts";
 import { toasts } from "../ui/ToastStack.ts";
+import type { NetDungeonCompleted, NetDungeonEntered } from "../net/GameSocket.ts";
 import { QuestLogPanel } from "../ui/QuestLogPanel.ts";
 import itemsJson from "../data/items.json" with { type: "json" };
 
@@ -147,6 +148,10 @@ export class NetworkSystem {
   /** The authenticated session landed in a different zone than the boot scene
    * (another tab moved the courier) — the scene should restart there. */
   onServerZoneRedirect: ((zoneId: string) => void) | null = null;
+  /** The server opened a run; the scene rebuilds on its instance id. */
+  onDungeonEntered: ((info: NetDungeonEntered) => void) | null = null;
+  /** The Den's boss fell and completion rewards were granted. */
+  onDungeonCompleted: ((info: NetDungeonCompleted) => void) | null = null;
   /** The server refused a zone switch — the scene should return to `zoneId`
    * (the last zone the server confirmed) and show `message`. */
   onZoneJoinRejected: ((zoneId: string, message: string) => void) | null = null;
@@ -263,6 +268,11 @@ export class NetworkSystem {
   /** Send an NPC interaction intent through the authenticated socket. */
   interact(targetId: string): void {
     this.socket?.interact(targetId);
+  }
+
+  /** Ask the server to open (or resume) the dungeon behind an entrance object. */
+  enterDungeon(targetId: string): void {
+    this.socket?.enterDungeon(targetId);
   }
 
   /** Accept a quest offered by an NPC. */
@@ -589,6 +599,19 @@ export class NetworkSystem {
     socket.callbacks.onLoot = (sourceId, items) => {
       toasts.show(lootToastText(items), "success");
       this.onLoot?.(sourceId, items);
+    };
+    socket.callbacks.onDungeonEntered = (info) => {
+      // The instance id is a new zone for this session: join it before the
+      // scene rebuilds, so its zone_state is accepted as authoritative.
+      this.expectedZoneId = info.zoneId;
+      this.socket?.joinZone(info.zoneId);
+      this.onDungeonEntered?.(info);
+    };
+    socket.callbacks.onDungeonCompleted = (info) => {
+      this.statusCard?.setStatus({ stamps: info.stamps });
+      this.statusCard?.flashStamps();
+      toasts.show(`The Den is cleared · +${info.xp} XP · +${info.stampsGranted} Stamps`, "success");
+      this.onDungeonCompleted?.(info);
     };
     socket.callbacks.onError = (code, message, requestType) => {
       if (

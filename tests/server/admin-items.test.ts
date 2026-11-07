@@ -216,8 +216,8 @@ describe("item database listing", () => {
     const res = await listItems("?limit=100");
     expect(res._status).toBe(200);
     const body = res._body as { items: { key: string; source: string; category: string }[]; total: number; facets: { categories: { value: string }[] }; canEdit: boolean };
-    // 37 items are authored in src/data/items.json.
-    expect(body.total).toBe(37);
+    // 38 items are authored in src/data/items.json.
+    expect(body.total).toBe(38);
     expect(body.items.some((item) => item.key === "item-strawberry")).toBe(true);
     expect(body.items.every((item) => item.source === "content")).toBe(true);
     expect(body.facets.categories.map((c) => c.value)).toContain("equipment");

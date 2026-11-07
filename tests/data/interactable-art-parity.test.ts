@@ -38,6 +38,8 @@ describeInteractableArtParity({
     "object-rabbit-burrows": [CloverVillageTextureKeys.rabbitBurrow],
     "object-pond-edge": [CloverVillageTextureKeys.pondArea],
     "object-hollow-oak": [CloverVillageTextureKeys.hollowOak],
+    // The dungeon mouth sits in the same old oak's roots (D7: reused art).
+    "object-dungeon-den": [CloverVillageTextureKeys.hollowOak],
     "object-picnic-blanket": [CloverVillageTextureKeys.picnic],
   },
   definitions: getCloverVillageSetPieceDefinitions(),

@@ -101,6 +101,46 @@
       ],
       "respawnSeconds": 45,
       "experienceReward": 15
+    },
+    {
+      "key": "monster-den-sentinel",
+      "displayName": "Den Sentinel",
+      "zoneKey": "zone-den-of-the-great-boar",
+      "familyId": "den",
+      "levelMin": 3,
+      "levelMax": 3,
+      "maxHp": 70,
+      "attack": 10,
+      "defense": 5,
+      "speed": 110.0,
+      "aggroBehavior": "aggro",
+      "attackBehavior": "melee",
+      "lootTable": [
+        { "key": "item-boar-hide", "chance": 0.5, "quantity": 1 },
+        { "key": "item-boar-tusk", "chance": 0.15, "quantity": 1 }
+      ],
+      "respawnSeconds": 120,
+      "experienceReward": 30
+    },
+    {
+      "key": "monster-great-boar",
+      "displayName": "The Great Boar",
+      "zoneKey": "zone-den-of-the-great-boar",
+      "familyId": "den",
+      "levelMin": 4,
+      "levelMax": 4,
+      "maxHp": 220,
+      "attack": 13,
+      "defense": 7,
+      "speed": 100.0,
+      "aggroBehavior": "aggro",
+      "attackBehavior": "melee",
+      "lootTable": [
+        { "key": "item-great-boar-tusk", "chance": 1.0, "quantity": 1 },
+        { "key": "item-boar-hide", "chance": 0.8, "quantity": 2 }
+      ],
+      "respawnSeconds": 600,
+      "experienceReward": 120
     }
   ]
 }

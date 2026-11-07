@@ -54,6 +54,21 @@ export interface NetCombatEvent {
   outcome: "hit" | "crit" | "defeated";
 }
 
+/** The server opened (or resumed) a private dungeon run for this courier. */
+export interface NetDungeonEntered {
+  runId: number | null;
+  zoneId: string;
+  templateKey: string;
+}
+
+/** The dungeon boss fell; the run is complete and rewards were granted. */
+export interface NetDungeonCompleted {
+  runId: number;
+  stamps: number;
+  stampsGranted: number;
+  xp: number;
+}
+
 /** Player defeat payload — respawn the scene at the safe hub. */
 export interface NetRespawnInfo {
   zoneId: string;
@@ -191,6 +206,8 @@ export interface GameSocketCallbacks {
   onMonsterSnapshot?: (monsters: NetMonsterInfo[]) => void;
   onChatMessage?: (message: NetChatMessage) => void;
   onCombatEvent?: (event: NetCombatEvent) => void;
+  onDungeonEntered?: (info: NetDungeonEntered) => void;
+  onDungeonCompleted?: (info: NetDungeonCompleted) => void;
   onRespawn?: (info: NetRespawnInfo) => void;
   onLoot?: (sourceId: string, items: { itemKey: string; quantity: number }[]) => void;
   onNpcInteraction?: (npcId: string, quests: NetQuestSnapshot[]) => void;
@@ -504,6 +521,13 @@ export class GameSocket {
     this.ws.send(encodeMessage({ type: "set_appearance", appearance }));
   }
 
+  /** Ask the server to open (or resume) the dungeon behind an entrance object. */
+  enterDungeon(targetId: string): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "enter_dungeon", targetId }));
+  }
+
   /** Send an attack intent against a monster entity (server validates all). */
   attack(targetEntityId: string): void {
     if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
@@ -687,6 +711,27 @@ export class GameSocket {
           String(msg.sourceId ?? ""),
           normalizeLoot(msg.items),
         );
+        break;
+      case "dungeon_entered": {
+        const zoneId = typeof msg.zoneId === "string" ? msg.zoneId : "";
+        const templateKey = typeof msg.templateKey === "string" ? msg.templateKey : "";
+        if (zoneId !== "") {
+          const runId = Number(msg.runId);
+          this.callbacks.onDungeonEntered?.({
+            runId: Number.isInteger(runId) ? runId : null,
+            zoneId,
+            templateKey,
+          });
+        }
+        break;
+      }
+      case "dungeon_completed":
+        this.callbacks.onDungeonCompleted?.({
+          runId: Number(msg.runId ?? 0),
+          stamps: Number(msg.stamps ?? 0),
+          stampsGranted: Number(msg.stampsGranted ?? 0),
+          xp: Number(msg.xp ?? 0),
+        });
         break;
       case "error": {
         const code = typeof msg.code === "string" ? msg.code : "UNKNOWN";

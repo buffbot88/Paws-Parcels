@@ -49,7 +49,7 @@ describe("fresh SQLite migration", () => {
       expect(checksums.every((row) => /^[a-f0-9]{64}$/.test(row.checksum))).toBe(true);
       expect((db.prepare("SELECT COUNT(*) AS count FROM character_classes").get() as { count: number }).count).toBe(3);
       expect((db.prepare("SELECT COUNT(*) AS count FROM item_definitions").get() as { count: number }).count).toBeGreaterThan(0);
-      expect((db.prepare("SELECT COUNT(*) AS count FROM monster_definitions").get() as { count: number }).count).toBe(5);
+      expect((db.prepare("SELECT COUNT(*) AS count FROM monster_definitions").get() as { count: number }).count).toBe(7);
     } finally {
       await closeDb();
       await rm(directory, { recursive: true, force: true });

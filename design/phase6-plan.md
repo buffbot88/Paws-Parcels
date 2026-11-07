@@ -5,7 +5,7 @@
 > [`architecture.md`](architecture.md), [`network-protocol.md`](network-protocol.md),
 > [`database-schema.md`](database-schema.md), [`BuildPlan.md`](../BuildPlan.md).
 >
-> **Status: ✅ approved 2026-11-07 — Slice A built; D3 revised 2026-11-07 to include a
+> **Status: ✅ approved 2026-11-07 — Slices A and B built; D3 revised 2026-11-07 to include a
 > minimal status-effect system.** Decisions D1–D7 stand as revised; Slices B–B2–E remain. Phase 6 stays ⬜ planned in `BuildPlan.md` and `ROADMAP.md`
 > until its gate passes, and dungeons/crafting must not be described as playable yet.
 
@@ -288,6 +288,11 @@ existing 13 C→S / 15 S→C messages.
   grants the tusk exactly once; defeat inside respawns at the dungeon spawn without
   failing the run; leaving early leaves the run open.
 - Gate: focused server tests + `npm run validate` (new map/zone parity).
+- Built (2026-11-07): the Den map with two Sentinels and the Great Boar, the village
+  `object-dungeon-den` entrance, the level-3/Courier gate in `DungeonEntrance.ts`, the
+  `enter_dungeon` flow, boss completion (Stamps + XP once), instance respawn on defeat, and
+  the client objective panel. `tests/server/dungeon-entry.test.ts` covers the gate and
+  completion; the panel and fight feel are `REQUIRES BROWSER VERIFICATION`.
 
 ### Slice B2 — Boss abilities (minimal status effects, D3)
 

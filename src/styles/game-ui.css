@@ -778,6 +778,43 @@
 }
 
 /* ============================================================== */
+/* Phase 6 — Dungeon objective card (inside run instances only)    */
+/* ============================================================== */
+.dungeon-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(420px, calc(100% - 32px));
+  padding: 10px 16px;
+  border: 2px solid var(--brown-600);
+  border-radius: 12px;
+  background: var(--paper, #f6ecd6);
+  box-shadow: 0 6px 18px rgba(40, 28, 16, 0.28);
+  text-align: center;
+  pointer-events: none;
+}
+
+.dungeon-panel[hidden] {
+  display: none;
+}
+
+.dungeon-panel__title {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-size: 14px;
+  color: var(--ink, #34261a);
+}
+
+.dungeon-panel__objective {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-size: 12px;
+  color: var(--ink-soft, #5c4a37);
+}
+
+/* ============================================================== */
 /* Phase 2 — Courier network status chip (DOM-over-Canvas)         */
 /* ============================================================== */
 

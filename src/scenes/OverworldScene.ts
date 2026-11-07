@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { TILE_SIZE } from "../game/GameConfig.ts";
 import { OBJECT_MARKER_SIZE_PX, SceneKeys, TextureKeys, ZoneKeys } from "../game/GameConstants.ts";
-import { PLAYABLE_MAPS, type MapData, type MapInteractable, type MapPoint } from "../game/Maps.ts";
+import { MAPS, PLAYABLE_MAPS, zoneMapFor, templateZoneId, type MapData, type MapInteractable, type MapPoint } from "../game/Maps.ts";
 import { COLLIDING_TILE_INDICES, TILE_INDEX } from "../game/Tiles.ts";
 import { InputSystem } from "../systems/InputSystem.ts";
 import { NetworkSystem } from "../systems/NetworkSystem.ts";
@@ -27,6 +27,7 @@ import { queueHappyValleyAssets } from "../game/happyValleyAssets.ts";
 import { ViewCuller, type Cullable } from "./viewCulling.ts";
 import { propBlockedTiles } from "../game/propCollision.ts";
 import { openSalon } from "../ui/SalonPanel.ts";
+import { DungeonPanel } from "../ui/DungeonPanel.ts";
 import { InteractionSystem, type InteractionTarget } from "../systems/InteractionSystem.ts";
 import { sanitizeSpawn } from "../systems/MapValidator.ts";
 import { selectDialogueSet } from "../systems/DialogueService.ts";
@@ -279,7 +280,7 @@ export class OverworldScene extends Phaser.Scene {
     const boot = resolveBootTarget(readBootCharacters());
     const requestedZone =
       data?.zoneId ?? this.network.getAuthoritativeZone() ?? boot.zoneId;
-    const map = PLAYABLE_MAPS[requestedZone];
+    const map = zoneMapFor(requestedZone);
     if (!map) {
       this.add
         .text(this.scale.width / 2, this.scale.height / 2, "Maps are offline while the new world is being built.", {
@@ -295,6 +296,7 @@ export class OverworldScene extends Phaser.Scene {
     const zoneId = requestedZone;
     const resolved = map;
     this.mapData = resolved;
+    this.syncDungeonPanel(zoneId);
     const character = pickCharacter(
       readBootCharacters(),
       readSelectedCharacterId(),
@@ -528,6 +530,22 @@ export class OverworldScene extends Phaser.Scene {
     // Keep snapping to zone_state so a page refresh, defeat respawn, or any
     // scene restart with a spawn never lets the render diverge from the server.
     this.network.onSelfPosition = (tile) => this.placeAtTile(tile);
+    // Dungeon entry: the server opened a run, so rebuild the scene on its
+    // instance id (the renderer resolves that id to the template map).
+    this.network.onDungeonEntered = (info) => {
+      if (info.zoneId === this.mapData.id) return;
+      const templateMap = MAPS[templateZoneId(info.zoneId)];
+      this.scene.restart({
+        zoneId: info.zoneId,
+        spawn: templateMap?.spawn ?? { x: 12, y: 15 },
+      } satisfies OverworldSceneData);
+    };
+    this.network.onDungeonCompleted = (info) => {
+      DungeonPanel.ensure().show(
+        "Den cleared!",
+        `+${info.xp} XP · +${info.stampsGranted} Stamps — step on the den mouth to leave`,
+      );
+    };
     const authoritativeTile = this.network.getSelfPosition();
     if (authoritativeTile !== null) this.placeAtTile(authoritativeTile);
 
@@ -1324,11 +1342,29 @@ export class OverworldScene extends Phaser.Scene {
       // (the canned intro is the fallback that must never block) with a scene
       // snapshot; the line replaces the first one while the reader is on it.
       void this.requestAiNpcLine(npcId);
+    } else if (target.kind === "dungeon") {
+      dialoguePanel.open({ speaker: target.label, lines: target.lines ?? [] }, () => undefined);
+      // The server re-checks range, level and rank; this is only a request.
+      this.network.enterDungeon(target.id);
     } else {
       dialoguePanel.open({ speaker: target.label, lines: target.lines ?? [] }, () => undefined);
       const active = this.questTracker.getActiveQuest();
       if (active?.searchObjectId === target.id) this.network.searchQuest(target.id);
     }
+  }
+
+  /** Show the objective card only while the scene is a run instance. */
+  private syncDungeonPanel(zoneId: string): void {
+    const templateId = templateZoneId(zoneId);
+    if (templateId === zoneId) {
+      DungeonPanel.instance?.hide();
+      return;
+    }
+    const template = MAPS[templateId];
+    DungeonPanel.ensure().show(
+      template?.name ?? "Dungeon",
+      "Defeat the Great Boar · step on the den mouth to leave",
+    );
   }
 
   /** The villager menu's three choices. Quest reuses the accept flow; the

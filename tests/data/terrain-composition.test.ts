@@ -237,6 +237,13 @@ describe("composition — deliberate density bands", () => {
       for (let cx = 1; cx < cells; cx += 1) {
         const x = cx * COMPOSITION_CELL + 2;
         const y = cy * COMPOSITION_CELL + 2;
+        // Reserved tiles are cleared outright (safety beats intent, asserted
+        // separately), so a sampled cell near an interactable, NPC, spawn or
+        // transition says nothing about banding — skip it rather than let a
+        // new authored object look like speckle.
+        if (isReservedNear(RESERVED_CLOVER, x, y) || isReservedNear(RESERVED_CLOVER, x - COMPOSITION_CELL, y)) {
+          continue;
+        }
         compared += 1;
         if (densityAt(grid, x, y) === densityAt(grid, x - COMPOSITION_CELL, y)) agree += 1;
       }
