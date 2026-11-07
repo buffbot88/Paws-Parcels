@@ -1821,3 +1821,40 @@ summary.quest-log__heading { cursor: pointer; }
   gap: 10px;
   margin-top: 12px;
 }
+
+/* ============================================================== */
+/* AshatHub dark sign-in                                           */
+/* Scoped to the sign-in overlay: the in-game HUD/profile cards keep  */
+/* their light surfaces and the readable cozy ink tokens.            */
+/* ============================================================== */
+.login-overlay {
+  --login-cream: #0b1e2a;
+  --login-cream-soft: #091a25;
+  --login-ink: #f2f6f7;
+  --login-ink-soft: #9fb4bd;
+  --login-leaf: #f1c25b;
+  --login-leaf-deep: #d99f35;
+  --login-warm: #f6d16b;
+  --login-error: #ff9b8a;
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      rgba(11, 30, 42, 0.98) 0%,
+      rgba(5, 16, 24, 0.98) 70%
+    );
+}
+
+.login-overlay .login-card {
+  border-color: rgba(241, 194, 91, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(241, 194, 91, 0.16) inset,
+    0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+.login-overlay .login-btn {
+  color: #06121b;
+}
+
+.login-overlay .login-btn:hover {
+  background: #f6d16b;
+}
