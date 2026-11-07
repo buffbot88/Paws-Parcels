@@ -9,6 +9,8 @@ export const SceneKeys = {
 export const ZoneKeys = {
   CloverVillage: "zone-clover-village",
   HappyValley: "zone-happy-valley",
+  /** Dungeon template; only `#run-<id>` instances are joinable (design/phase6-plan.md). */
+  DenOfTheGreatBoar: "zone-den-of-the-great-boar",
 } as const;
 
 /** Shared generated fallback texture keys; class art is loaded by PreloaderScene. */

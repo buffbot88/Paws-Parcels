@@ -275,7 +275,7 @@ the build.
 - Phase 2 — Multiplayer village (presence + authoritative movement) · ✅
 - Phase 3 — Classes and combat (Happy Valley monsters, respawn) · ✅
 - Phase 4A/4B — Tutorial circuit and village side quests · ✅
-- **Phase 5 — Inventory and equipment · vertical slice in progress**
+- Phase 5 — Inventory and equipment (slots, gear, parcel condition) · ✅
 - Phase 6 — First dungeon and crafting · planned (not implemented)
 - Phase 7 — 2.5D presentation and content · in progress (3D renderer, composition passes)
 - Phase 8 — Testing and online release · planned
@@ -294,6 +294,7 @@ the build.
 | [`design/world-map.md`](design/world-map.md) | Zones, landmarks, spawn/monster rules |
 | [`design/combat.md`](design/combat.md) · [`design/quests.md`](design/quests.md) · [`design/equipment.md`](design/equipment.md) | Combat, quest chains, inventory and gear |
 | [`design/monsters.md`](design/monsters.md) · [`design/dungeons.md`](design/dungeons.md) · [`design/crafting.md`](design/crafting.md) | Critters, instances, recipes (planned) |
+| [`design/weather.md`](design/weather.md) | Server-authoritative weather design — proposed, not built |
 | [`design/assets/clover-village-central-composition.md`](design/assets/clover-village-central-composition.md) | What the central square needs, what is built, what is open |
 | [`design/assets/ultima3d-recipe-conventions.md`](design/assets/ultima3d-recipe-conventions.md) | GLB authoring conventions (origin, facing, atlas, budget) |
 | [`design/AI-HANDOFF.md`](design/AI-HANDOFF.md) | Current implementation, deferred systems, protected boundaries |

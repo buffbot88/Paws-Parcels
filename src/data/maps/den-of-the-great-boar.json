@@ -1,0 +1,44 @@
+{
+  "id": "zone-den-of-the-great-boar",
+  "name": "Den of the Great Boar",
+  "width": 24,
+  "height": 18,
+  "rows": [
+    "TTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTTFFFFFFFFTTTTTTTT",
+    "TTTTTTTTFFFFFFFFTTTTTTTT",
+    "TTTTTTTTFFFFFFFFTTTTTTTT",
+    "TTTTTTTTFFFFFFFFTTTTTTTT",
+    "TTTTTTTTFFFFFFFFTTTTTTTT",
+    "TTTTTTTTTTTTFFTTTTTTTTTT",
+    "TTTTTTTTTTTTFFTTTTTTTTTT",
+    "TTTTTTTTTTTTFFTTTTTTTTTT",
+    "TTTTTTTTTTTTFFTTTTTTTTTT",
+    "TTTTTTTTTTTTFFTTTTTTTTTT",
+    "TTTTTTTTTTTTFFTTTTTTTTTT",
+    "TTTTTTTFFFFFFFFTTTTTTTTT",
+    "TTTTTTTFFFFFFFFTTTTTTTTT",
+    "TTTTTTTFFFFFFFFTTTTTTTTT",
+    "TTTTTTTFFFFFFFFTTTTTTTTT",
+    "TTTTTTTFFFFFFFFTTTTTTTTT",
+    "TTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  "spawn": {
+    "x": 12,
+    "y": 15
+  },
+  "transitions": [
+    {
+      "id": "trans-den-exit",
+      "label": "Clover Village",
+      "x": 12,
+      "y": 16,
+      "toZone": "zone-clover-village",
+      "spawn": {
+        "x": 37,
+        "y": 31
+      }
+    }
+  ],
+  "interactables": []
+}

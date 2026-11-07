@@ -21,6 +21,17 @@
       "defaultSpawn": { "x": 20, "y": 1 },
       "maxPlayers": 32,
       "isSafe": false
+    },
+    {
+      "key": "zone-den-of-the-great-boar",
+      "displayName": "Den of the Great Boar",
+      "kind": "dungeon",
+      "mapDataId": "den-of-the-great-boar",
+      "widthTiles": 24,
+      "heightTiles": 18,
+      "defaultSpawn": { "x": 12, "y": 15 },
+      "maxPlayers": 1,
+      "isSafe": false
     }
   ]
 }

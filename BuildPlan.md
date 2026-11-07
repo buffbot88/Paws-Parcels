@@ -303,7 +303,7 @@ See [`design/crafting.md`](design/crafting.md). Summary:
 - [x] Synchronize static JSON into runtime lookup tables without hardcoded SQL seeds
 - [ ] Expand broader quest content outward into Happy Valley after the side-quest slice is stable
 
-### Phase 5 — Inventory and Equipment (in progress)
+### Phase 5 — Inventory and Equipment — ✅ complete (2026-11-07)
 
 > The tutorial includes only the minimal locked parcel slice needed for delivery quests; Phase 5 expands that foundation into player-owned gear and courier effects.
 - [x] Add server-authoritative inventory snapshots and slot movement protocol
@@ -312,11 +312,19 @@ See [`design/crafting.md`](design/crafting.md). Summary:
 - [x] Add courier effects for satchel capacity, movement, fragile parcels, weather, and navigation
 - [x] Add item rewards/loot and secure equip, unequip, and move transactions with audit events
 - [x] Add basic drag-and-drop inventory presentation
-- [ ] Add weather-system integration and deeper navigation/parcel-condition rules
+- [x] Add parcel-condition degradation and navigation-aware route wear (`ParcelCondition.ts`)
+
+Weather integration is **descoped from Phase 5**: the design in `design/weather.md` stays
+proposed and unbuilt, and it moves to the Phase 7 content slate below.
 
 ### Phase 6 — First Dungeon and Crafting
+> Plan: [`design/phase6-plan.md`](design/phase6-plan.md) — approved 2026-11-07, with D3
+> revised to include a minimal status-effect system; Slice A (instance zones + run lifecycle)
+> is built.
+
 - Add one dungeon (instanced, isolated)
 - Add dungeon entry requirements + encounters
+- Add a minimal status-effect system (root) and two boss abilities (AoE slam, root stomp)
 - Add dungeon rewards (gear + upgrade materials)
 - Add gear-crafting materials + upgrade materials
 - Add one crafting station + a small recipe set
@@ -325,6 +333,7 @@ See [`design/crafting.md`](design/crafting.md). Summary:
 - Replace placeholder visuals with class/monster/NPC sprites
 - Add depth sorting + animations + effects + audio
 - Add map polish + responsive UI polish
+- Add weather integration for courier effects (design: `design/weather.md`, proposed — not built)
 
 ### Phase 8 — Testing and Online Release
 - Multiplayer integration tests, combat tests, quest validation tests

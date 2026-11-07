@@ -106,6 +106,12 @@ export class MonsterStore {
     return this.zones.get(zoneId)?.find((m) => m.id === monsterId) ?? null;
   }
 
+  /** Drop a dungeon instance's monsters when its run ends (design/dungeons.md §2 step 6). */
+  removeZone(zoneId: string): void {
+    this.zones.delete(zoneId);
+    this.definitions.delete(zoneId);
+  }
+
   /**
    * Advance monster AI for a zone. Returns events for every monster attack
    * that landed this tick; the caller applies damage to players.

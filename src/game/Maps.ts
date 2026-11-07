@@ -1,6 +1,7 @@
 import { ZoneKeys } from "./GameConstants.ts";
 import cloverVillage from "../data/maps/clover-village.json" with { type: "json" };
 import happyValley from "../data/maps/happy-valley.json" with { type: "json" };
+import denOfTheGreatBoar from "../data/maps/den-of-the-great-boar.json" with { type: "json" };
 
 /** A tile-coordinate point on a map. */
 export interface MapPoint {
@@ -68,12 +69,14 @@ export interface MapData {
 export const MAP_DIMENSIONS: Readonly<Record<string, { width: number; height: number }>> = {
   [ZoneKeys.CloverVillage]: { width: 75, height: 75 },
   [ZoneKeys.HappyValley]: { width: 40, height: 26 },
+  [ZoneKeys.DenOfTheGreatBoar]: { width: 24, height: 18 },
 };
 
 /** Maps currently playable in the live game. */
 export const MAPS: Readonly<Record<string, MapData>> = {
   [ZoneKeys.CloverVillage]: cloverVillage as MapData,
   [ZoneKeys.HappyValley]: happyValley as MapData,
+  [ZoneKeys.DenOfTheGreatBoar]: denOfTheGreatBoar as MapData,
 };
 
 export const PLAYABLE_MAPS: Readonly<Record<string, MapData>> = MAPS;

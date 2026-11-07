@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { consumeWsToken } from "./tokenStore.ts";
 import { ZoneStore, type ZonePlayer } from "./zoneStore.ts";
 import { validateMoveIntent, moveIntervalMsForSpeed } from "./movement.ts";
+import { recordParcelTravel } from "../models/ParcelCondition.ts";
 import { MonsterStore, type MonsterPlayer } from "./monsterStore.ts";
 import { classCombatProfile, computeDamage, tileDistance, validateAttack } from "./combat.ts";
 import type { MonsterDefinitionRow } from "../models/Monster.ts";
@@ -68,6 +69,11 @@ export interface SocketLike {
   close(): void;
 }
 
+import { parseInstanceId } from "./instanceId.ts";
+
+/** Empty dungeon instances are released after this long (design/dungeons.md §2). */
+const DEFAULT_INSTANCE_IDLE_MS = 5 * 60 * 1000;
+
 export interface GameServerDeps {
   loadCharacter: (characterId: number) => Promise<CharacterSession | null>;
   getZoneData: (zoneId: string) => ZoneData | null;
@@ -112,6 +118,12 @@ export interface GameServerDeps {
   getObjectPosition?: (objectId: string, zoneId: string) => { x: number; y: number } | null;
   /** Reset fragile tutorial parcels when a courier is defeated. */
   resetFragileDeliveriesOnDefeat?: (characterId: number) => string[];
+  /** The character's live dungeon run (owner + instance id), or null. */
+  getDungeonRun?: (characterId: number) => { runId: number; instanceZoneId: string } | null;
+  /** Close out a run whose instance was destroyed after the idle window. */
+  endDungeonRun?: (runId: number, state: "destroyed" | "failed") => void;
+  /** Idle window before an empty instance is destroyed (tests shrink it). */
+  instanceIdleMs?: number;
   tickMs?: number;
   graceMs?: number;
   tilesPerSecond?: number;
@@ -154,6 +166,9 @@ export class GameServer {
   private minMoveIntervalMs: number;
   private persistIntervalMs: number;
   private snapshotSequences = new Map<string, number>();
+  /** Instance zone id → run + when it first became empty (idle cleanup). */
+  private instanceIdle = new Map<string, { runId: number; emptySince: number }>();
+  private instanceIdleMs: number;
 
   constructor(private deps: GameServerDeps) {
     this.tickMs = deps.tickMs ?? DEFAULT_TICK_MS;
@@ -162,6 +177,7 @@ export class GameServer {
       deps.minMoveIntervalMs ??
       moveIntervalMsForSpeed(deps.tilesPerSecond ?? DEFAULT_TILES_PER_SEC);
     this.persistIntervalMs = deps.persistIntervalMs ?? DEFAULT_PERSIST_INTERVAL_MS;
+    this.instanceIdleMs = deps.instanceIdleMs ?? DEFAULT_INSTANCE_IDLE_MS;
   }
 
   /** Attach to an HTTP server and start the snapshot tick. */
@@ -209,7 +225,10 @@ export class GameServer {
     const counts: Record<string, number> = {};
     for (const zoneId of this.zones.zoneIds()) {
       const connected = this.zones.players(zoneId).filter((p) => p.connected).length;
-      if (connected > 0) counts[zoneId] = connected;
+      if (connected === 0) continue;
+      // Instances roll up under their template so ops never see run ids.
+      const key = parseInstanceId(zoneId)?.templateId ?? zoneId;
+      counts[key] = (counts[key] ?? 0) + connected;
     }
     return counts;
   }
@@ -356,6 +375,33 @@ export class GameServer {
           }
         });
       }
+    }
+    this.sweepIdleInstances(now);
+  }
+
+  /**
+   * Destroy dungeon instances that have had nobody connected for the idle
+   * window (design/dungeons.md §2 step 6). Presence is memory-only, so the
+   * window is tracked here rather than in `dungeon_runs`.
+   */
+  private sweepIdleInstances(now: number): void {
+    for (const [zoneId, state] of [...this.instanceIdle]) {
+      const connected = this.zones.players(zoneId).filter((p) => p.connected).length;
+      if (connected > 0) {
+        this.instanceIdle.set(zoneId, { runId: state.runId, emptySince: 0 });
+        continue;
+      }
+      if (state.emptySince === 0) {
+        this.instanceIdle.set(zoneId, { runId: state.runId, emptySince: now });
+        continue;
+      }
+      if (now - state.emptySince < this.instanceIdleMs) continue;
+      for (const player of this.zones.players(zoneId)) this.zones.leave(zoneId, player.characterId);
+      this.monsters.removeZone(zoneId);
+      this.snapshotSequences.delete(zoneId);
+      this.instanceIdle.delete(zoneId);
+      this.deps.endDungeonRun?.(state.runId, "destroyed");
+      logger.info("Dungeon instance destroyed after idle window", { zoneId, runId: state.runId });
     }
   }
 
@@ -555,6 +601,19 @@ export class GameServer {
       return;
     }
 
+    // Dungeon instances are private: a join is legal only for the run's owner,
+    // and the id must be exactly the one bound to their live run. Checked here
+    // rather than trusting the client, so guessing an instance id gets nowhere.
+    const instance = parseInstanceId(zoneId);
+    if (instance !== null && instance.runId !== null) {
+      const run = this.deps.getDungeonRun?.(characterId) ?? null;
+      if (run === null || run.instanceZoneId !== zoneId) {
+        this.sendError(session, "DUNGEON_LOCKED", "That dungeon run is not yours", "join_zone");
+        return;
+      }
+      this.instanceIdle.set(zoneId, { runId: instance.runId, emptySince: 0 });
+    }
+
     const character = await this.deps.loadCharacter(characterId);
     if (character === null) {
       this.sendError(session, "INVALID_TOKEN", "Character no longer exists");
@@ -574,23 +633,29 @@ export class GameServer {
     // deleted zone can never strand a player.
     let pos: { x: number; y: number };
     if (origin.zoneId !== zoneId) {
-      const current = this.deps.getZoneData(origin.zoneId);
-      const via = current?.transitions.find(
-        (t) => t.toZone === zoneId && tileDistance(origin.pos, t) <= TRANSITION_REACH_TILES,
-      );
-      if (current !== null && via === undefined) {
-        this.sendError(
-          session,
-          "ZONE_UNREACHABLE",
-          `Zone "${zoneId}" is not reachable from your position in "${origin.zoneId}"`,
-          "join_zone",
+      if (instance !== null && instance.runId !== null) {
+        // Dungeon entry is authorised by the ownership check above, not by a map
+        // transition; every run starts at the template's spawn tile.
+        pos = { ...zone.spawn };
+      } else {
+        const current = this.deps.getZoneData(origin.zoneId);
+        const via = current?.transitions.find(
+          (t) => t.toZone === zoneId && tileDistance(origin.pos, t) <= TRANSITION_REACH_TILES,
         );
-        return;
+        if (current !== null && via === undefined) {
+          this.sendError(
+            session,
+            "ZONE_UNREACHABLE",
+            `Zone "${zoneId}" is not reachable from your position in "${origin.zoneId}"`,
+            "join_zone",
+          );
+          return;
+        }
+        const arrival = via?.spawn;
+        pos = arrival !== undefined && zone.isWalkable(arrival.x, arrival.y)
+          ? { ...arrival }
+          : { ...zone.spawn };
       }
-      const arrival = via?.spawn;
-      pos = arrival !== undefined && zone.isWalkable(arrival.x, arrival.y)
-        ? { ...arrival }
-        : { ...zone.spawn };
     } else {
       // A world resize can leave stale saved positions on colliding tiles —
       // snap to the zone spawn instead of trusting the DB blindly.
@@ -888,8 +953,11 @@ export class GameServer {
     if (this.monsters.monsters(zoneId).length > 0) return;
     const zone = this.deps.getZoneData(zoneId);
     if (zone === null || zone.monsterSpawns.length === 0) return;
+    // Instances share their template's monster catalog but keep their own
+    // spawned instances (the store is keyed by the full instance id).
+    const templateKey = parseInstanceId(zoneId)?.templateId ?? zoneId;
     const defs =
-      (await this.deps.getMonsterDefinitions?.(zoneId)) ?? [];
+      (await this.deps.getMonsterDefinitions?.(templateKey)) ?? [];
     this.monsters.seed(zoneId, zone.monsterSpawns, defs);
   }
 
@@ -932,6 +1000,8 @@ export class GameServer {
     player.pos = verdict.to;
     player.lastMoveAt = Date.now();
     player.dirty = true; // mark for the periodic DB flush
+    // One accepted step is one worn tile — the client never reports distance.
+    recordParcelTravel(characterId);
     // No direct reply — the tick broadcasts the authoritative snapshot.
   }
 

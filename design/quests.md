@@ -129,10 +129,18 @@ Quest-bound parcels are created by the server when a quest is accepted, marked
 locked in the inventory stack metadata, and carry a tutorial `parcel_condition` of
 `normal`, `fragile`, or `urgent`.
 
-- `normal`: no additional handling rule.
-- `fragile`: the parcel is reset and must be collected again if the courier is defeated.
-- `urgent`: the JSON-defined time limit is shown in the tracker; expiration removes the
-  parcel and returns the route to `available` for a retry.
+- `normal`: wears 0.25 integrity per tile carried.
+- `fragile`: wears 0.75 per tile, cushioned by `fragileProtection`, and is reset (collected
+  again) if the courier is defeated.
+- `urgent`: the JSON-defined time limit is shown in the tracker and it wears 0.35 per tile;
+  expiration removes the parcel and returns the route to `available` for a retry.
+
+Wear is charged only for server-accepted movement (`move_intent` in
+`server/src/ws/movement.ts`), so a client cannot claim a shorter route, and
+`navigationBonus` divides the charged distance. At delivery the parcel's quality band —
+pristine (≥ 90), good (≥ 70), worn (≥ 40), damaged — scales Stamps and XP by
+1 / 0.9 / 0.7 / 0.5. Wear never destroys a parcel: the delivery completes, for less, so
+onboarding cannot stall on it.
 
 They are removed only after the server validates
 the active quest, recipient, and bound item. The existing Happy Valley gathering

@@ -44,6 +44,7 @@ import {
   visitDeliveryStop,
 } from "./models/Quest.ts";
 import { getInventoryState, moveInventoryItem, equipItem, unequipItem } from "./models/Equipment.ts";
+import { activeRunForCharacter, destroyRun, failRun, instanceZoneIdOf } from "./models/Dungeon.ts";
 import { createAdminRuntime } from "./ws/adminRuntime.ts";
 import { setAdminRuntime } from "./routes/admin.ts";
 
@@ -162,6 +163,14 @@ async function main(): Promise<void> {
       };
     },
     getZoneData: loadZoneData,
+    getDungeonRun: (characterId) => {
+      const run = activeRunForCharacter(characterId);
+      return run === null ? null : { runId: run.id, instanceZoneId: instanceZoneIdOf(run) };
+    },
+    endDungeonRun: (runId, state) => {
+      if (state === "destroyed") destroyRun(runId);
+      else failRun(runId);
+    },
     getMonsterDefinitions: getMonsterDefinitionsByZone,
     persistPosition: (characterId, zoneId, pos) =>
       updateCharacterPosition(characterId, zoneId, pos.x, pos.y),

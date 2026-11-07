@@ -37,6 +37,13 @@ export interface CharacterProfileData {
       icon: string | null;
       equippedSlot: string | null;
       equipmentSlot?: string | null;
+      /** Server-reported wear, present only on a bound quest parcel. */
+      parcel?: {
+        condition: "normal" | "fragile" | "urgent";
+        integrity: number;
+        quality: "pristine" | "good" | "worn" | "damaged";
+        travelled: number;
+      } | null;
     }[];
   };
   equipment: {
@@ -307,7 +314,7 @@ export class CharacterProfilePanel {
     const bonuses = document.createElement("div");
     bonuses.className = "profile-stat-grid";
     const bonusValues: [string, string][] = [
-      ["Parcel capacity", `+${profile.derived.parcelCapacity}`],
+      ["Satchel space", `+${profile.derived.parcelCapacity}`],
       ["Movement", `+${Math.round(profile.derived.movementBonus * 100)}%`],
       ["Fragile protection", `+${profile.derived.fragileProtection}`],
       ["Weather protection", `+${profile.derived.weatherProtection}`],
@@ -358,6 +365,13 @@ export class CharacterProfilePanel {
         quantity.className = "inventory-slot__quantity";
         quantity.textContent = String(item.quantity);
         cell.append(icon, quantity);
+        if (item.parcel != null) {
+          const wear = document.createElement("span");
+          wear.className = "inventory-slot__parcel";
+          wear.textContent = `${Math.round(item.parcel.integrity)}%`;
+          wear.title = `Parcel integrity ${Math.round(item.parcel.integrity)}% · ${item.parcel.quality}`;
+          cell.appendChild(wear);
+        }
         if (item.equipmentSlot !== null && item.equipmentSlot !== undefined && item.equippedSlot === null) {
           const equip = document.createElement("button");
           equip.type = "button";

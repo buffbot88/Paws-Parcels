@@ -96,6 +96,8 @@ export interface NetQuestSnapshot {
   reputationPoints: number;
   chainPosition: number;
   parcelCondition: "normal" | "fragile" | "urgent";
+  /** Server-authoritative wear on the carried parcel; null when none is carried. */
+  parcel: NetParcelWear | null;
   deadlineAt: number | null;
   sideQuest: boolean;
   findAt: string | null;
@@ -124,12 +126,21 @@ export interface NetQuestProgression {
   rankPromotion: string | null;
 }
 
+/** Server-authoritative wear on a carried parcel. */
+export interface NetParcelWear {
+  condition: "normal" | "fragile" | "urgent";
+  integrity: number;
+  quality: "pristine" | "good" | "worn" | "damaged";
+  travelled: number;
+}
+
 export interface NetQuestInventoryItem {
   itemInstanceId: number;
   itemKey: string;
   slot: number | null;
   quantity: number;
   locked: boolean;
+  parcel: NetParcelWear | null;
   name?: string;
   category?: string;
   rarity?: string;
@@ -812,6 +823,22 @@ function normalizeMonsters(raw: unknown): NetMonsterInfo[] {
   });
 }
 
+/** Carried-parcel wear from the server; null for quests with no parcel. */
+function normalizeParcel(raw: unknown, fallback: NetQuestSnapshot["parcelCondition"]): NetParcelWear | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const parcel = raw as Record<string, unknown>;
+  const condition: NetParcelWear["condition"] =
+    parcel.condition === "fragile" || parcel.condition === "urgent" ? parcel.condition : fallback;
+  const quality: NetParcelWear["quality"] =
+    parcel.quality === "good" || parcel.quality === "worn" || parcel.quality === "damaged" ? parcel.quality : "pristine";
+  return {
+    condition,
+    integrity: Math.min(100, Math.max(0, Number(parcel.integrity ?? 100))),
+    quality,
+    travelled: Math.max(0, Number(parcel.travelled ?? 0)),
+  };
+}
+
 /** loot_received items. */
 function normalizeQuests(raw: unknown): NetQuestSnapshot[] {
   if (!Array.isArray(raw)) return [];
@@ -837,6 +864,7 @@ function normalizeQuests(raw: unknown): NetQuestSnapshot[] {
       reputationPoints: Number(q.reputationPoints ?? 0),
       chainPosition: Number(q.chainPosition ?? 0),
       parcelCondition,
+      parcel: normalizeParcel(q.parcel, parcelCondition),
       deadlineAt: q.deadlineAt === null || q.deadlineAt === undefined ? null : Number(q.deadlineAt),
       sideQuest: q.sideQuest === true,
       findAt: q.findAt === null ? null : String(q.findAt ?? ""),
@@ -896,6 +924,7 @@ function normalizeQuestInventory(raw: unknown): NetQuestInventoryItem[] {
       slot: item.slot === null ? null : Number(item.slot ?? 0),
       quantity: Number(item.quantity ?? 1),
       locked: item.locked === true,
+      parcel: normalizeParcel(item.parcel, "normal"),
       ...(typeof item.name === "string" ? { name: item.name } : {}),
       ...(typeof item.category === "string" ? { category: item.category } : {}),
       ...(typeof item.rarity === "string" ? { rarity: item.rarity } : {}),

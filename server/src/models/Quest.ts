@@ -3,13 +3,25 @@ import monstersJson from "../../../src/data/monsters.json" with { type: "json" }
 import npcsJson from "../../../src/data/npcs.json" with { type: "json" };
 import { getDb } from "../db/connection.ts";
 import { getEffectiveSlotCount, getInventoryState } from "./Equipment.ts";
+import {
+  PARCEL_INTEGRITY_START,
+  clearParcelTravel,
+  markParcelCarried,
+  parcelDeliveryReport,
+  parcelMetaByQuest,
+  parcelSnapshot,
+  parseParcelMeta,
+  settleParcelTravel,
+  type ParcelCondition,
+  type ParcelDeliveryReport,
+  type ParcelMeta,
+  type ParcelSnapshot,
+} from "./ParcelCondition.ts";
 import { applyExperience } from "./leveling.ts";
 import { isShippedQuest } from "./questFilter.ts";
 import { getGameplayRates } from "./GameplayRates.ts";
 
 type SqlRow = Record<string, unknown>;
-
-type ParcelCondition = "normal" | "fragile" | "urgent";
 
 type QuestContent = {
   id: string;
@@ -67,6 +79,8 @@ export interface QuestSnapshot {
   reputationPoints: number;
   chainPosition: number;
   parcelCondition: ParcelCondition;
+  /** Carried-parcel wear for a delivery; null when nothing is being carried. */
+  parcel: ParcelSnapshot | null;
   deadlineAt: number | null;
   sideQuest: boolean;
   findAt: string | null;
@@ -85,6 +99,8 @@ export interface QuestInventoryItem {
   slot: number | null;
   quantity: number;
   locked: boolean;
+  /** Wear state for the bound parcel; null for loose items. */
+  parcel: ParcelSnapshot | null;
 }
 
 /**
@@ -116,7 +132,7 @@ export interface QuestProgression {
 }
 
 export type QuestMutationResult =
-  | { ok: true; quest: QuestSnapshot; quests: QuestSnapshot[]; inventory: QuestInventoryItem[]; stamps: number; xp: number; message: string; progression?: QuestProgression }
+  | { ok: true; quest: QuestSnapshot; quests: QuestSnapshot[]; inventory: QuestInventoryItem[]; stamps: number; xp: number; message: string; progression?: QuestProgression; parcel?: ParcelDeliveryReport }
   | { ok: false; reason: "QUEST_NOT_AVAILABLE" | "QUEST_PREREQUISITES_NOT_MET" | "QUEST_ALREADY_ACTIVE" | "QUEST_ALREADY_COMPLETE" | "INVENTORY_FULL" | "QUEST_NOT_ACTIVE" | "QUEST_ITEM_MISSING" | "WRONG_DELIVERY_TARGET" | "QUEST_OBJECTIVE_INCOMPLETE" | "DELIVERY_STOPS_REMAINING"; message?: string };
 
 /** Return the JSON-defined tutorial chain and make its initial state available. */
@@ -129,7 +145,8 @@ export async function getQuestState(characterId: number): Promise<QuestSnapshot[
       FROM character_quest_progress
      WHERE character_id = ?`).all(characterId) as SqlRow[];
   const byKey = new Map(rows.map((row) => [String(row.quest_key), row]));
-  return [...TUTORIAL_QUESTS, ...SIDE_QUESTS].map((quest) => rowToQuest(quest, byKey.get(quest.id)));
+  const parcels = parcelMetaByQuest(characterId);
+  return [...TUTORIAL_QUESTS, ...SIDE_QUESTS].map((quest) => rowToQuest(quest, byKey.get(quest.id), parcels.get(quest.id) ?? null));
 }
 
 /** Accept a JSON-defined tutorial quest and create its locked parcel. */
@@ -153,7 +170,13 @@ export async function acceptQuest(characterId: number, questId: string): Promise
     if (quest.type === "delivery") {
       // Archived items (admin panel) can no longer satisfy a quest hand-in.
       const item = db.prepare("SELECT id FROM item_definitions WHERE key = ? AND is_deleted = 0 LIMIT 1").get(quest.requiredItemId ?? "") as SqlRow | undefined;
-      if (item === undefined || !insertInventoryItem(characterId, Number(item.id), 1, { questId: quest.id, locked: true, condition: quest.parcelCondition ?? "normal" })) {
+      if (item === undefined || !insertInventoryItem(characterId, Number(item.id), 1, {
+        questId: quest.id,
+        locked: true,
+        condition: quest.parcelCondition ?? "normal",
+        integrity: PARCEL_INTEGRITY_START,
+        travelled: 0,
+      })) {
         db.exec("ROLLBACK");
         return { ok: false, reason: item === undefined ? "QUEST_ITEM_MISSING" : "INVENTORY_FULL" };
       }
@@ -165,6 +188,7 @@ export async function acceptQuest(characterId: number, questId: string): Promise
     try { db.exec("ROLLBACK"); } catch { /* preserve original error */ }
     throw err;
   }
+  markParcelCarried(characterId);
 
   const quests = await getQuestState(characterId);
   const updated = quests.find((entry) => entry.questId === quest.id) as QuestSnapshot;
@@ -183,6 +207,8 @@ export async function acceptQuest(characterId: number, questId: string): Promise
 export async function completeDelivery(characterId: number, targetNpcId: string): Promise<QuestMutationResult> {
   ensureCharacterQuestRows(characterId);
   expireUrgentDeliveries(characterId);
+  // Fold buffered walking into the parcel before its condition decides the reward.
+  settleParcelTravel(characterId);
   const activeRows = getDb().prepare(`
     SELECT quest_key, state, progress, accepted_at
       FROM character_quest_progress
@@ -210,6 +236,9 @@ export async function completeDelivery(characterId: number, targetNpcId: string)
         (active.type === "delivery" ? isQuestBound(candidate.stack_meta, active.id) : !isLocked(candidate.stack_meta)),
       );
   if (active.requiredItemId !== undefined && item === undefined) return { ok: false, reason: "QUEST_ITEM_MISSING" };
+  const parcelMeta = item === undefined ? null : parseParcelMeta(item.stack_meta);
+  const parcelReport = active.type === "delivery" ? parcelDeliveryReport(parcelMeta, active.parcelCondition ?? "normal") : null;
+  const parcelMultiplier = parcelReport?.multiplier ?? 1;
   const progressState = progressObject(activeEntry.state.progress);
   const defeated = defeatedCount(progressState);
   if (active.defeat !== undefined && defeated < active.defeat.count) {
@@ -229,7 +258,7 @@ export async function completeDelivery(characterId: number, targetNpcId: string)
   const oldXp = getExperience(characterId);
   // exp_rate server setting (spec §59) scales quest XP rewards too; admin
   // EXP adjustments intentionally bypass it (they are explicit amounts).
-  const xpReward = Math.round((active.xpReward ?? 0) * getGameplayRates().expRate);
+  const xpReward = Math.round((active.xpReward ?? 0) * getGameplayRates().expRate * parcelMultiplier);
   const nextXp = oldXp + Math.max(0, xpReward);
   const levelRow = getDb().prepare("SELECT level, skill_points FROM characters WHERE id = ?").get(characterId) as SqlRow | undefined;
   const previousLevel = Number(levelRow?.level ?? 1);
@@ -238,7 +267,7 @@ export async function completeDelivery(characterId: number, targetNpcId: string)
     Number(levelRow?.skill_points ?? 0),
     nextXp,
   );
-  const newStamps = oldStamps + Math.max(0, active.stampReward);
+  const newStamps = oldStamps + Math.max(0, Math.round(active.stampReward * parcelMultiplier));
   const rankReward = active.courierRankReward ?? null;
   const reputationNpcId = active.friendshipNpcId ?? null;
   const reputationPoints = Math.max(0, active.reputationPoints ?? active.friendshipReward ?? 0);
@@ -282,6 +311,7 @@ export async function completeDelivery(characterId: number, targetNpcId: string)
     db.prepare("INSERT INTO audit_economy_events (character_id, event_type, quantity, balance_after, reason) VALUES (?, 'quest_reward', ?, ?, ?)")
       .run(characterId, active.stampReward, newStamps, active.id);
     db.exec("COMMIT");
+    clearParcelTravel(characterId);
   } catch (err) {
     try { db.exec("ROLLBACK"); } catch { /* preserve original error */ }
     throw err;
@@ -306,9 +336,8 @@ export async function completeDelivery(characterId: number, targetNpcId: string)
       courierRank: rankReward ?? String(rankRow?.courier_rank ?? "Trainee"),
       rankPromotion: rankReward,
     },
-    message: rankReward !== null
-      ? `Delivery complete: ${active.title} — you are now an official ${rankReward}!`
-      : `Delivery complete: ${active.title}`,
+    message: deliveryMessage(active.title, rankReward, parcelReport),
+    parcel: parcelReport ?? undefined,
   };
 }
 
@@ -435,6 +464,7 @@ export function resetFragileDeliveriesOnDefeat(characterId: number): string[] {
     try { db.exec("ROLLBACK"); } catch { /* preserve original error */ }
     throw err;
   }
+  if (reset.length > 0) clearParcelTravel(characterId);
   return reset;
 }
 
@@ -448,6 +478,7 @@ export function getQuestInventory(characterId: number): QuestInventoryItem[] {
     slot: row.slot === null ? null : Number(row.slot),
     quantity: Number(row.quantity ?? 1),
     locked: isLocked(row.stack_meta),
+    parcel: parcelOf(row.stack_meta),
   }));
 }
 
@@ -471,6 +502,7 @@ function expireUrgentDeliveries(characterId: number): void {
         .run(JSON.stringify({ delivered: 0, resetReason: "expired" }), characterId, questId);
     }
     db.exec("COMMIT");
+    clearParcelTravel(characterId);
   } catch (err) {
     try { db.exec("ROLLBACK"); } catch { /* preserve original error */ }
     throw err;
@@ -540,7 +572,7 @@ function getQuestProgress(characterId: number, questKey: string): SqlRow | null 
   return row ?? null;
 }
 
-function rowToQuest(quest: QuestContent, row: SqlRow | undefined): QuestSnapshot {
+function rowToQuest(quest: QuestContent, row: SqlRow | undefined, parcel: ParcelMeta | null): QuestSnapshot {
   return {
     questId: quest.id,
     title: quest.title,
@@ -558,6 +590,7 @@ function rowToQuest(quest: QuestContent, row: SqlRow | undefined): QuestSnapshot
     reputationPoints: Math.max(0, quest.reputationPoints ?? quest.friendshipReward ?? 0),
     chainPosition: quest.chainPosition ?? 0,
     parcelCondition: normalizeParcelCondition(quest.parcelCondition),
+    parcel: quest.type === "delivery" && parcel !== null ? parcelSnapshot(parcel) : null,
     deadlineAt: quest.timeLimitSeconds !== undefined && typeof row?.accepted_at === "string"
       ? acceptedAtMs(row.accepted_at) + quest.timeLimitSeconds * 1000
       : null,
@@ -598,6 +631,15 @@ function npcName(npcId: string): string {
   return npcsJson.npcs.find((npc) => npc.id === npcId)?.name ?? npcId.replace("npc-", "");
 }
 
+/** Delivery line, naming the parcel's condition whenever it cost the courier anything. */
+function deliveryMessage(title: string, rankReward: string | null, parcel: ParcelDeliveryReport | null): string {
+  const base = rankReward !== null
+    ? `Delivery complete: ${title} — you are now an official ${rankReward}!`
+    : `Delivery complete: ${title}`;
+  if (parcel === null || parcel.multiplier >= 1) return base;
+  return `${base} The parcel arrived ${parcel.quality} (${Math.round(parcel.integrity)}% condition).`;
+}
+
 function normalizeParcelCondition(raw: unknown): ParcelCondition {
   return raw === "fragile" || raw === "urgent" ? raw : "normal";
 }
@@ -617,6 +659,11 @@ function parseProgress(raw: unknown): number {
 function hasFoundObjective(raw: unknown): boolean {
   if (typeof raw !== "string") return false;
   try { return Number((JSON.parse(raw) as { found?: unknown }).found ?? 0) > 0; } catch { return false; }
+}
+
+function parcelOf(raw: unknown): ParcelSnapshot | null {
+  const meta = parseParcelMeta(raw);
+  return meta === null ? null : parcelSnapshot(meta);
 }
 
 function isLocked(raw: unknown): boolean {

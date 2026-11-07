@@ -1,5 +1,6 @@
 import type { EquipmentSlot } from "../../../src/types/ItemTypes.ts";
 import { getDb } from "../db/connection.ts";
+import { parseParcelMeta, parcelSnapshot, type ParcelSnapshot } from "./parcelMeta.ts";
 
 type SqlRow = Record<string, unknown>;
 
@@ -31,6 +32,8 @@ export interface InventoryItemSnapshot {
   equipmentSlot: EquipmentSlot | null;
   itemStats: Record<string, number>;
   courierEffects: Record<string, number>;
+  /** Wear state for a locked quest parcel; null for every other item. */
+  parcel: ParcelSnapshot | null;
 }
 
 export interface EquipmentSnapshot {
@@ -238,7 +241,13 @@ function rowToInventoryItem(row: SqlRow): InventoryItemSnapshot {
     equipmentSlot: row.equipment_slot === null ? null : String(row.equipment_slot) as EquipmentSlot,
     itemStats: parseNumericObject(row.base_stats),
     courierEffects: parseNumericObject(row.courier_effects),
+    parcel: parcelOf(row.stack_meta),
   };
+}
+
+function parcelOf(raw: unknown): ParcelSnapshot | null {
+  const meta = parseParcelMeta(raw);
+  return meta === null ? null : parcelSnapshot(meta);
 }
 
 function rowToEquipment(row: SqlRow): EquipmentSnapshot {

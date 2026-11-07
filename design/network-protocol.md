@@ -400,7 +400,11 @@ Every player entry in `zone_state` and `player_snapshot` also carries `appearanc
 {
   "type": "quest_updated",
   "action": "accepted",
-  "quest": { "questId": "quest-village-welcome", "state": "active" },
+  "quest": {
+    "questId": "quest-village-welcome",
+    "state": "active",
+    "parcel": { "condition": "normal", "integrity": 81, "quality": "good", "travelled": 76 }
+  },
   "quests": [ /* full tutorial state */ ],
   "inventory": [ /* quest-bound item snapshots */ ],
   "stamps": 5,
@@ -408,7 +412,10 @@ Every player entry in `zone_state` and `player_snapshot` also carries `appearanc
   "message": "Quest accepted: Welcome to Clover Village"
 }
 ```
-- **Payload:** a server-validated quest transition. `action` is `accepted`, `searched`, `delivery`, `stop_visited` (a multi-stop delivery stop was recorded), or `progress` (a monster kill advanced the killer's kill-count objective; sent only to the killing courier and never past the count). Side-quest snapshots include the search object, friendship gate, and reward item metadata. Every snapshot also carries `defeat` (`{ monsterKey, monsterName, count }` or `null`; `progress`/`requiredQuantity` hold the kill tally), `additionalStops`, and `visitedStops` (NPC ids). Clients that ignore these fields keep working.
+- **Payload:** a server-validated quest transition. `action` is `accepted`, `searched`, `delivery`, `stop_visited` (a multi-stop delivery stop was recorded), or `progress` (a monster kill advanced the killer's kill-count objective; sent only to the killing courier and never past the count). Side-quest snapshots include the search object, friendship gate, and reward item metadata. Every snapshot also carries `defeat` (`{ monsterKey, monsterName, count }` or `null`; `progress`/`requiredQuantity` hold the kill tally), `additionalStops`, and `visitedStops` (NPC ids). Clients that ignore these fields keep working. Delivery snapshots also carry `parcel`
+(`{ condition, integrity, quality, travelled }` or `null`) — the server-computed wear of the
+carried parcel — and a delivery `quest_updated` reports the reward `multiplier` that
+quality applied.
 - **Client action:** update the tutorial tracker and authoritative parcel state.
 
 ### quest_notice
@@ -426,7 +433,14 @@ Every player entry in `zone_state` and `player_snapshot` also carries `appearanc
 {
   "type": "inventory_updated",
   "items": [
-    { "itemInstanceId": 1, "itemKey": "item-village-welcome-card", "slot": 0, "quantity": 1, "locked": true }
+    {
+      "itemInstanceId": 1,
+      "itemKey": "item-village-welcome-card",
+      "slot": 0,
+      "quantity": 1,
+      "locked": true,
+      "parcel": { "condition": "normal", "integrity": 100, "quality": "pristine", "travelled": 0 }
+    }
   ],
   "equipment": [],
   "slotCount": 12,
@@ -436,7 +450,10 @@ Every player entry in `zone_state` and `player_snapshot` also carries `appearanc
 ```
 - **Payload:** the complete current inventory/equipment state. Item definitions, gear
   stats, and courier effects originate in JSON; ownership and slots originate in SQLite.
-  The payload is idempotent and safe to apply repeatedly.
+  The payload is idempotent and safe to apply repeatedly. A locked quest parcel carries
+  the server-computed `parcel` block (`condition`, `integrity`, `quality`, `travelled`);
+  every loose or equipped item sends `parcel: null`. The client renders that wear and
+  never derives it (see `design/equipment.md` §4).
 - **Client action:** update inventory UI and derived courier stats; play loot sound if new items.
 
 ### loot_received

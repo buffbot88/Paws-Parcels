@@ -46,7 +46,7 @@ The current codebase includes:
 These are not claims that the game is finished:
 
 - Dungeons and crafting are planned Phase 6 systems, not an implemented playable loop.
-- Weather integration and deeper navigation/parcel-condition rules remain after the current inventory/equipment foundation.
+- Phase 5 is complete (2026-11-07): inventory, six gear slots, equip/unequip/move with audit events, and parcel-condition wear with navigation-aware routes are implemented and tested. Weather is **descoped** from Phase 5 to the Phase 7 slate — designed only (`design/weather.md`, proposed) and it must not be described as built.
 - Daily/repeatable quests are not implemented (`daily` is ignored), only one quest can be active at a time, and all quest givers live in Clover Village.
 - The local map panel is intentionally conservative: waypoint selection and interactive pan/zoom are not complete. Its unfinished controls are marked as coming soon rather than presented as working.
 - The visual presentation still needs browser/gameplay review for layout, camera, depth sorting, sprite alignment, animation, mobile behavior, HUD overlap, and overall feel.

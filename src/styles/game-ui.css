@@ -1103,6 +1103,7 @@
 .inventory-slot[draggable="true"]:active { cursor: grabbing; }
 .inventory-slot__icon { font-size: 22px; color: var(--login-leaf-deep); }
 .inventory-slot__quantity { position: absolute; right: 5px; bottom: 3px; color: var(--login-ink); font-size: 10px; font-weight: bold; }
+.inventory-slot__parcel { position: absolute; left: 4px; top: 3px; color: var(--login-ink-soft); font-size: 9px; font-weight: bold; }
 .inventory-slot__action { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 3px 4px; font-size: 9px; }
 .equipment-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .equipment-card { display: flex; flex-direction: column; gap: 4px; min-height: 74px; padding: 9px; border: 1px solid rgba(109,165,107,.55); border-radius: 10px; background: rgba(143,201,138,.14); }
