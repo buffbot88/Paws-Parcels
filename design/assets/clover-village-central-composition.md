@@ -396,6 +396,11 @@ Next pass (prototype stage only — shipped map, collision and dressing untouche
    row; the asset records live in `clover-village-3d-manifest.json`;
 3. re-run the reachability probe against that ground — the throats are then the map's own, not a
    drawn circle — and re-shoot from the same wide camera.
+4. **done** — the environment pass now derives its dressing from the map too: canopies instance
+   the terrain planner's own `T`-tile plan, hedge rows follow each `W` plot and leave its
+   road-facing side open, and lamps/benches sit on grass verges beside the real road arms. See
+   `src/prototype/villageDressing.ts`; the plaza's own garden furniture is deliberately outside
+   these bands, so nothing is placed twice.
 
 The garden, statue, benches and lamps do not move. Postal dressing stays scoped to the Post Office
 frontage (decision 6). Promotion into the shipped map still waits on the walk checks.

@@ -18,7 +18,7 @@
  * flowers beside the garden instead of in it.
  */
 import * as THREE from "three";
-import { buildPlazaStage, type PlazaStage } from "./plazaStage.ts";
+import { buildPlazaStage, type PlazaStage, type VillageModels } from "./plazaStage.ts";
 import type { ContextBuilding } from "./villageContext.ts";
 
 const POST_OFFICE_X = 37.5;
@@ -816,9 +816,15 @@ export function buildGardenStage(
   mailbox: THREE.Object3D | null,
   postOffice: THREE.Object3D | null,
   authoredShops: Partial<Record<ContextBuilding["id"], THREE.Object3D>> = {},
+  villageModels: Partial<VillageModels> = {},
 ): PlazaStage {
   // The dressing layer owns the threshold, so the porch mailbox copy stands down.
-  const base = buildPlazaStage(mailbox, postOffice, { porchMailbox: false }, authoredShops);
+  const base = buildPlazaStage(
+    mailbox,
+    postOffice,
+    { porchMailbox: false, villageModels },
+    authoredShops,
+  );
   const group = base.group;
   const rand = mulberry32(20261105);
 

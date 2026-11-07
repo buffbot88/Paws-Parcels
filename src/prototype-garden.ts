@@ -115,6 +115,30 @@ async function boot(): Promise<void> {
   } catch (error) {
     console.warn("[garden-prototype] post office v4 GLB unavailable", error);
   }
+  let villageTree: THREE.Object3D | null = null;
+  try {
+    const gltf = await new GLTFLoader().loadAsync("/experimental/village_tree_v3.glb");
+    villageTree = gltf.scene;
+    console.info("[garden-prototype] village canopy GLB loaded (map-derived forest)");
+  } catch (error) {
+    console.warn("[garden-prototype] village canopy GLB unavailable", error);
+  }
+  let bench: THREE.Object3D | null = null;
+  try {
+    const gltf = await new GLTFLoader().loadAsync("/experimental/bench_clover.glb");
+    bench = gltf.scene;
+    console.info("[garden-prototype] bench GLB loaded");
+  } catch (error) {
+    console.warn("[garden-prototype] bench GLB unavailable", error);
+  }
+  let lantern: THREE.Object3D | null = null;
+  try {
+    const gltf = await new GLTFLoader().loadAsync("/experimental/lantern_post_clover.glb");
+    lantern = gltf.scene;
+    console.info("[garden-prototype] lantern post GLB loaded");
+  } catch (error) {
+    console.warn("[garden-prototype] lantern post GLB unavailable", error);
+  }
   let tree: THREE.Object3D | null = null;
   if (treeTest) {
     try {
@@ -175,25 +199,11 @@ async function boot(): Promise<void> {
       console.warn("[garden-prototype] courier statue GLB unavailable", error);
     }
   }
-  let bench: THREE.Object3D | null = null;
-  let lantern: THREE.Object3D | null = null;
-  if (gardenTest) {
-    try {
-      const gltf = await new GLTFLoader().loadAsync("/experimental/bench_clover.glb");
-      bench = gltf.scene;
-      console.info("[garden-prototype] bench GLB loaded");
-    } catch (error) {
-      console.warn("[garden-prototype] bench GLB unavailable", error);
-    }
-    try {
-      const gltf = await new GLTFLoader().loadAsync("/experimental/lantern_post_clover.glb");
-      lantern = gltf.scene;
-      console.info("[garden-prototype] lantern post GLB loaded");
-    } catch (error) {
-      console.warn("[garden-prototype] lantern post GLB unavailable", error);
-    }
-  }
-  const stage = buildGardenStage(mailbox, postOffice, authoredShops);
+  const stage = buildGardenStage(mailbox, postOffice, authoredShops, {
+    tree: villageTree,
+    bench,
+    lantern,
+  });
   stage.setLabelsVisible(showLabels);
   scene.add(stage.group);
   if (tree !== null) {
@@ -246,7 +256,7 @@ async function boot(): Promise<void> {
     });
     scene.add(statue);
   }
-  if (bench !== null) {
+  if (gardenTest && bench !== null) {
     // One bench GLB, two mirrored placements. The model is authored facing +Y,
     // so each placement's yaw turns the seat toward the statue.
     bench.traverse((child) => {
@@ -262,7 +272,7 @@ async function boot(): Promise<void> {
       scene.add(model);
     }
   }
-  if (lantern !== null) {
+  if (gardenTest && lantern !== null) {
     // Axially symmetric, so the porch pair and the plaza pair share one GLB
     // with no facing turn.
     lantern.traverse((child) => {

@@ -18,6 +18,7 @@ import {
   type ContextBuilding,
   type GroundTile,
 } from "./villageContext.ts";
+import { buildVillageDressing, type VillageDressingPlan } from "./villageDressing.ts";
 import { makeCobbleTexture, makeDirtTexture, makeGrassTexture } from "./textures.ts";
 
 /** Tile (x, y) to world-space centre. One tile is one unit. */
@@ -93,6 +94,125 @@ export interface PlazaStageOptions {
    * the entrance composed by one layer only. Defaults to on.
    */
   readonly porchMailbox?: boolean;
+  /** Authored models the map-derived environment dressing instances. */
+  readonly villageModels?: Partial<VillageModels>;
+}
+
+export interface VillageModels {
+  readonly tree: THREE.Object3D | null;
+  readonly bench: THREE.Object3D | null;
+  readonly lantern: THREE.Object3D | null;
+}
+
+/** The first mesh in a loaded GLB, with its authored root transform applied. */
+function firstMesh(object: THREE.Object3D): THREE.Mesh | null {
+  let found: THREE.Mesh | null = null;
+  object.updateMatrixWorld(true);
+  object.traverse((child) => {
+    if (found === null && (child as THREE.Mesh).isMesh) found = child as THREE.Mesh;
+  });
+  return found;
+}
+
+/**
+ * The forest is ~460 authored canopies. One InstancedMesh per distance band
+ * keeps the whole tree line at two draw calls; only the near band casts
+ * shadows, which is where the player camera can actually see them.
+ */
+function addTrees(
+  group: THREE.Group,
+  tree: THREE.Object3D,
+  plan: VillageDressingPlan,
+  plazaC: { x: number; z: number },
+): void {
+  const mesh = firstMesh(tree);
+  if (mesh === null) return;
+  const geometry = mesh.geometry;
+  const material = mesh.material as THREE.Material;
+  const base = mesh.matrixWorld.clone();
+  const near = plan.trees.filter(
+    (piece) => Math.hypot(piece.x - plazaC.x, piece.z - plazaC.z) <= 28,
+  );
+  const far = plan.trees.filter((piece) => !near.includes(piece));
+
+  const addBand = (pieces: typeof plan.trees, castShadow: boolean): void => {
+    if (pieces.length === 0) return;
+    const instanced = new THREE.InstancedMesh(geometry, material, pieces.length);
+    const matrix = new THREE.Matrix4();
+    const local = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    for (const [index, piece] of pieces.entries()) {
+      position.set(piece.x, 0, piece.z);
+      rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), piece.yaw);
+      scale.setScalar(piece.scale);
+      local.compose(position, rotation, scale);
+      matrix.multiplyMatrices(local, base);
+      instanced.setMatrixAt(index, matrix);
+    }
+    instanced.instanceMatrix.needsUpdate = true;
+    instanced.castShadow = castShadow;
+    instanced.receiveShadow = true;
+    instanced.computeBoundingSphere();
+    group.add(instanced);
+  };
+
+  addBand(near, true);
+  addBand(far, false);
+}
+
+/** Clipped hedge rows around building plots (except their road-facing side). */
+function addHedges(group: THREE.Group, plan: VillageDressingPlan): void {
+  if (plan.hedges.length === 0) return;
+  const geometry = new THREE.IcosahedronGeometry(0.5, 1);
+  geometry.translate(0, 0.5, 0);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x3f6b3a,
+    roughness: 0.95,
+    flatShading: true,
+  });
+  const instanced = new THREE.InstancedMesh(geometry, material, plan.hedges.length);
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  for (const [index, hedge] of plan.hedges.entries()) {
+    position.set(hedge.x, 0, hedge.z);
+    rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hedge.yaw);
+    scale.set(hedge.scaleX, hedge.scaleY, hedge.scaleZ);
+    matrix.compose(position, rotation, scale);
+    instanced.setMatrixAt(index, matrix);
+  }
+  instanced.instanceMatrix.needsUpdate = true;
+  instanced.castShadow = true;
+  instanced.receiveShadow = true;
+  instanced.computeBoundingSphere();
+  group.add(instanced);
+}
+
+/** Lamps and benches on the grass verges of the map's own roads. */
+function addRoadside(
+  group: THREE.Group,
+  plan: VillageDressingPlan,
+  models: Partial<VillageModels>,
+): void {
+  const place = (model: THREE.Object3D | null | undefined, spot: { x: number; z: number; yaw: number }, scale = 1): void => {
+    if (model === null || model === undefined) return;
+    const instance = model.clone(true);
+    instance.position.set(spot.x, 0, spot.z);
+    instance.rotation.y = spot.yaw;
+    instance.scale.setScalar(scale);
+    instance.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    group.add(instance);
+  };
+  for (const lamp of plan.lamps) place(models.lantern, lamp);
+  for (const bench of plan.benches) place(models.bench, bench);
 }
 
 /**
@@ -219,6 +339,20 @@ export function buildPlazaStage(
       placement.z,
     );
   }
+
+  // --- Map-derived environment dressing -------------------------------------
+  // The canopy positions are the map's own `T`-tile plan; hedges follow the
+  // building plots; lamps and benches stand on the grass verges of real roads.
+  // This is the layer that turns the plaza and frontages into a village rather
+  // than buildings on a lawn.
+  const dressing = buildVillageDressing();
+  const villageModels = options.villageModels ?? {};
+  const treeModel = villageModels.tree;
+  if (treeModel !== undefined && treeModel !== null) {
+    addTrees(group, treeModel, dressing, plazaC);
+  }
+  addHedges(group, dressing);
+  addRoadside(group, dressing, villageModels);
 
   // --- The real GLB mailbox, twice: plaza edge + PO porch --------------------
   if (mailbox !== null) {

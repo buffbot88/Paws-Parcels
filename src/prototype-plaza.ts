@@ -74,7 +74,33 @@ async function boot(): Promise<void> {
       }
     }),
   );
-  const stage = buildPlazaStage(mailbox, postOffice, {}, authoredShops);
+  let villageTree: THREE.Object3D | null = null;
+  let bench: THREE.Object3D | null = null;
+  let lantern: THREE.Object3D | null = null;
+  try {
+    const gltf = await new GLTFLoader().loadAsync("/experimental/village_tree_v3.glb");
+    villageTree = gltf.scene;
+  } catch (error) {
+    console.warn("[plaza-prototype] village canopy GLB unavailable", error);
+  }
+  try {
+    const gltf = await new GLTFLoader().loadAsync("/experimental/bench_clover.glb");
+    bench = gltf.scene;
+  } catch (error) {
+    console.warn("[plaza-prototype] bench GLB unavailable", error);
+  }
+  try {
+    const gltf = await new GLTFLoader().loadAsync("/experimental/lantern_post_clover.glb");
+    lantern = gltf.scene;
+  } catch (error) {
+    console.warn("[plaza-prototype] lantern post GLB unavailable", error);
+  }
+  const stage = buildPlazaStage(
+    mailbox,
+    postOffice,
+    { villageModels: { tree: villageTree, bench, lantern } },
+    authoredShops,
+  );
   stage.setLabelsVisible(showLabels);
   scene.add(stage.group);
   const focus =
