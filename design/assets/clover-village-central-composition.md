@@ -3,6 +3,10 @@
 Status: **living checklist** · primary reference: `design/CloverVillage.png` (Local Map view) ·
 zone: `zone-clover-village` · plaza anchor: Courier Square at `(37, 28)`
 
+Visual state (2026-11-07): garden, statue, benches, lanterns and planter placement are approved
+from the wide 3/4 camera. The square is **closed to further decoration**; the open work is the
+village connection (§9). Nothing is promoted into the shipped map yet.
+
 This is the list we check assets against. Every 3D asset is still built and approved one at a
 time through Ultima3D and recorded in `design/assets/clover-village-3d-manifest.json`; this file
 records *why* each one exists, where it goes, and whether the composition still matches the
@@ -27,8 +31,9 @@ have to survive translation into the 3/4 gameplay camera:
 - concentric cobblestone paths wrapping the bed, with paths leaving at the cardinal throats
 - the rabbit courier statue as the focal point, seen against the Post Office steps
 - benches and lanterns ringing the bed, facing inward
-- status: **edging ring built** (`garden-edging-ring`, technical pass); statue, planting, benches and
-  lanterns are still missing, and the map still paints the garden as flat art
+- status: **built** — edging ring, statue, planting, benches and lanterns (§6.1–§6.4); the shipped
+  map still paints the garden as flat art and keeps its 2D benches and lamp posts until the square
+  is promoted
 
 **What must not change**
 - the plaza stays a *round garden inside a paved square*, not a flat open plaza
@@ -111,8 +116,8 @@ paving.
 | 3 | `garden-bed-planting` | three-tier flowers + clover motif mass | none (sits inside edging) | missing |
 | 4 | `cobble-inlay-rings` | concentric paving bands around the bed | none (walkable, 0.02 lift) | missing |
 | 5 | `clover-medallion` | clover emblem inlay, bed apex + path throats | none | missing |
-| 6 | `bench-clover` | inward-facing seating ring | box 2.2 × 0.62 | **done** (§6.4) |
-| 7 | `lantern-post-clover` | warm light beside the seating | thin cylinder | **done** (§6.4) |
+| 6 | `bench-clover` | seating on the southern flanks, facing in | box 2.2 × 0.62 | **done**, approved visually (§6.4) |
+| 7 | `lantern-post-clover` | warm light behind the seating, plus the porch pair | thin cylinder | **done**, approved visually (§6.4) |
 | 8 | `paving-thumb-north` / `-south` / `-east` / `-west` | connect the ring to the shops and roads | none | partial (flat texture only) |
 
 ### 5.2 Post Office frontage (supporting)
@@ -335,6 +340,11 @@ whether the bench and lamp scale holds while moving past them.
    lamp behind each and a planter at each outer end. The north throat stays clear, and no furnishing
    sits on the spawn row. One bench GLB and one lantern GLB are instanced; planters reuse the
    existing procedural planter rather than becoming a third new asset.
+5. **The square stops here.** No further decorative objects in the central plaza. The
+   *garden* ring is circular; the *village plaza* is not, and the paving has to keep running
+   outward to the shops and the southern road. Connection is a context change, not more props (§9).
+6. **Postal dressing is frontage, not plaza.** Mailbox, parcel stack, notice board and signage stay
+   tight to the Post Office building; none of it scatters around the garden.
 
 Nothing is open on the garden bed itself: the placement is `(37, 27.2)`, the planting is the
 `garden-bed-planting` GLB (§6.2), and the bunny mailman is the `rabbit-courier-statue` GLB standing
@@ -346,4 +356,46 @@ in the planting's reserved centre (§6.3).
   `validate`, `build`
 - composition: same-camera screenshot next to the concept framing — `REQUIRES BROWSER
   VERIFICATION`; no automated test can approve whether the plaza *feels* like the reference
-- nothing here is deployed or pushed without explicit permission
+- nothing here is deployed or pushed without explicit permission, and the prototype is not
+  promoted into the shipped map until the browser walk checks are complete
+
+## 9. Village connection — the next pass (open)
+
+Approved as-is, the square is no longer the unit of work: how it meets the rest of Clover Village
+is. The circular boundary visible in the wide shots is a **prototype artifact, not a layout plan**.
+
+- `src/prototype/plazaStage.ts` lays the ground itself: `CircleGeometry(7.6, 56)` of cobble at the
+  plaza centre, plus an outer stone `RingGeometry(7.55, 8.25)` added so the plaza "sits in the
+  meadow instead of floating on it". That stone ring is the crisp circular edge in the screenshot.
+- The shipped renderer does not draw that ring. `src/game/terrainSurface.ts` derives paving from
+  local `P` density in the ASCII map, and the generator fills a disc of r 7.6 at `(37,28)` with the
+  road arms attached — so in game the paving is a disc *plus* three long arms, with no stone
+  boundary anywhere. The prototype's disc is the same radius but carries no arms, and substitutes a
+  stone ring for them.
+
+Measured on the shipped map (flood fill of `P` tiles from the spawn `(37, 31)`): **396 paved tiles**
+joined to the square, bounding `x14–66 / y23–74`.
+
+| Arm | Run from the square | Ends at |
+|---|---|---|
+| South | 43 tiles | the gate at `(37, 74)`, then Happy Valley |
+| West | 14 tiles | `(17, 29)`, the café frontage side |
+| North | the 9-tile porch strip at `y23` | the Post Office door |
+| East | paved to `x44`, then a spur south `y33–39` | toward Scholars Row / the Moss garden |
+
+So the connection is present in the data and absent from the *view*: the prototype stops at r 7.6,
+where the only thing at the boundary is the stone ring.
+
+Next pass (prototype stage only — shipped map, collision and dressing untouched):
+
+1. drive the ground from the shipped map's paved tiles instead of the disc + ring;
+2. place the café, Research Shop and Florist frontages as context-only blocks at their real
+   footprints, so the four throats are judged against real buildings;
+3. re-run the reachability probe against that ground — the throats are then the map's own, not a
+   drawn circle — and re-shoot from the same wide camera.
+
+The garden, statue, benches and lamps do not move. Postal dressing stays scoped to the Post Office
+frontage (decision 6). Promotion into the shipped map still waits on the walk checks.
+
+`REQUIRES BROWSER VERIFICATION`: whether the plaza reads as part of the village rather than a
+platform, and whether the four arms carry the eye outward at gameplay camera height.
