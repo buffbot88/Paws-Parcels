@@ -10,6 +10,8 @@
  *  - focus=x,z    override the parked focus point
  *  - pull=<n>     review-only: slide the camera back along its own axis by n×
  *                 (1 = shipped framing). Does not change fov, pitch or yaw.
+ *  - view=wide    review-only: fill the browser with a 16:9 village overview
+ *                 showing the square and all three context frontages.
  *  - annotate=1   review-only: overlay the GLB / dressing ownership callouts.
  *  - garden=1     review-only: park the Ultima3D kerb ring, the
  *                 `garden_bed_planting` GLB (soil, clover, dense planting) and the
@@ -54,6 +56,8 @@ const treeTest = treeVariant === "1" || treeVariant === "2" || treeVariant === "
  * boundary that will make the garden the centre of the plaza.
  */
 const gardenTest = params.get("garden") === "1";
+/** Review-only wide framing for judging the village as a connected environment. */
+const wideView = params.get("view") === "wide";
 /** Bed centre, shared with the dressing layer: tile (37, 27.2) -> tile + 0.5. */
 const GARDEN_CENTRE = { x: GARDEN_BED.x, z: GARDEN_BED.z };
 
@@ -72,7 +76,9 @@ host.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fc08a);
-scene.fog = new THREE.Fog(0xa8c096, 46, 110);
+scene.fog = wideView
+  ? new THREE.Fog(0xa8c096, 90, 180)
+  : new THREE.Fog(0xa8c096, 46, 110);
 
 const camera = new THREE.PerspectiveCamera(
   CAMERA_3D.fovDeg,
@@ -80,6 +86,19 @@ const camera = new THREE.PerspectiveCamera(
   CAMERA_3D.nearTiles,
   CAMERA_3D.farTiles,
 );
+
+// Review-only wide mode: fill the browser with the 16:9 stage and drop the
+// dev banner, so the capture is the village rather than the page chrome.
+if (wideView) {
+  const width = Math.min(window.innerWidth, 1600);
+  const height = Math.round((width * 9) / 16);
+  renderer.setSize(width, height);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  host.style.width = `${width}px`;
+  host.style.height = `${height}px`;
+  document.querySelector(".prototype-note")?.remove();
+}
 
 async function boot(): Promise<void> {
   let mailbox: THREE.Object3D | null = null;
@@ -278,10 +297,20 @@ async function boot(): Promise<void> {
         : cafe !== null
           ? { x: 33, z: 22.8 }
           : stage.focus;
-  placeCamera(camera, CAMERA_3D, focus);
+  if (wideView) {
+    // Fixed review camera: high enough to read the Post Office, the square,
+    // all three context frontages and the road beyond the south gate.
+    camera.fov = 54;
+    camera.updateProjectionMatrix();
+    camera.position.set(38, 44, 88);
+    camera.lookAt(38, 0, 45);
+    camera.updateMatrixWorld();
+  } else {
+    placeCamera(camera, CAMERA_3D, focus);
+  }
 
   // Review-only widened framing: move back along the camera's own axis.
-  if (pull !== 1) {
+  if (!wideView && pull !== 1) {
     camera.position.set(
       focus.x + (camera.position.x - focus.x) * pull,
       camera.position.y * pull,

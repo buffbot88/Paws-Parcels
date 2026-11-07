@@ -11,6 +11,11 @@
  * scale stand-in, labelled in 3D and in the page banner.
  */
 import * as THREE from "three";
+import {
+  CLOVER_CONTEXT_BUILDINGS,
+  cloverVillageGround,
+  type GroundTile,
+} from "./villageContext.ts";
 import { makeCobbleTexture, makeDirtTexture, makeGrassTexture } from "./textures.ts";
 
 /** Tile (x, y) to world-space centre. One tile is one unit. */
@@ -88,6 +93,92 @@ export interface PlazaStageOptions {
   readonly porchMailbox?: boolean;
 }
 
+/**
+ * One merged ground mesh for a set of map tiles, with world-space UVs so the
+ * texture repeats across tile seams instead of restarting on every tile.
+ * The geometry is the map's own `P` set: no disc, ring or drawn connector.
+ */
+function groundMesh(
+  tiles: readonly GroundTile[],
+  texture: THREE.Texture,
+  uvScale: number,
+  y: number,
+): THREE.Mesh {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (const [index, tile] of tiles.entries()) {
+    const x = tile.tileX;
+    const z = tile.tileY;
+    const base = index * 4;
+    positions.push(x, 0, z, x + 1, 0, z, x + 1, 0, z + 1, x, 0, z + 1);
+    uvs.push(
+      x * uvScale, z * uvScale,
+      (x + 1) * uvScale, z * uvScale,
+      (x + 1) * uvScale, (z + 1) * uvScale,
+      x * uvScale, (z + 1) * uvScale,
+    );
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ map: texture, roughness: 1, metalness: 0 }),
+  );
+  mesh.position.y = y;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Gabled roof: ridge runs east-west, slopes face the road and the square. */
+function gableRoofGeometry(width: number, depth: number, height: number): THREE.BufferGeometry {
+  const w = width / 2;
+  const d = depth / 2;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      [-w, 0, -d, w, 0, -d, w, 0, d, -w, 0, d, -w, height, 0, w, height, 0],
+      3,
+    ),
+  );
+  geometry.setIndex([
+    0, 4, 5, 0, 5, 1, // back slope
+    3, 2, 5, 3, 5, 4, // front slope
+    0, 3, 4, // west gable
+    1, 5, 2, // east gable
+    0, 1, 2, 0, 2, 3, // soffit
+  ]);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Painted board for a context frontage, so the block identifies itself in-frame. */
+function frontageSign(text: string, trimColor: number): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (ctx === null) throw new Error("plaza stage needs a 2D canvas context");
+  ctx.fillStyle = "#2b2118";
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = `#${trimColor.toString(16).padStart(6, "0")}`;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(7, 7, 498, 114);
+  ctx.fillStyle = "#f7edd7";
+  ctx.font = "600 50px Georgia, serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 256, 68);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function buildPlazaStage(
   mailbox: THREE.Object3D | null,
   postOffice: THREE.Object3D | null,
@@ -101,60 +192,25 @@ export function buildPlazaStage(
     labels.push(sprite);
   };
 
-  // --- Ground: meadow, dirt arms, cobbled plaza -----------------------------
+  // --- Ground: the shipped map's own paving ---------------------------------
+  // `buildTerrainPlan` classifies every `P` tile with the same rule the game
+  // uses: the dense core is cobble, the corridors are packed dirt. The old
+  // circle, ring and hand-drawn arms are gone, so the visible routes are the
+  // walkable routes, all the way to Happy Valley and the three shop doors.
+  const ground = cloverVillageGround();
+  const plazaC = tileCentre(37, 28);
   const grass = makeGrassTexture();
-  grass.repeat.set(30, 30);
+  grass.repeat.set(110, 110);
   const meadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(60, 60),
+    new THREE.PlaneGeometry(220, 220),
     new THREE.MeshStandardMaterial({ map: grass, roughness: 1, metalness: 0 }),
   );
   meadow.rotation.x = -Math.PI / 2;
-  meadow.position.set(37.5, 0, 28.5);
+  meadow.position.set(37.5, 0, 37.5);
   meadow.receiveShadow = true;
   group.add(meadow);
-
-  const dirt = makeDirtTexture();
-  const path = (cx: number, cz: number, w: number, l: number): void => {
-    const tex = dirt.clone();
-    tex.needsUpdate = true;
-    tex.repeat.set(w / 3, l / 3);
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, l),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 }),
-    );
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(cx, 0.015, cz);
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  };
-  // North arm (plaza to the Post Office porch), south arm (to the gate),
-  // west arm (to the café), east arm (toward Scholars Row).
-  path(37.5, 25.5, 3, 6);
-  path(37.5, 33.5, 3, 8);
-  path(32.5, 28.5, 7, 3);
-  path(42.5, 28.5, 7, 3);
-
-  const cobble = makeCobbleTexture();
-  cobble.repeat.set(6, 6);
-  const plazaC = tileCentre(37, 28);
-  const plaza = new THREE.Mesh(
-    new THREE.CircleGeometry(7.6, 56),
-    new THREE.MeshStandardMaterial({ map: cobble, roughness: 0.94, metalness: 0 }),
-  );
-  plaza.rotation.x = -Math.PI / 2;
-  plaza.position.set(plazaC.x, 0.03, plazaC.z);
-  plaza.receiveShadow = true;
-  group.add(plaza);
-
-  // Stone edging ring so the plaza sits in the meadow instead of floating on it.
-  const edging = new THREE.Mesh(
-    new THREE.RingGeometry(7.55, 8.25, 64),
-    new THREE.MeshStandardMaterial({ color: 0x8d867c, roughness: 0.95, metalness: 0 }),
-  );
-  edging.rotation.x = -Math.PI / 2;
-  edging.position.set(plazaC.x, 0.028, plazaC.z);
-  edging.receiveShadow = true;
-  group.add(edging);
+  group.add(groundMesh(ground.paths, makeDirtTexture(), 1 / 3, 0.02));
+  group.add(groundMesh(ground.paved, makeCobbleTexture(), 0.4, 0.03));
 
   // --- Post Office: the Ultima3D hero building ------------------------------
   // Footprint x33-41 y15-22 (9 x 8 tiles), door at (37,23) facing the plaza.
@@ -175,6 +231,85 @@ export function buildPlazaStage(
     });
     group.add(po);
     tag(labelSprite("POST OFFICE — ULTIMA3D HERO"), poC.x, 8.6, poC.z + 0.5);
+  }
+
+  // --- Context frontages: real footprints, review-only massing --------------
+  // Not hero art and not shipped. Each block sits inside its verified `W`
+  // footprint, faces the road at its door tile, and leaves the square's
+  // composed centre untouched. The real buildings replace these later.
+  for (const b of CLOVER_CONTEXT_BUILDINGS) {
+    const width = b.x1 - b.x0 + 1;
+    const depth = b.y1 - b.y0 + 1;
+    const cx = b.x0 + width / 2;
+    const cz = b.y0 + depth / 2;
+    const frontZ = b.y1 + 1;
+    const wallHeight = b.id === "research-shop" ? 3 : 2.55;
+    const roofHeight = b.id === "florist" ? 1.1 : 1.35;
+    const wallDepth = depth - 0.34;
+    const wallFront = cz + wallDepth / 2;
+    const frontage = new THREE.Group();
+
+    const foundation = new THREE.Mesh(
+      new THREE.BoxGeometry(width - 0.18, 0.3, depth - 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x8d8478, roughness: 1 }),
+    );
+    foundation.position.set(cx, 0.15, cz);
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(width - 0.34, wallHeight, wallDepth),
+      new THREE.MeshStandardMaterial({ color: b.wallColor, roughness: 0.92 }),
+    );
+    wall.position.set(cx, 0.3 + wallHeight / 2, cz);
+    const roof = new THREE.Mesh(
+      gableRoofGeometry(width + 0.7, depth + 0.7, roofHeight),
+      new THREE.MeshStandardMaterial({ color: b.roofColor, roughness: 0.9, flatShading: true }),
+    );
+    roof.position.set(cx, 0.3 + wallHeight, cz);
+
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 1.75, 0.12),
+      new THREE.MeshStandardMaterial({ color: b.doorColor, roughness: 0.8 }),
+    );
+    door.position.set(b.door.x + 0.5, 0.3 + 0.875, wallFront + 0.015);
+    const awning = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.min(width - 1.2, 2.8), 0.07, 1),
+      new THREE.MeshStandardMaterial({ color: b.awningColor, roughness: 0.95 }),
+    );
+    awning.position.set(cx, 0.3 + 2.05, wallFront + 0.4);
+    awning.rotation.x = 0.16;
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(Math.min(width - 1.2, 2.9), 0.58),
+      new THREE.MeshStandardMaterial({ map: frontageSign(b.sign, b.trimColor), roughness: 0.82 }),
+    );
+    sign.position.set(cx, 0.3 + wallHeight - 0.38, wallFront + 0.07);
+
+    for (const side of [-1, 1]) {
+      const window = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.85, 0.1),
+        new THREE.MeshStandardMaterial({
+          color: 0xf1cf8a,
+          emissive: 0x6d4518,
+          emissiveIntensity: 0.35,
+          roughness: 0.55,
+        }),
+      );
+      window.position.set(cx + side * width * 0.29, 0.3 + 1.5, wallFront + 0.02);
+      frontage.add(window);
+    }
+
+    frontage.add(foundation, wall, roof, door, awning, sign);
+    frontage.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    group.add(frontage);
+    tag(
+      labelSprite(`${b.name.toUpperCase()} — CONTEXT`, 0.5),
+      cx,
+      0.3 + wallHeight + roofHeight + 0.85,
+      cz,
+    );
   }
 
   // --- The real GLB mailbox, twice: plaza edge + PO porch --------------------
@@ -224,10 +359,10 @@ export function buildPlazaStage(
   sun.target.position.set(plazaC.x, 0, plazaC.z);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -19;
-  sun.shadow.camera.right = 19;
-  sun.shadow.camera.top = 19;
-  sun.shadow.camera.bottom = -19;
+  sun.shadow.camera.left = -30;
+  sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30;
+  sun.shadow.camera.bottom = -30;
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 90;
   sun.shadow.bias = -0.0004;
