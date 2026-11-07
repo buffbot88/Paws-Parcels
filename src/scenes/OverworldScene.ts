@@ -88,6 +88,7 @@ import type { DialogueSet } from "../types/DialogueTypes.ts";
 import type { QuestDefinition } from "../types/QuestTypes.ts";
 import { DEPTH_OFFSET, worldDepth } from "../game/WorldDepth.ts";
 import type { WorldRenderer3D } from "../render3d/WorldRenderer3D.ts";
+import type { Object3D } from "three";
 import { entityBillboards } from "../render3d/entityView.ts";
 import { readRendererMode, type RendererMode } from "../render3d/rendererMode.ts";
 
@@ -744,10 +745,30 @@ export class OverworldScene extends Phaser.Scene {
    * the default 2D session never downloads it.
    */
   private async buildWorld3D(map: MapData, terrain: TerrainMaterials | undefined): Promise<void> {
-    if (this.renderMode !== "3d" || terrain === undefined || this.terrainPlan === null) return;
+    if (this.renderMode === "2d" || terrain === undefined || this.terrainPlan === null) return;
+    const build = ++this.world3dBuild;
+    // Ultima3D experiment (`?renderer=3d-glb`): preload the mailbox GLB so the
+    // zone builder can swap one billboard for real geometry. A failed load
+    // leaves `mailboxModel` null and the billboard path renders unchanged.
+    let mailboxModel: Object3D | null = null;
+    if (this.renderMode === "3d-glb") {
+      try {
+        const [{ GLTFLoader }] = await Promise.all([
+          import("three/examples/jsm/loaders/GLTFLoader.js"),
+        ]);
+        if (build !== this.world3dBuild) return;
+        const gltf = await new GLTFLoader().loadAsync("/experimental/clover_mailbox.glb");
+        if (build !== this.world3dBuild) return;
+        mailboxModel = gltf.scene;
+        console.info("[glb-exp] mailbox GLB loaded");
+      } catch (error) {
+        console.info("[glb-exp] mailbox GLB load failed, keeping billboard");
+        console.warn("OverworldScene: experimental mailbox GLB unavailable, keeping billboard", error);
+        mailboxModel = null;
+      }
+    }
     const host = document.getElementById("game-container");
     if (host === null) return;
-    const build = ++this.world3dBuild;
     try {
       const [{ WorldRenderer3D }, camera] = await Promise.all([
         import("../render3d/WorldRenderer3D.ts"),
@@ -760,6 +781,8 @@ export class OverworldScene extends Phaser.Scene {
         map,
         materials: terrain,
         plan: this.terrainPlan,
+        experimentalGlb: this.renderMode === "3d-glb",
+        mailboxModel,
         placements:
           map.id === ZoneKeys.CloverVillage
             ? getCloverVillageSetPieceDefinitions()

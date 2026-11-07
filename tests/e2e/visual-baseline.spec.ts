@@ -9,7 +9,7 @@
  *
  * What it does NOT do: assert that anything looks good. Playwright cannot
  * judge composition, camera feel or art direction. Every capture here is
- * `REQUIRES SEELLE/BROWSER VERIFICATION`; the automated value is that the
+ * `REQUIRES BROWSER VERIFICATION`; the automated value is that the
  * framings are reproducible and the manifest records exactly what was framed.
  *
  * Framings (see design/CloverVillage.png for the reference these answer to):

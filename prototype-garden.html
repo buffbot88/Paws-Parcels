@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Paws &amp; Parcels — Post Office Garden Prototype (dev only)</title>
+    <style>
+      body { margin: 0; background: #22301f; }
+      #plaza-stage { width: 960px; height: 540px; margin: 0 auto; }
+      #plaza-stage canvas { display: block; }
+      .prototype-note {
+        font-family: Georgia, serif;
+        color: #ffe9a8;
+        text-align: center;
+        padding: 12px 16px 4px;
+        font-size: 14px;
+        max-width: 960px;
+        margin: 0 auto;
+      }
+      .prototype-note code { color: #a8d8a0; }
+    </style>
+  </head>
+  <body>
+    <p class="prototype-note">
+      PROTOTYPE STAGE — dev only, never shipped. The Post Office is the real
+      <strong>Ultima3D hero model (v4)</strong>, which owns the architecture and fixed facade;
+      the scene dressing owns everything in front of it. Real here: player camera,
+      lighting rig, ground textures, GLB pipeline.<br />
+      <code>?labels=0</code> hides the tags · <code>?annotate=1</code> shows the ownership
+      callouts · <code>?pull=1.55</code> widens the review framing ·
+      <code>?cafe=1</code> parks Café Biscuit v1 beside the Post Office (scale test) ·
+      <code>?tree=1</code> stands the village tree v1 east of the Post Office ·
+      <code>?tree=2</code> stands the layered-canopy v2 in the same spot ·
+      <code>?tree=3</code> stands the rock-core + leaf-edge v2b experiment.
+    </p>
+    <div id="plaza-stage"></div>
+    <script type="module" src="/src/prototype-garden.ts"></script>
+  </body>
+</html>

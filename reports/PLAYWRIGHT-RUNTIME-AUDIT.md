@@ -1,7 +1,7 @@
 # Playwright Runtime Audit — Paws & Parcels
 
 **Date:** 2026-09-21
-**Scope:** browser/runtime verification previously blocked as `REQUIRES SEELLE/BROWSER VERIFICATION`
+**Scope:** browser/runtime verification previously blocked as `REQUIRES BROWSER VERIFICATION`
 **Tooling:** Playwright 1.63 driving the system Chrome (headless), real Vite client + isolated game server
 **Result:** **14 / 14 specs passing** in 3.2 minutes (`npm run e2e`); `npm run verify` green
 
@@ -44,7 +44,7 @@ Tolerated: the 404s the dev client expects for optional resources (production-on
 - **Likely cause:** `CharacterProfilePanel.instance` is assigned **only** inside `mount()`, and `mount()` was only reachable through `open()`. The scene's `openInventory()` and the HUD button both go through `CharacterProfilePanel.instance?.open(...)`, so with a null static the optional chain no-op'd.
 - **Fix:** register the singleton at startup (`profilePanel.mount()` in `main.ts`), so the panel exists before the world boots.
 - **Verified:** `inventory.spec.ts` passes; an instrumented browser probe showed `panelHidden: false` immediately after the `I` keypress.
-- **Note:** this is exactly the gap the PRE-SEELLE audit flagged as "deterministic source coverage exists; live keyboard behavior remains REQUIRES SEELLE/BROWSER VERIFICATION" — the source-level fix was incomplete and only a real browser could catch it.
+- **Note:** this is exactly the gap the PRE-BROWSER audit flagged as "deterministic source coverage exists; live keyboard behavior remains REQUIRES BROWSER VERIFICATION" — the source-level fix was incomplete and only a real browser could catch it.
 
 ### D2 — Local Map search filter had no visual effect (MEDIUM, fixed)
 
@@ -123,7 +123,7 @@ npm run e2e:report   # HTML report
 
 ## 5. Requires human visual review (not machine-assertable)
 
-Playwright deliberately makes **no** claims about these — they remain `REQUIRES SEELLE/BROWSER VERIFICATION`:
+Playwright deliberately makes **no** claims about these — they remain `REQUIRES BROWSER VERIFICATION`:
 
 - camera feel, follow smoothing, and zoom behavior in Clover Village and Happy Valley;
 - art direction, depth sorting, prop scale, and whether the village reads as "cozy";

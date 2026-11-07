@@ -40,4 +40,4 @@ Do not perform these as a single rewrite. Each move should preserve protocol pay
 
 ## Verification boundary
 
-`tests/net/game-socket.test.ts` can prove serialization, token handling, lifecycle, throttling, and callback dispatch. It cannot prove browser rendering, animation quality, camera feel, touch behavior, or live multiplayer gameplay. Those remain `REQUIRES SEELLE/BROWSER VERIFICATION`.
+`tests/net/game-socket.test.ts` can prove serialization, token handling, lifecycle, throttling, and callback dispatch. It cannot prove browser rendering, animation quality, camera feel, touch behavior, or live multiplayer gameplay. Those remain `REQUIRES BROWSER VERIFICATION`.

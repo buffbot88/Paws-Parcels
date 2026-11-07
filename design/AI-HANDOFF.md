@@ -58,7 +58,7 @@ These are not claims that the game is finished:
 - Admin editors for mobs, drops, NPCs, quests, dialogue, markets, seasons, events, zones, and draft/publish workflows are deferred.
 - Load testing, browser compatibility review, security review for public alpha, and large-scale operational hardening remain future gates.
 
-Visual and live-play checks are explicitly **REQUIRES SEELLE/BROWSER VERIFICATION**.
+Visual and live-play checks are explicitly **REQUIRES BROWSER VERIFICATION**.
 
 ## Experimental systems
 
