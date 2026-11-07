@@ -423,9 +423,10 @@ export function isJoinedOverworld(probe: GameProbe): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Open the dev-login entry. The client only opens its login overlay with
- * `auth=1`, and the dev-login shortcut additionally needs `dev-login=1`
- * (localhost only) — see src/ui/LoginOverlay.ts.
+ * Open the dev-login entry on the explicit `/game` play route. The client
+ * only opens its login overlay with `auth=1`, and the dev-login shortcut
+ * additionally needs `dev-login=1` (localhost only) — see
+ * src/ui/LoginOverlay.ts.
  *
  * `query` carries any extra non-authoritative preference the boot needs (the
  * `?renderer=2d` sprite-world comparison). The overlay's post-login reload
@@ -437,7 +438,7 @@ export async function gotoDevLogin(page: Page, query = ""): Promise<void> {
   // eager art pack through Vite, and the dev-login overlay reloads the page as
   // soon as the session is issued — waiting on `load` can outlast the timeout.
   // Every meaningful state is awaited explicitly afterwards.
-  await page.goto(`/?auth=1&dev-login=1${extra}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`/game?auth=1&dev-login=1${extra}`, { waitUntil: "domcontentloaded" });
 }
 
 /**

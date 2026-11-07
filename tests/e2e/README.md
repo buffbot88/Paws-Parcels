@@ -16,6 +16,9 @@ npm run e2e:headed     # watch it drive a real window
 npm run e2e:report     # open the HTML report
 ```
 
+The playable client is served at `/game`; `/` is the public landing page. The
+dev-login harness opens `/game?auth=1&dev-login=1`.
+
 Everything is orchestrated by `playwright.config.ts`, which starts two servers:
 
 | Server | Port | Notes |

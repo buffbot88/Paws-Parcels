@@ -55,12 +55,23 @@ export function createStaticClientServer(
     if (req.headers.upgrade !== undefined) return false;
 
     let pathname: string;
+    let requestUrl: URL;
     try {
-      // URL normalizes dot-segments and strips the query string.
+      // URL normalizes dot-segments and keeps the query separate.
       // Decoded so asset names with spaces resolve; traversal checks below still apply.
-      pathname = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
+      requestUrl = new URL(req.url ?? "/", "http://localhost");
+      pathname = decodeURIComponent(requestUrl.pathname);
     } catch {
       return false;
+    }
+
+    // `/game` is the explicit play surface. A trailing slash would make the
+    // built client's relative asset URLs resolve under `/game/static/...`, so
+    // canonicalize it before serving the shared index.html shell.
+    if (pathname === "/game/") {
+      res.writeHead(308, { Location: `/game${requestUrl.search}` });
+      res.end();
+      return true;
     }
 
     const mount = [...mountedRoots.entries()].find(([prefix]) =>
@@ -68,8 +79,13 @@ export function createStaticClientServer(
     );
     const mountRoot = mount?.[1] ?? root;
     const mountPath = mount === undefined ? pathname : pathname.slice(mount[0].length);
-    // "/" → index.html; otherwise drop the leading slash.
-    const rel = mountPath === "/" || mountPath === "" ? "index.html" : mountPath.replace(/^\/+/, "");
+    // "/" → index.html; "/game" is the SPA play entry; otherwise drop the
+    // leading slash.
+    const isGameEntry = mount === undefined && pathname === "/game";
+    const rel =
+      mountPath === "/" || mountPath === "" || isGameEntry
+        ? "index.html"
+        : mountPath.replace(/^\/+/, "");
     // Reject separators that URL-normalization won't defuse: a raw backslash
     // (Windows separator) or a null byte must never reach resolve().
     if (rel.includes("\\") || rel.includes("\0")) return false;
