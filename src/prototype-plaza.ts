@@ -13,6 +13,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { CAMERA_3D, placeCamera } from "./render3d/camera3d.ts";
 import { GAME_HEIGHT, GAME_WIDTH } from "./game/GameConfig.ts";
 import { buildPlazaStage } from "./prototype/plazaStage.ts";
+import {
+  CLOVER_CONTEXT_BUILDINGS,
+  type ContextBuilding,
+} from "./prototype/villageContext.ts";
 
 const params = new URLSearchParams(window.location.search);
 const showLabels = params.get("labels") !== "0";
@@ -59,7 +63,18 @@ async function boot(): Promise<void> {
   } catch (error) {
     console.warn("[plaza-prototype] post office GLB unavailable", error);
   }
-  const stage = buildPlazaStage(mailbox, postOffice);
+  const authoredShops: Partial<Record<ContextBuilding["id"], THREE.Object3D>> = {};
+  await Promise.all(
+    CLOVER_CONTEXT_BUILDINGS.map(async (building) => {
+      try {
+        const gltf = await new GLTFLoader().loadAsync(building.model);
+        authoredShops[building.id] = gltf.scene;
+      } catch (error) {
+        console.warn(`[plaza-prototype] ${building.id} GLB unavailable`, error);
+      }
+    }),
+  );
+  const stage = buildPlazaStage(mailbox, postOffice, {}, authoredShops);
   stage.setLabelsVisible(showLabels);
   scene.add(stage.group);
   const focus =

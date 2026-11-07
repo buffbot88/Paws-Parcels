@@ -19,6 +19,7 @@
  */
 import * as THREE from "three";
 import { buildPlazaStage, type PlazaStage } from "./plazaStage.ts";
+import type { ContextBuilding } from "./villageContext.ts";
 
 const POST_OFFICE_X = 37.5;
 /**
@@ -814,9 +815,10 @@ function scatterFringe(parent: THREE.Object3D, rand: () => number): void {
 export function buildGardenStage(
   mailbox: THREE.Object3D | null,
   postOffice: THREE.Object3D | null,
+  authoredShops: Partial<Record<ContextBuilding["id"], THREE.Object3D>> = {},
 ): PlazaStage {
   // The dressing layer owns the threshold, so the porch mailbox copy stands down.
-  const base = buildPlazaStage(mailbox, postOffice, { porchMailbox: false });
+  const base = buildPlazaStage(mailbox, postOffice, { porchMailbox: false }, authoredShops);
   const group = base.group;
   const rand = mulberry32(20261105);
 

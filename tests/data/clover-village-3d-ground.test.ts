@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLOVER_CONTEXT_BUILDINGS,
   CLOVER_MAP,
+  buildingPlacement,
   cloverVillageGround,
 } from "../../src/prototype/villageContext.ts";
 
@@ -69,6 +70,29 @@ describe("Clover Village 3D ground", () => {
         }
       }
       expect(walkableGround.has(tileKey(building.door.x, building.door.y))).toBe(true);
+    }
+  });
+
+  it("parks authored GLBs on the verified plots, front wall at the door row", () => {
+    const models = new Set<string>();
+    for (const building of CLOVER_CONTEXT_BUILDINGS) {
+      expect(building.model, building.id).toMatch(/^\/experimental\/.+\.glb$/);
+      expect(models.has(building.model), building.model).toBe(false);
+      models.add(building.model);
+      expect(building.modelScale, building.id).toBeGreaterThan(0);
+      expect(building.frontOffset, building.id).toBeGreaterThan(0);
+      expect(building.setback, building.id).toBeGreaterThanOrEqual(0);
+      expect(building.setback, building.id).toBeLessThan(1);
+
+      const placement = buildingPlacement(building);
+      const footprintWidth = building.x1 - building.x0 + 1;
+      expect(placement.x, building.id).toBe(building.x0 + footprintWidth / 2);
+      expect(placement.scale, building.id).toBe(building.modelScale);
+      expect(placement.yaw, building.id).toBeCloseTo(Math.PI);
+      const frontRow = building.y1 + 1 - building.setback;
+      expect(placement.z + building.frontOffset * building.modelScale, building.id)
+        .toBeCloseTo(frontRow);
+      expect(frontRow, building.id).toBeLessThanOrEqual(building.y1 + 1 + 0.001);
     }
   });
 });

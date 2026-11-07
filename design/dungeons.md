@@ -66,7 +66,9 @@
 | item-boar-hide | 80% | 2 |
 
 Den Sentinels drop `item-boar-hide` (50%), `item-boar-tusk` (15%), `item-boar-sinew`
-(30%) and `item-den-amber` (10%).
+(60%) and `item-den-amber` (35%). Counting the two Sentinels and the boss, a full clear
+yields an expected 2.2 sinew and 1.45 amber, so crafting the set and taking one piece to
+gear level 3 takes roughly four to five clears rather than a long material grind.
 
 ## 4. Rewards
 

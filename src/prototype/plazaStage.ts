@@ -13,7 +13,9 @@
 import * as THREE from "three";
 import {
   CLOVER_CONTEXT_BUILDINGS,
+  buildingPlacement,
   cloverVillageGround,
+  type ContextBuilding,
   type GroundTile,
 } from "./villageContext.ts";
 import { makeCobbleTexture, makeDirtTexture, makeGrassTexture } from "./textures.ts";
@@ -134,55 +136,11 @@ function groundMesh(
   return mesh;
 }
 
-/** Gabled roof: ridge runs east-west, slopes face the road and the square. */
-function gableRoofGeometry(width: number, depth: number, height: number): THREE.BufferGeometry {
-  const w = width / 2;
-  const d = depth / 2;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      [-w, 0, -d, w, 0, -d, w, 0, d, -w, 0, d, -w, height, 0, w, height, 0],
-      3,
-    ),
-  );
-  geometry.setIndex([
-    0, 4, 5, 0, 5, 1, // back slope
-    3, 2, 5, 3, 5, 4, // front slope
-    0, 3, 4, // west gable
-    1, 5, 2, // east gable
-    0, 1, 2, 0, 2, 3, // soffit
-  ]);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** Painted board for a context frontage, so the block identifies itself in-frame. */
-function frontageSign(text: string, trimColor: number): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  if (ctx === null) throw new Error("plaza stage needs a 2D canvas context");
-  ctx.fillStyle = "#2b2118";
-  ctx.fillRect(0, 0, 512, 128);
-  ctx.strokeStyle = `#${trimColor.toString(16).padStart(6, "0")}`;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(7, 7, 498, 114);
-  ctx.fillStyle = "#f7edd7";
-  ctx.font = "600 50px Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, 256, 68);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 export function buildPlazaStage(
   mailbox: THREE.Object3D | null,
   postOffice: THREE.Object3D | null,
   options: PlazaStageOptions = {},
+  authoredShops: Partial<Record<ContextBuilding["id"], THREE.Object3D>> = {},
 ): PlazaStage {
   const group = new THREE.Group();
   const labels: THREE.Object3D[] = [];
@@ -233,82 +191,32 @@ export function buildPlazaStage(
     tag(labelSprite("POST OFFICE — ULTIMA3D HERO"), poC.x, 8.6, poC.z + 0.5);
   }
 
-  // --- Context frontages: real footprints, review-only massing --------------
-  // Not hero art and not shipped. Each block sits inside its verified `W`
-  // footprint, faces the road at its door tile, and leaves the square's
-  // composed centre untouched. The real buildings replace these later.
+  // --- Authored shop buildings: verified footprints, real 3D art -----------
+  // Café Biscuit, the Research Shop and Maple's Florist are authored GLBs.
+  // Each is scaled to its plot and parked so the authored front wall sits just
+  // behind the footprint's door row; no procedural massing stands in any more.
   for (const b of CLOVER_CONTEXT_BUILDINGS) {
-    const width = b.x1 - b.x0 + 1;
-    const depth = b.y1 - b.y0 + 1;
-    const cx = b.x0 + width / 2;
-    const cz = b.y0 + depth / 2;
-    const frontZ = b.y1 + 1;
-    const wallHeight = b.id === "research-shop" ? 3 : 2.55;
-    const roofHeight = b.id === "florist" ? 1.1 : 1.35;
-    const wallDepth = depth - 0.34;
-    const wallFront = cz + wallDepth / 2;
-    const frontage = new THREE.Group();
-
-    const foundation = new THREE.Mesh(
-      new THREE.BoxGeometry(width - 0.18, 0.3, depth - 0.18),
-      new THREE.MeshStandardMaterial({ color: 0x8d8478, roughness: 1 }),
-    );
-    foundation.position.set(cx, 0.15, cz);
-    const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(width - 0.34, wallHeight, wallDepth),
-      new THREE.MeshStandardMaterial({ color: b.wallColor, roughness: 0.92 }),
-    );
-    wall.position.set(cx, 0.3 + wallHeight / 2, cz);
-    const roof = new THREE.Mesh(
-      gableRoofGeometry(width + 0.7, depth + 0.7, roofHeight),
-      new THREE.MeshStandardMaterial({ color: b.roofColor, roughness: 0.9, flatShading: true }),
-    );
-    roof.position.set(cx, 0.3 + wallHeight, cz);
-
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 1.75, 0.12),
-      new THREE.MeshStandardMaterial({ color: b.doorColor, roughness: 0.8 }),
-    );
-    door.position.set(b.door.x + 0.5, 0.3 + 0.875, wallFront + 0.015);
-    const awning = new THREE.Mesh(
-      new THREE.BoxGeometry(Math.min(width - 1.2, 2.8), 0.07, 1),
-      new THREE.MeshStandardMaterial({ color: b.awningColor, roughness: 0.95 }),
-    );
-    awning.position.set(cx, 0.3 + 2.05, wallFront + 0.4);
-    awning.rotation.x = 0.16;
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(Math.min(width - 1.2, 2.9), 0.58),
-      new THREE.MeshStandardMaterial({ map: frontageSign(b.sign, b.trimColor), roughness: 0.82 }),
-    );
-    sign.position.set(cx, 0.3 + wallHeight - 0.38, wallFront + 0.07);
-
-    for (const side of [-1, 1]) {
-      const window = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 0.85, 0.1),
-        new THREE.MeshStandardMaterial({
-          color: 0xf1cf8a,
-          emissive: 0x6d4518,
-          emissiveIntensity: 0.35,
-          roughness: 0.55,
-        }),
-      );
-      window.position.set(cx + side * width * 0.29, 0.3 + 1.5, wallFront + 0.02);
-      frontage.add(window);
-    }
-
-    frontage.add(foundation, wall, roof, door, awning, sign);
-    frontage.traverse((child) => {
+    const model = authoredShops[b.id];
+    if (model === undefined) continue;
+    const placement = buildingPlacement(b);
+    const instance = model.clone(true);
+    instance.position.set(placement.x, 0, placement.z);
+    instance.rotation.y = placement.yaw;
+    instance.scale.setScalar(placement.scale);
+    instance.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
       }
     });
-    group.add(frontage);
+    instance.updateMatrixWorld(true);
+    group.add(instance);
+    const bounds = new THREE.Box3().setFromObject(instance);
     tag(
-      labelSprite(`${b.name.toUpperCase()} — CONTEXT`, 0.5),
-      cx,
-      0.3 + wallHeight + roofHeight + 0.85,
-      cz,
+      labelSprite(`${b.name.toUpperCase()} — AUTHORED HERO`, 0.5),
+      placement.x,
+      bounds.max.y + 0.55,
+      placement.z,
     );
   }
 

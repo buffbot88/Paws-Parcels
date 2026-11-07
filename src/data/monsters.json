@@ -118,8 +118,8 @@
       "lootTable": [
         { "key": "item-boar-hide", "chance": 0.5, "quantity": 1 },
         { "key": "item-boar-tusk", "chance": 0.15, "quantity": 1 },
-        { "key": "item-boar-sinew", "chance": 0.3, "quantity": 1 },
-        { "key": "item-den-amber", "chance": 0.1, "quantity": 1 }
+        { "key": "item-boar-sinew", "chance": 0.6, "quantity": 1 },
+        { "key": "item-den-amber", "chance": 0.35, "quantity": 1 }
       ],
       "respawnSeconds": 120,
       "experienceReward": 30

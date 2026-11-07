@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import monstersJson from "../../src/data/monsters.json";
 import itemsJson from "../../src/data/items.json";
+import recipesJson from "../../src/data/recipes.json";
 
 /**
  * Slice C reward content (design/phase6-plan.md §4): the Den is the only source
@@ -27,6 +28,11 @@ const ITEM_BY_ID = new Map(ITEMS.map((item) => [String(item.id), item]));
 const BOSS = MONSTERS.find((monster) => monster.key === "monster-great-boar");
 const UNIQUE_GEAR = ["item-valley-helmet", "item-valley-bow", "item-valley-cloak"];
 const UPGRADE_MATERIALS = ["item-boar-sinew", "item-den-amber"];
+const SENTINEL_RATES: Record<string, number> = {
+  "item-boar-sinew": 0.6,
+  "item-den-amber": 0.35,
+};
+const SENTINELS_PER_CLEAR = 2;
 
 function lootOf(monsterKey: string): LootEntry[] {
   return MONSTERS.find((monster) => monster.key === monsterKey)?.lootTable ?? [];
@@ -57,8 +63,57 @@ describe("Den rewards — authored loot", () => {
     for (const key of UPGRADE_MATERIALS) {
       const sentinel = drop("monster-den-sentinel", key);
       expect(sentinel, key).toBeDefined();
+      expect(sentinel!.chance, key).toBe(SENTINEL_RATES[key]);
       expect(sentinel!.chance).toBeGreaterThan(0);
       expect(sentinel!.chance).toBeLessThan(1);
+    }
+  });
+
+  it("keeps the boss the better source of each upgrade material", () => {
+    for (const key of UPGRADE_MATERIALS) {
+      const bossChance = drop("monster-great-boar", key)?.chance ?? 0;
+      expect(bossChance, key).toBeGreaterThan(drop("monster-den-sentinel", key)?.chance ?? 0);
+    }
+  });
+
+  it("keeps the set-plus-upgrade loop inside a handful of Den clears", () => {
+    const recipes = recipesJson as unknown as {
+      recipes: Array<{ materials: Array<{ key: string; quantity: number }> }>;
+      upgrades: Array<{
+        maxLevel: number;
+        materials: Array<{ key: string; quantity: number }>;
+      }>;
+    };
+    // Reaching max gear level applies the upgrade recipe once per level gained.
+    const upgradePasses = recipes.upgrades.reduce(
+      (total, upgrade) => total + (upgrade.maxLevel - 1),
+      0,
+    );
+
+    const required = new Map<string, number>();
+    const add = (key: string, quantity: number) => {
+      required.set(key, (required.get(key) ?? 0) + quantity);
+    };
+    for (const recipe of recipes.recipes) {
+      for (const material of recipe.materials) add(material.key, material.quantity);
+    }
+    for (const upgrade of recipes.upgrades) {
+      for (const material of upgrade.materials) {
+        add(material.key, material.quantity * upgradePasses);
+      }
+    }
+
+    const expectedPerClear = (monsterKey: string, itemKey: string) =>
+      lootOf(monsterKey)
+        .filter((entry) => entry.key === itemKey)
+        .reduce((total, entry) => total + entry.chance * entry.quantity, 0);
+
+    for (const [key, quantity] of required) {
+      const perClear =
+        expectedPerClear("monster-great-boar", key) +
+        SENTINELS_PER_CLEAR * expectedPerClear("monster-den-sentinel", key);
+      expect(perClear, key).toBeGreaterThan(0);
+      expect(quantity / perClear, `${key} clears`).toBeLessThanOrEqual(5);
     }
   });
 

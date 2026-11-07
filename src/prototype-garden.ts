@@ -11,7 +11,7 @@
  *  - pull=<n>     review-only: slide the camera back along its own axis by n×
  *                 (1 = shipped framing). Does not change fov, pitch or yaw.
  *  - view=wide    review-only: fill the browser with a 16:9 village overview
- *                 showing the square and all three context frontages.
+ *                 showing the square and all three authored shop frontages.
  *  - annotate=1   review-only: overlay the GLB / dressing ownership callouts.
  *  - garden=1     review-only: park the Ultima3D kerb ring, the
  *                 `garden_bed_planting` GLB (soil, clover, dense planting) and the
@@ -33,18 +33,17 @@ import {
   GARDEN_BENCHES,
   GARDEN_LANTERNS,
 } from "./prototype/gardenStage.ts";
+import {
+  CLOVER_CONTEXT_BUILDINGS,
+  type ContextBuilding,
+} from "./prototype/villageContext.ts";
 
 const params = new URLSearchParams(window.location.search);
 const showLabels = params.get("labels") !== "0";
 const focusParam = params.get("focus")?.split(",").map(Number) ?? [];
 const pull = Math.min(Math.max(Number(params.get("pull") ?? "1") || 1, 0.5), 3);
 const annotate = params.get("annotate") === "1";
-/**
- * Dev-only scale/lighting test for the Café Biscuit hero asset (v1): parks
- * the café west of the Post Office so both read in one frame. Not a village
- * layout — placement is provisional until the café passes review.
- */
-const cafeTest = params.get("cafe") === "1";
+
 /**
  * Dev-only scale test for the village tree hero asset (v1): stands east of
  * the Post Office so all three approved assets read in one frame.
@@ -134,16 +133,18 @@ async function boot(): Promise<void> {
       console.warn("[garden-prototype] village tree GLB unavailable", error);
     }
   }
-  let cafe: THREE.Object3D | null = null;
-  if (cafeTest) {
-    try {
-      const gltf = await new GLTFLoader().loadAsync("/experimental/cafe_biscuit.glb");
-      cafe = gltf.scene;
-      console.info("[garden-prototype] cafe biscuit GLB loaded (scale test)");
-    } catch (error) {
-      console.warn("[garden-prototype] cafe biscuit GLB unavailable", error);
-    }
-  }
+  const authoredShops: Partial<Record<ContextBuilding["id"], THREE.Object3D>> = {};
+  await Promise.all(
+    CLOVER_CONTEXT_BUILDINGS.map(async (building) => {
+      try {
+        const gltf = await new GLTFLoader().loadAsync(building.model);
+        authoredShops[building.id] = gltf.scene;
+        console.info(`[garden-prototype] ${building.id} GLB loaded at its verified footprint`);
+      } catch (error) {
+        console.warn(`[garden-prototype] ${building.id} GLB unavailable`, error);
+      }
+    }),
+  );
   let garden: THREE.Object3D | null = null;
   if (gardenTest) {
     try {
@@ -192,7 +193,7 @@ async function boot(): Promise<void> {
       console.warn("[garden-prototype] lantern post GLB unavailable", error);
     }
   }
-  const stage = buildGardenStage(mailbox, postOffice);
+  const stage = buildGardenStage(mailbox, postOffice, authoredShops);
   stage.setLabelsVisible(showLabels);
   scene.add(stage.group);
   if (tree !== null) {
@@ -206,19 +207,6 @@ async function boot(): Promise<void> {
       }
     });
     scene.add(tree);
-  }
-  if (cafe !== null) {
-    // Same convention as the Post Office: recipe front is +Y, half-turn faces
-    // the plaza; z-offset centres the ~5.8-deep footprint on its tile row.
-    cafe.position.set(28.5, 0, 18.825);
-    cafe.rotation.y = Math.PI;
-    cafe.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-    scene.add(cafe);
   }
   if (garden !== null) {
     // Radially composed, so no facing turn: the ring is axially symmetric. The
@@ -294,9 +282,7 @@ async function boot(): Promise<void> {
       ? { x: focusParam[0] as number, z: focusParam[1] as number }
       : garden !== null
         ? GARDEN_CENTRE
-        : cafe !== null
-          ? { x: 33, z: 22.8 }
-          : stage.focus;
+        : stage.focus;
   if (wideView) {
     // Fixed review camera: high enough to read the Post Office, the square,
     // all three context frontages and the road beyond the south gate.

@@ -3,8 +3,8 @@
  *
  * The ground is not authored here: `buildTerrainPlan` classifies the shipped
  * map's `P` tiles with the same rule the game renderer uses, so the prototype
- * cannot invent a route the map does not have. The buildings are context-only
- * massing at the generator's verified footprints; they are not shipped art.
+ * cannot invent a route the map does not have. The three shop frontages are
+ * authored Ultima3D GLBs placed at the generator's verified `W` footprints.
  */
 import villageMap from "../data/maps/clover-village.json" with { type: "json" };
 import { buildTerrainPlan } from "../game/terrainSurface.ts";
@@ -50,7 +50,14 @@ function toGroundTile(tile: {
 export interface ContextBuilding {
   readonly id: "cafe" | "research-shop" | "florist";
   readonly name: string;
-  readonly sign: string;
+  /** Authored GLB, authored 1 unit = 1 tile with its front toward recipe +Y. */
+  readonly model: string;
+  /** Uniform scale that fits the authored model inside the verified footprint. */
+  readonly modelScale: number;
+  /** Local +Y distance from the model origin to its authored front wall. */
+  readonly frontOffset: number;
+  /** Gap between the front wall and the footprint's door row. */
+  readonly setback: number;
   /** Inclusive map footprint, matching scripts/generate-clover-village.mjs. */
   readonly x0: number;
   readonly y0: number;
@@ -58,58 +65,71 @@ export interface ContextBuilding {
   readonly y1: number;
   /** Walkable tile immediately in front of the door. */
   readonly door: { readonly x: number; readonly y: number };
-  readonly wallColor: number;
-  readonly roofColor: number;
-  readonly trimColor: number;
-  readonly awningColor: number;
-  readonly doorColor: number;
 }
 
-/** Context-only frontages at the generator's real footprints, never relocated for framing. */
+export interface BuildingPlacement {
+  /** World-space centre of the model origin. */
+  readonly x: number;
+  readonly z: number;
+  readonly scale: number;
+  /** Half turn: recipe +Y front becomes world +Z, facing the plaza. */
+  readonly yaw: number;
+}
+
+/**
+ * Authored frontages at the generator's real footprints, never relocated for
+ * framing. The café GLB is authored larger than its five-by-four plot, so it
+ * is scaled to the plot depth; the other two are authored at plot scale.
+ */
 export const CLOVER_CONTEXT_BUILDINGS: readonly ContextBuilding[] = [
   {
     id: "cafe",
     name: "Café Biscuit",
-    sign: "CAFÉ BISCUIT",
+    model: "/experimental/cafe_biscuit.glb",
+    modelScale: 0.59,
+    frontOffset: 3.63,
+    setback: 0,
     x0: 15,
     y0: 25,
     x1: 19,
     y1: 28,
     door: { x: 17, y: 29 },
-    wallColor: 0xe8d7b7,
-    roofColor: 0xa8583c,
-    trimColor: 0x6b4a34,
-    awningColor: 0xc9918e,
-    doorColor: 0x543b2b,
   },
   {
     id: "research-shop",
     name: "Research Shop",
-    sign: "RESEARCH SHOP",
+    model: "/experimental/research_shop.glb",
+    modelScale: 1,
+    frontOffset: 2.2,
+    setback: 0.2,
     x0: 51,
     y0: 22,
     x1: 56,
     y1: 26,
     door: { x: 54, y: 27 },
-    wallColor: 0xd9c9a7,
-    roofColor: 0x4d6a57,
-    trimColor: 0x5b4432,
-    awningColor: 0x89a890,
-    doorColor: 0x4c3928,
   },
   {
     id: "florist",
     name: "Maple's Florist",
-    sign: "FLORIST",
+    model: "/experimental/florist_shop.glb",
+    modelScale: 1,
+    frontOffset: 1.7,
+    setback: 0.2,
     x0: 55,
     y0: 35,
     x1: 59,
     y1: 38,
     door: { x: 57, y: 39 },
-    wallColor: 0xf0dfd1,
-    roofColor: 0x7c5b78,
-    trimColor: 0x6a4b3c,
-    awningColor: 0xd9a6ae,
-    doorColor: 0x583d31,
   },
 ];
+
+/** Park an authored shop on its verified footprint, front wall at the door row. */
+export function buildingPlacement(building: ContextBuilding): BuildingPlacement {
+  const tilesWide = building.x1 - building.x0 + 1;
+  return {
+    x: building.x0 + tilesWide / 2,
+    z: building.y1 + 1 - building.setback - building.frontOffset * building.modelScale,
+    scale: building.modelScale,
+    yaw: Math.PI,
+  };
+}
