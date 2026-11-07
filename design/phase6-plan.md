@@ -303,6 +303,16 @@ existing 13 C→S / 15 S→C messages.
   rate. The tusk and sinew are guaranteed, the helmet is guaranteed, and the bow/cloak are
   45% each. Pinned by `tests/data/dungeon-rewards.test.ts`. Gear upgrades and the crafting
   recipe that consumes these materials are still Slices D and C.
+- Great Boar tuning (2026-11-07, live browser pass): level-ups do not raise combat stats,
+  so a gated level-3 courier fights with base class numbers. The boss was retuned from
+  220 HP / 13 attack / 7 defense / 6 s Slam / 9 s Stomp / 3 s root to 130 HP / 10 attack /
+  4 defense / 7 s Slam at 135% / 10 s Stomp at a 2 s root and 3-tile reach. In the real
+  client a base-stat bear took the boss from 130 to 28 HP in 90 s with one instance
+  respawn; before the pass the same bear died twice and removed under half the boss's HP.
+  The dungeon objective card was also moved above the skill bar, which it overlapped during
+  the fight. `tests/data/dungeon-balance.test.ts` pins the winnability envelope. The ranged
+  pass never reached the boss (driver navigation, not the encounter), so ranged feel and the
+  moved card remain `REQUIRES BROWSER VERIFICATION`.
 - Earlier build note (Slice B): the Den map with two Sentinels and the Great Boar, the village
   `object-dungeon-den` entrance, the level-3/Courier gate in `DungeonEntrance.ts`, the
   `enter_dungeon` flow, boss completion (Stamps + XP once), instance respawn on defeat, and
@@ -326,17 +336,36 @@ existing 13 C→S / 15 S→C messages.
 
 ### Slice C — Crafting
 
-- `recipes.json` + `Crafting.ts` + `craft` handler + station interactable + crafting panel
-  + `recipes_updated`/`inventory_updated` wiring.
-- Tests: station range; missing materials; stack consumption across two stacks; locked
-  parcel never consumed; Stamps insufficient; output granted + audited; full-inventory
-  rejection; recipe catalog validation (unknown material/output, bad station).
-- Gate: focused tests + `npm run validate`.
+- Built 2026-11-07: `src/data/recipes.json` (three Valley Set recipes), `validateRecipes`
+  in `validate-content`, `Crafting.ts` (atomic removal/output/Stamp transaction), the
+  `object-crafting-station` in Clover Village at (40,23), `craft_state`/`craft` socket
+  messages gated by station range, and `CraftingPanel.ts` in the `hud-modal` shell.
+- Recipes consume Den materials: helm 2 hide + 2 sinew + 1 amber, bow 1 great tusk +
+  2 sinew + 2 amber, cloak 3 hide + 1 sinew + 2 amber; level 3, no Stamp fee.
+- Tests: `tests/server/crafting.test.ts` (success, shortage without partial spend,
+  locked parcel excluded, level, unknown recipe, Stamp spend + audit, full-inventory
+  rollback, state counts), `tests/server/crafting-ws.test.ts` (station gate, unknown
+  recipe, success payloads), `tests/data/crafting-recipes.test.ts` (catalog, station,
+  Den inputs). Panel layout and click feel remain `REQUIRES BROWSER VERIFICATION`.
+- Gate: `npm run verify`.
 
-### Slice D — Gear upgrades (D6)
+### Slice D — Gear upgrades (D6) — built 2026-11-07
 
-- Gear level in `stack_meta`, derived-stat scaling, upgrade recipe + audit, panel tab.
-- Tests: level cap, stat scaling at 1/2/3, upgrades survive re-equip, audit rows.
+- Gear level lives per instance in `stack_meta.gearLevel`; `src/game/gear.ts` owns the
+  shared parse/scale/merge helpers, and `getDerivedEquipmentStats` plus the inventory
+  snapshot apply `1 + 0.1 × (level − 1)` to base stats.
+- One rule in `recipes.json` (`upgrade-gear`): 2 × Boar Sinew + 1 × Den Amber, level 3,
+  no Stamp fee, max level 3, station `object-crafting-station`. `upgradeGear` checks
+  ownership, level, cap, materials and Stamps, then consumes and writes the level and
+  `item_upgrade` audit row in one transaction.
+- Socket `upgrade_gear` re-checks station range, refreshes live session stats when the
+  upgraded item is equipped, and returns `gear_upgraded` + inventory + refreshed state.
+  `CraftingPanel` lists owned gear with current → next stats and an Upgrade button.
+- Tests: `tests/server/crafting.test.ts` (level written, sinew/amber consumed, cap,
+  shortage without partial spend, foreign gear, level gate, derived-stat scaling through
+  re-equip, audit), `tests/server/crafting-ws.test.ts` (station gate + ack payloads),
+  `tests/data/crafting-recipes.test.ts` (rule catalog and validation). Panel layout and
+  click feel remain `REQUIRES BROWSER VERIFICATION`.
 
 ### Slice E — Documentation and full gate
 

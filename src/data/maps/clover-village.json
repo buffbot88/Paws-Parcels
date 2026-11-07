@@ -119,6 +119,17 @@
    ]
   },
   {
+   "id": "object-crafting-station",
+   "kind": "crafting-station",
+   "label": "Village Crafting Station",
+   "x": 36,
+   "y": 24,
+   "lines": [
+    "A sturdy workbench of oak and brass, kept tidy beside the post office counter.",
+    "Den hide, sinew and amber wait in labelled drawers. Bring the materials and the station does the rest."
+   ]
+  },
+  {
    "id": "object-quest-board",
    "kind": "quest-board",
    "label": "Quest Board",

@@ -1,4 +1,5 @@
 import { apiPath } from "../config.ts";
+import type { CraftedItem, CraftingState, GearUpgraded } from "../types/CraftingTypes.ts";
 
 /**
  * Transport/protocol boundary for the Phase 2 game server (design/network-protocol.md).
@@ -210,6 +211,12 @@ export interface GameSocketCallbacks {
   onCombatEvent?: (event: NetCombatEvent) => void;
   onDungeonEntered?: (info: NetDungeonEntered) => void;
   onDungeonCompleted?: (info: NetDungeonCompleted) => void;
+  /** Server recipe list with owned material counts. */
+  onCraftingState?: (state: CraftingState) => void;
+  /** The server committed a craft; inventory_updated follows. */
+  onCrafted?: (item: CraftedItem) => void;
+  /** The server raised one gear instance's level. */
+  onGearUpgraded?: (item: GearUpgraded) => void;
   onRespawn?: (info: NetRespawnInfo) => void;
   onLoot?: (sourceId: string, items: { itemKey: string; quantity: number }[]) => void;
   onNpcInteraction?: (npcId: string, quests: NetQuestSnapshot[]) => void;
@@ -464,6 +471,27 @@ export class GameSocket {
     this.ws.send(encodeMessage({ type: "move_intent", dx, dy }));
   }
 
+  /** Ask for the recipe list and owned material counts. */
+  requestCraftingState(): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "craft_state" }));
+  }
+
+  /** Raise one owned gear instance by a level; the server re-checks everything. */
+  upgradeGear(itemInstanceId: number): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "upgrade_gear", itemInstanceId }));
+  }
+
+  /** Craft a recipe; the server re-checks station, level, materials and space. */
+  craft(recipeId: string): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
+    if (this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "craft", recipeId }));
+  }
+
   /** Ask the server to interact with an NPC; range and quest completion are server-validated. */
   interact(targetId: string): void {
     if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
@@ -639,6 +667,46 @@ export class GameSocket {
       case "inventory_updated": {
         const state = normalizeInventoryState(msg);
         this.callbacks.onInventoryUpdated?.(state.items, Number(msg.stamps ?? 0), state);
+        break;
+      }
+      case "crafting_state":
+        if (Array.isArray(msg.recipes)) {
+          const upgrade = typeof msg.upgrade === "object" && msg.upgrade !== null
+            ? msg.upgrade as CraftingState["upgrade"]
+            : null;
+          this.callbacks.onCraftingState?.({
+            level: Number(msg.level ?? 1),
+            stamps: Number(msg.stamps ?? 0),
+            recipes: msg.recipes as CraftingState["recipes"],
+            upgrade,
+          });
+        }
+        break;
+      case "gear_upgraded": {
+        const itemInstanceId = Number(msg.itemInstanceId ?? 0);
+        if (Number.isInteger(itemInstanceId) && itemInstanceId > 0) {
+          this.callbacks.onGearUpgraded?.({
+            itemInstanceId,
+            itemKey: typeof msg.itemKey === "string" ? msg.itemKey : "",
+            name: typeof msg.name === "string" ? msg.name : "Gear",
+            gearLevel: Number(msg.gearLevel ?? 1),
+            itemStats: normalizeNumericRecord(msg.itemStats),
+          });
+        }
+        break;
+      }
+      case "crafted": {
+        const recipeId = typeof msg.recipeId === "string" ? msg.recipeId : "";
+        const itemKey = typeof msg.itemKey === "string" ? msg.itemKey : "";
+        if (recipeId !== "" && itemKey !== "") {
+          this.callbacks.onCrafted?.({
+            recipeId,
+            itemKey,
+            name: typeof msg.name === "string" ? msg.name : itemKey,
+            quantity: Number(msg.quantity ?? 1),
+            stamps: Number(msg.stamps ?? 0),
+          });
+        }
         break;
       }
       case "player_joined":

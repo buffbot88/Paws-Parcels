@@ -38,6 +38,7 @@ import { PlayerStatusCard } from "../ui/PlayerStatusCard.ts";
 import { LevelUpBanner } from "../ui/LevelUpBanner.ts";
 import { levelUpMoment } from "../ui/hud/progression.ts";
 import { sfx } from "../audio/sfx.ts";
+import type { CraftedItem, CraftingState, GearUpgraded } from "../types/CraftingTypes.ts";
 import {
   isNewerSnapshotSequence,
   isSnapshotForZone,
@@ -152,6 +153,12 @@ export class NetworkSystem {
   onDungeonEntered: ((info: NetDungeonEntered) => void) | null = null;
   /** The Den's boss fell and completion rewards were granted. */
   onDungeonCompleted: ((info: NetDungeonCompleted) => void) | null = null;
+  /** Server recipe list with owned counts (crafting panel). */
+  onCraftingState: ((state: CraftingState) => void) | null = null;
+  /** A craft committed; the inventory update follows on the same socket. */
+  onCrafted: ((item: CraftedItem) => void) | null = null;
+  /** One gear instance gained a level. */
+  onGearUpgraded: ((item: GearUpgraded) => void) | null = null;
   /** The server refused a zone switch — the scene should return to `zoneId`
    * (the last zone the server confirmed) and show `message`. */
   onZoneJoinRejected: ((zoneId: string, message: string) => void) | null = null;
@@ -275,6 +282,21 @@ export class NetworkSystem {
   /** Ask the server to open (or resume) the dungeon behind an entrance object. */
   enterDungeon(targetId: string): void {
     this.socket?.enterDungeon(targetId);
+  }
+
+  /** Fetch the recipe list for the open crafting panel. */
+  requestCraftingState(): void {
+    this.socket?.requestCraftingState();
+  }
+
+  /** Craft a recipe; the server re-checks station, level, materials and space. */
+  craft(recipeId: string): void {
+    this.socket?.craft(recipeId);
+  }
+
+  /** Raise one owned gear instance; the server re-checks ownership and costs. */
+  upgradeGear(itemInstanceId: number): void {
+    this.socket?.upgradeGear(itemInstanceId);
   }
 
   /** Accept a quest offered by an NPC. */
@@ -613,6 +635,15 @@ export class NetworkSystem {
       this.expectedZoneId = info.zoneId;
       this.socket?.joinZone(info.zoneId);
       this.onDungeonEntered?.(info);
+    };
+    socket.callbacks.onCraftingState = (state) => this.onCraftingState?.(state);
+    socket.callbacks.onCrafted = (item) => {
+      toasts.show(`${item.name} crafted`, "success");
+      this.onCrafted?.(item);
+    };
+    socket.callbacks.onGearUpgraded = (item) => {
+      toasts.show(`${item.name} upgraded to level ${item.gearLevel}`, "success");
+      this.onGearUpgraded?.(item);
     };
     socket.callbacks.onDungeonCompleted = (info) => {
       this.statusCard?.setStatus({ stamps: info.stamps });

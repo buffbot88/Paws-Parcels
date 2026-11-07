@@ -28,6 +28,7 @@ import { ViewCuller, type Cullable } from "./viewCulling.ts";
 import { propBlockedTiles } from "../game/propCollision.ts";
 import { openSalon } from "../ui/SalonPanel.ts";
 import { DungeonPanel } from "../ui/DungeonPanel.ts";
+import { CraftingPanel } from "../ui/CraftingPanel.ts";
 import { InteractionSystem, type InteractionTarget } from "../systems/InteractionSystem.ts";
 import { sanitizeSpawn } from "../systems/MapValidator.ts";
 import { selectDialogueSet } from "../systems/DialogueService.ts";
@@ -1351,6 +1352,16 @@ export class OverworldScene extends Phaser.Scene {
       dialoguePanel.open({ speaker: target.label, lines: target.lines ?? [] }, () => undefined);
       // The server re-checks range, level and rank; this is only a request.
       this.network.enterDungeon(target.id);
+    } else if (target.kind === "crafting-station") {
+      // The server re-checks station range, level, materials and space on every
+      // craft; the panel only renders the recipe state it is handed.
+      const panel = CraftingPanel.ensure(
+        (recipeId) => this.network.craft(recipeId),
+        (itemInstanceId) => this.network.upgradeGear(itemInstanceId),
+      );
+      this.network.onCraftingState = (state) => panel.setState(state);
+      this.network.requestCraftingState();
+      panel.open();
     } else {
       dialoguePanel.open({ speaker: target.label, lines: target.lines ?? [] }, () => undefined);
       const active = this.questTracker.getActiveQuest();

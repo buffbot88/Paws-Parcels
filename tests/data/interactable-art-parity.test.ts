@@ -40,6 +40,8 @@ describeInteractableArtParity({
     "object-hollow-oak": [CloverVillageTextureKeys.hollowOak],
     // The dungeon mouth sits in the same old oak's roots (D7: reused art).
     "object-dungeon-den": [CloverVillageTextureKeys.hollowOak],
+    // Workbench beside the counter (reuses the bench prop as a sturdy bench).
+    "object-crafting-station": [CloverVillageTextureKeys.bench],
     "object-picnic-blanket": [CloverVillageTextureKeys.picnic],
   },
   definitions: getCloverVillageSetPieceDefinitions(),

@@ -73,6 +73,10 @@ export interface CharacterProfile {
       icon: string | null;
       equippedSlot: string | null;
       equipmentSlot: string | null;
+      /** Instance gear level (1 = as crafted). */
+      gearLevel?: number;
+      /** Item stats after gear-level scaling. */
+      itemStats?: Record<string, number>;
       /** Wear state for a locked quest parcel; null for every other item. */
       parcel: ParcelSnapshot | null;
     }[];
@@ -224,7 +228,7 @@ export async function getCharacterProfile(characterId: number): Promise<Characte
     character: { id: Number(row.id), name: String(row.name ?? ""), classId: Number(row.class_id), level: Number(row.level ?? 1), experience: Number(row.experience ?? 0), stamps: Number(row.stamps ?? 0), courierRank: String(row.courier_rank ?? "Trainee"), hp: Number(row.hp ?? 0), maxHp: Number(row.max_hp ?? 0), resource: Number(row.resource_current ?? 0), zoneId: String(row.zone_id ?? ""), pos: { x: Number(row.pos_x ?? 0), y: Number(row.pos_y ?? 0) }, appearance: parseJsonObject(row.appearance) },
     class: { key: String(row.class_key ?? ""), name: String(row.class_name ?? ""), animal: String(row.animal ?? ""), role: String(row.role ?? ""), primaryResource: String(row.primary_resource ?? ""), resourceMax: Number(row.resource_max ?? 0), description: String(row.class_description ?? "") },
     stats,
-    inventory: { slotCount: equipmentState.slotCount, items: equipmentState.items.map((item) => ({ instanceId: item.itemInstanceId, slot: item.slot, quantity: item.quantity, key: item.itemKey, name: item.name, description: item.description, category: item.category, rarity: item.rarity, icon: item.icon, equippedSlot: item.equippedSlot, equipmentSlot: item.equipmentSlot, parcel: item.parcel })) },
+    inventory: { slotCount: equipmentState.slotCount, items: equipmentState.items.map((item) => ({ instanceId: item.itemInstanceId, slot: item.slot, quantity: item.quantity, key: item.itemKey, name: item.name, description: item.description, category: item.category, rarity: item.rarity, icon: item.icon, equippedSlot: item.equippedSlot, equipmentSlot: item.equipmentSlot, gearLevel: item.gearLevel, itemStats: item.itemStats, parcel: item.parcel })) },
     equipment: equipmentState.equipment,
     derived: equipmentState.stats,
     skills: { skillPoints: Number(row.skill_points ?? 0), entries: skillRows.map((skill) => ({ key: String(skill.skill_key), name: String(skill.name), description: String(skill.description), cost: Number(skill.cost ?? 1), requiredLevel: Number(skill.required_level ?? 1), prerequisiteKey: skill.prerequisite_key === null ? null : String(skill.prerequisite_key), unlocked: Number(skill.unlocked) === 1 })) },

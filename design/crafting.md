@@ -3,7 +3,7 @@
 > Companion docs: [`BuildPlan.md`](../BuildPlan.md), [`decisions.md`](decisions.md),
 > [`monsters.md`](monsters.md), [`dungeons.md`](dungeons.md),
 > [`database-schema.md`](database-schema.md).
-> Status: ⬜ planned (Phase 6 implementation).
+> Status: 🟢 built (Phase 6, Slices C and D: crafting and gear upgrades).
 
 ---
 
@@ -24,10 +24,14 @@
 | Upgrade material | Monster drops + dungeon | Upgrading existing gear level |
 | Base material | Monster drops (common) | Low-level gear + consumables |
 
-## 3. Crafting station (MVP)
+## 3. Crafting station (built)
 
-One station in Main Village (near the shop counter: `object-crafting-station`). A player
-within 2 tiles of the station can open the crafting UI and use recipes.
+One station in Clover Village beside the post office counter: `object-crafting-station`
+at (40, 23). A player within 2 tiles of the station can open the crafting UI and use
+recipes; the server re-checks the station and the range on every craft. The panel is
+`src/ui/CraftingPanel.ts`, the model is `server/src/models/Crafting.ts`, and the socket
+messages are `craft_state` → `crafting_state` and `craft` → `crafted` +
+`inventory_updated`.
 
 ## 4. First recipe set
 
@@ -35,19 +39,34 @@ within 2 tiles of the station can open the crafting UI and use recipes.
 
 | Output | Materials required | Station |
 |---|---|---|
-| `item-valley-helmet` (head, gear) | 2 × `item-deer-antler`, 3 × `item-boar-hide` | Village station |
-| `item-valley-bow` (weapon, gear) | 1 × `item-boar-tusk`, 3 × `item-grouse-feather` | Village station |
-| `item-valley-cloak` (body, gear) | 2 × `item-fox-pelt`, 2 × `item-hare-fur` | Village station |
+| `item-valley-helmet` (head, gear) | 2 × `item-boar-hide`, 2 × `item-boar-sinew`, 1 × `item-den-amber` | Village station |
+| `item-valley-bow` (weapon, gear) | 1 × `item-great-boar-tusk`, 2 × `item-boar-sinew`, 2 × `item-den-amber` | Village station |
+| `item-valley-cloak` (body, gear) | 3 × `item-boar-hide`, 1 × `item-boar-sinew`, 2 × `item-den-amber` | Village station |
 
-Gear items provide base stat bonuses when equipped (e.g. `valley-helmet` = +5 defense).
+All three recipes require level 3 and have no Stamp fee; the materials come from the
+Den, so the gear set is the reward loop for the first dungeon. Recipes are static data
+in `src/data/recipes.json` and validated by `validateRecipes` in `npm run validate`.
+The server checks the recipe, level, unlocked (never locked parcel) stacks, Stamps and
+output space, then removes materials, inserts the output and writes `craft:` audit rows
+in one transaction. A shortage of space rolls everything back with `INVENTORY_FULL`.
 
-### Upgrade materials
+Gear items provide base stat bonuses when equipped (`valley-helmet` = +6 defense,
+`valley-bow` = +8 attack, `valley-cloak` = +5 defense and 1 weather protection).
+
+### Gear upgrades (built)
 
 | Input | Output | Materials |
 |---|---|---|
-| Any gear item + 1 upgrade | Gear level +1 | 2 × `item-boar-hide`, 50 Stamps |
+| Any owned gear instance | Gear level +1 | 2 × `item-boar-sinew`, 1 × `item-den-amber` |
 
-Max gear level = 3 for MVP gear. Each upgrade level adds +10% to the gear's base stat.
+Max gear level = 3. Each level above 1 adds **+10%** to the instance's base stats,
+applied by the server when deriving equipment stats and shown scaled in inventory and
+the station panel. The level is stored per instance in `inventory_items.stack_meta` as
+`{ "gearLevel": n }`, so it survives moving, equipping, unequipping and re-equipping;
+another copy of the same item stays at its own level. Upgrades require level 3, are
+station-gated, cost no Stamps for now, and are audited as `item_upgrade` with reason
+`upgrade:<instanceId>:<level>`. Failure codes: `GEAR_NOT_OWNED`, `GEAR_MAX_LEVEL`,
+`LEVEL_REQUIRED`, `INSUFFICIENT_MATERIALS`, `INSUFFICIENT_STAMPS`.
 
 ## 5. Server-side validation
 

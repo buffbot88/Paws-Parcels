@@ -783,7 +783,9 @@
 .dungeon-panel {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  /* Clear the centred skill bar: the objective card sat on top of the hotbar
+     and made both unreadable during the Den fight (live pass, 2026-11-07). */
+  bottom: calc(var(--hud-edge, 16px) + 56px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -812,6 +814,188 @@
   font-family: "Trebuchet MS", Arial, sans-serif;
   font-size: 12px;
   color: var(--ink-soft, #5c4a37);
+}
+
+/* Village crafting station -------------------------------------------------- */
+
+.crafting {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 220px;
+}
+
+.crafting__status {
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 12px;
+}
+
+.crafting__muted {
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 12px;
+}
+
+.crafting__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crafting-recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid rgba(176, 138, 95, 0.42);
+  border-radius: 12px;
+  background: rgba(234, 217, 188, 0.25);
+}
+
+.crafting-recipe--ready {
+  border-color: rgba(109, 165, 107, 0.7);
+  background: rgba(143, 201, 138, 0.14);
+}
+
+.crafting-recipe__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.crafting-recipe__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(109, 165, 107, 0.24);
+  font-size: 18px;
+}
+
+.crafting-recipe__header strong,
+.crafting-recipe__header span {
+  display: block;
+}
+
+.crafting-recipe__header span {
+  margin-top: 2px;
+  color: var(--login-ink-soft);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.crafting-recipe__description {
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 12px;
+}
+
+.crafting-recipe__materials {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crafting-material {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(255, 249, 237, 0.7);
+  font-size: 12px;
+}
+
+.crafting-material--ok span:last-child { color: #3f7a45; }
+.crafting-material--missing span:last-child { color: #a4472f; font-weight: bold; }
+
+.crafting-recipe__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.crafting-recipe__cost {
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-recipe__button {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: #fffdf6;
+  background: var(--login-leaf-deep);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.crafting-recipe__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.crafting-upgrade {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(109, 165, 107, 0.35);
+}
+
+.crafting-upgrade__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.crafting-upgrade__heading span {
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-gear {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid rgba(176, 138, 95, 0.42);
+  border-radius: 12px;
+  background: rgba(234, 217, 188, 0.22);
+}
+
+.crafting-gear__heading strong,
+.crafting-gear__heading span { display: block; }
+
+.crafting-gear__heading span {
+  margin-top: 2px;
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-gear__stats {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--login-ink-soft);
+  font-size: 11px;
+}
+
+.crafting-gear .crafting-recipe__button { grid-row: 1; grid-column: 2; }
+
+@media (max-width: 560px) {
+  .crafting-recipe__footer { flex-direction: column; align-items: stretch; }
+  .crafting-recipe__button { width: 100%; }
+  .crafting-gear { grid-template-columns: 1fr; }
+  .crafting-gear .crafting-recipe__button { grid-row: auto; grid-column: auto; }
 }
 
 /* ============================================================== */

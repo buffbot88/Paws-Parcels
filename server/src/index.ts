@@ -46,6 +46,7 @@ import {
   visitDeliveryStop,
 } from "./models/Quest.ts";
 import { getInventoryState, moveInventoryItem, equipItem, unequipItem } from "./models/Equipment.ts";
+import { craftRecipe, getCraftingState, upgradeGear } from "./models/Crafting.ts";
 import {
   activeRunForCharacter,
   completeRun,
@@ -247,6 +248,9 @@ async function main(): Promise<void> {
     getQuestInventory,
     resetFragileDeliveriesOnDefeat,
     getInventoryState,
+    getCraftingState,
+    craftRecipe,
+    upgradeGear,
     moveInventoryItem,
     equipItem,
     unequipItem,

@@ -131,15 +131,15 @@
       "familyId": "den",
       "levelMin": 4,
       "levelMax": 4,
-      "maxHp": 220,
-      "attack": 13,
-      "defense": 7,
+      "maxHp": 130,
+      "attack": 10,
+      "defense": 4,
       "speed": 100.0,
       "aggroBehavior": "aggro",
       "attackBehavior": "melee",
       "abilities": [
-        { "kind": "aoe", "name": "Tusk Slam", "range": 1, "radius": 1, "damageMultiplier": 1.5, "cooldownSeconds": 6 },
-        { "kind": "root", "name": "Charge Stomp", "range": 2, "durationSeconds": 3, "cooldownSeconds": 9 }
+        { "kind": "aoe", "name": "Tusk Slam", "range": 1, "radius": 1, "damageMultiplier": 1.35, "cooldownSeconds": 7 },
+        { "kind": "root", "name": "Charge Stomp", "range": 3, "durationSeconds": 2, "cooldownSeconds": 10 }
       ],
       "lootTable": [
         { "key": "item-great-boar-tusk", "chance": 1.0, "quantity": 1 },

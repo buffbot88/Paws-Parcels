@@ -3,6 +3,7 @@ import type { ItemCategory } from "../types/ItemTypes.ts";
 import type { QuestDefinition, QuestType } from "../types/QuestTypes.ts";
 import type { StaticContentData } from "../types/ContentData.ts";
 import { MAP_DIMENSIONS } from "../game/Maps.ts";
+import type { CraftRecipe, GearUpgradeRule } from "../types/CraftingTypes.ts";
 
 export interface ValidationResult {
   errors: string[];
@@ -385,6 +386,104 @@ export function validateQuestDefeatMonsters(
 /** Mirrors the server's shipped-quest filter (server/src/models/questFilter.ts). */
 function isShippedQuest(q: QuestDefinition): boolean {
   return (q.chainPosition ?? 0) > 0 || q.phase === "4B";
+}
+
+/**
+ * Crafting recipes must reference real items and a real station, and every
+ * recipe needs at least one material. Outputs are gear, so a typo cannot
+ * silently craft a quest item.
+ */
+export function validateGearUpgrades(
+  upgrades: readonly GearUpgradeRule[],
+  itemIds: ReadonlySet<string>,
+  interactableIds: ReadonlySet<string>,
+): ValidationResult {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  for (const upgrade of upgrades) {
+    if (!upgrade.id) errors.push("recipes.json: upgrade missing id");
+    else if (seen.has(upgrade.id)) errors.push(`recipes.json: duplicate upgrade id "${upgrade.id}"`);
+    seen.add(upgrade.id);
+    const label = upgrade.id || "(missing id)";
+    if (upgrade.kind !== "upgrade") errors.push(`upgrade ${label}: kind must be "upgrade"`);
+    if (!interactableIds.has(upgrade.station)) {
+      errors.push(`upgrade ${label}: station "${upgrade.station}" is not a map interactable`);
+    }
+    if (!Number.isInteger(upgrade.requiredLevel) || upgrade.requiredLevel < 1) {
+      errors.push(`upgrade ${label}: requiredLevel must be a positive integer`);
+    }
+    if (!Number.isInteger(upgrade.maxLevel) || upgrade.maxLevel < 2 || upgrade.maxLevel > 9) {
+      errors.push(`upgrade ${label}: maxLevel must be an integer between 2 and 9`);
+    }
+    if (!Number.isFinite(upgrade.statBonusPerLevel) || upgrade.statBonusPerLevel <= 0 || upgrade.statBonusPerLevel > 1) {
+      errors.push(`upgrade ${label}: statBonusPerLevel must be between 0 and 1`);
+    }
+    if (!Number.isInteger(upgrade.stampCost) || upgrade.stampCost < 0) {
+      errors.push(`upgrade ${label}: stampCost must be a non-negative integer`);
+    }
+    if (!Array.isArray(upgrade.materials) || upgrade.materials.length === 0) {
+      errors.push(`upgrade ${label}: needs at least one material`);
+    }
+    const keys = new Set<string>();
+    for (const material of upgrade.materials ?? []) {
+      if (!itemIds.has(material.key)) errors.push(`upgrade ${label}: material "${material.key}" is not a known item`);
+      if (!Number.isInteger(material.quantity) || material.quantity < 1) {
+        errors.push(`upgrade ${label}: material "${material.key}" quantity must be a positive integer`);
+      }
+      if (keys.has(material.key)) errors.push(`upgrade ${label}: material "${material.key}" is listed twice`);
+      keys.add(material.key);
+    }
+  }
+  return { errors, warnings: [], ok: errors.length === 0 };
+}
+
+export function validateRecipes(
+  recipes: readonly CraftRecipe[],
+  itemIds: ReadonlySet<string>,
+  interactableIds: ReadonlySet<string>,
+): ValidationResult {
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  for (const recipe of recipes) {
+    if (!recipe.id) errors.push("recipes.json: record missing id");
+    else if (seen.has(recipe.id)) errors.push(`recipes.json: duplicate id "${recipe.id}"`);
+    seen.add(recipe.id);
+    const label = recipe.id || "(missing id)";
+
+    if (recipe.kind !== "craft") errors.push(`recipe ${label}: kind must be "craft"`);
+    if (!Number.isInteger(recipe.requiredLevel) || recipe.requiredLevel < 1) {
+      errors.push(`recipe ${label}: requiredLevel must be a positive integer`);
+    }
+    if (!Number.isInteger(recipe.stampCost) || recipe.stampCost < 0) {
+      errors.push(`recipe ${label}: stampCost must be a non-negative integer`);
+    }
+    if (!interactableIds.has(recipe.station)) {
+      errors.push(`recipe ${label}: station "${recipe.station}" is not a map interactable`);
+    }
+    if (!itemIds.has(recipe.output.key)) {
+      errors.push(`recipe ${label}: output "${recipe.output.key}" is not a known item`);
+    }
+    if (!Number.isInteger(recipe.output.quantity) || recipe.output.quantity < 1) {
+      errors.push(`recipe ${label}: output quantity must be a positive integer`);
+    }
+    if (!Array.isArray(recipe.materials) || recipe.materials.length === 0) {
+      errors.push(`recipe ${label}: needs at least one material`);
+    }
+    const materialKeys = new Set<string>();
+    for (const material of recipe.materials) {
+      if (!itemIds.has(material.key)) {
+        errors.push(`recipe ${label}: material "${material.key}" is not a known item`);
+      }
+      if (!Number.isInteger(material.quantity) || material.quantity < 1) {
+        errors.push(`recipe ${label}: material "${material.key}" quantity must be a positive integer`);
+      }
+      if (materialKeys.has(material.key)) {
+        errors.push(`recipe ${label}: material "${material.key}" is listed twice`);
+      }
+      materialKeys.add(material.key);
+    }
+  }
+  return { errors, warnings: [], ok: errors.length === 0 };
 }
 
 /** Each prerequisite cycle, as the quest ids walked from its first repeated node. */

@@ -31,7 +31,9 @@ export type InteractableKind =
   | "shop"
   | "sign"
   /** A dungeon entrance: interacting asks the server to open a private run. */
-  | "dungeon";
+  | "dungeon"
+  /** The village crafting station: interacting opens the recipe panel. */
+  | "crafting-station";
 
 /** A static, interactable map object (design/world-map.md `object-*` entries). */
 export interface MapInteractable {

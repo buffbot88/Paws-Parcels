@@ -46,12 +46,13 @@
 
 - **Key:** `monster-great-boar`
 - **Level:** 4
-- **HP:** 200
-- **Attack:** 12
-- **Defense:** 6
-- **Abilities:**
-  - Tusk Slam (melee AoE in a 1-tile radius, 150% damage)
-  - Charge Stomp (roots the closest player in place for 3 s)
+- **HP:** 130
+- **Attack:** 10
+- **Defense:** 4
+- **Abilities:** (tuned 2026-11-07 against level-3 base stats — see
+  `tests/data/dungeon-balance.test.ts`)
+  - Tusk Slam (melee AoE in a 1-tile radius, 135% damage, 7 s cooldown)
+  - Charge Stomp (roots the closest player within 3 tiles for 2 s, 10 s cooldown)
 - **Loot table:**
 
 | Item | Chance | Quantity |

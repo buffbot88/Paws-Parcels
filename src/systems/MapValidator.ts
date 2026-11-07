@@ -12,6 +12,7 @@ const INTERACTABLE_KINDS: readonly string[] = [
   "shop",
   "sign",
   "dungeon",
+  "crafting-station",
 ] as const satisfies readonly InteractableKind[];
 
 export interface MapValidationResult {
