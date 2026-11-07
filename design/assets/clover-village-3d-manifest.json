@@ -368,7 +368,8 @@
       "status": "provisional-hero",
       "approval": {
         "technical": "approved",
-        "visual": "pending in-composition review"
+        "visual": "approved — circular bed reads as raised from the wide camera",
+        "visualReviewed": "2026-11-07"
       },
       "artDirection": "Raised kerb for the central garden: two courses of laid limestone with an overhanging cap, hairline joints and per-block jitter so it reads as hand-built edging rather than an extruded donut. Stone palette shared with the Post Office frontage.",
       "export": {
@@ -429,7 +430,8 @@
       "status": "provisional-hero",
       "approval": {
         "technical": "approved",
-        "visual": "pending in-composition review"
+        "visual": "approved — three tiers read; no soil margin inside the kerb",
+        "visualReviewed": "2026-11-07"
       },
       "artDirection": "The planted interior of the central bed: domed dark soil under a dense leaf carpet, clover patches, and colour-grouped flower masses (white daisies with warm eyes, gold and cream, pink, rose, lilac, blue). Bloom heads are flat petal discs, not cones, because the game camera looks down.",
       "export": {
@@ -507,7 +509,8 @@
       "status": "provisional-hero",
       "approval": {
         "technical": "approved",
-        "visual": "pending in-composition review"
+        "visual": "provisionally approved — silhouette and parcel read from the south",
+        "visualReviewed": "2026-11-07"
       },
       "artDirection": "Standing bunny mailman commemorated in warm light stone: long upright ears, rounded friendly face, low postal cap with peaked brim, jacket lapels, belt and a dark strap crossing the chest to a satchel at the front of the hip, and a squared parcel held forward in both paws with green ribbon bands and a postal stamp. Proportions are chunky and soft; the parcel, cap and satchel are the three cues that must survive gameplay distance.",
       "export": {
@@ -566,7 +569,8 @@
       "status": "provisional-hero",
       "approval": {
         "technical": "approved",
-        "visual": "pending in-composition review"
+        "visual": "approved — angle, seating read and spacing against the bed hold",
+        "visualReviewed": "2026-11-07"
       },
       "artDirection": "Plaza park bench: three open-jointed seat planks over deep timber end frames capped in iron, a five-slat back leaned 9 degrees, top and mid rails, and a front apron with iron bolts. One reusable GLB, repeated and mirrored around the ring rather than modelled per seat.",
       "recipe": {
@@ -630,7 +634,8 @@
       "status": "provisional-hero",
       "approval": {
         "technical": "approved",
-        "visual": "pending in-composition review"
+        "visual": "approved — one lamp design across the square and the porch",
+        "visualReviewed": "2026-11-07"
       },
       "artDirection": "Warm plaza lantern: iron shoe, tapered octagonal timber post with two iron collars, a square glazed head (1.73-2.07) framed by four iron corner posts, a hipped roof and an iron finial. Axially symmetric, so the porch pair and the plaza pair share one GLB with no facing turn.",
       "recipe": {
@@ -722,9 +727,10 @@
         "bench-clover",
         "lantern-post-clover"
       ],
-      "measuredApronTiles": 1.8
+      "measuredApronTiles": 1.8,
+      "placementVerdict": "planters cleared from the bench arms and the spawn row; arrangement approved visually"
     },
-    "nextUp": "postal-dressing",
+    "nextUp": "village-connection-context-pass",
     "buildOrder": [
       "garden-edging-ring",
       "rabbit-courier-statue",
@@ -736,6 +742,16 @@
       "postal-dressing",
       "frame-pass"
     ],
-    "rule": "one asset at a time: validate, render, place at final coordinate, record here, then next"
+    "rule": "one asset at a time: validate, render, place at final coordinate, record here, then next",
+    "visualReview": {
+      "date": "2026-11-07",
+      "camera": "prototype-garden.html?garden=1&labels=0&pull=2.0",
+      "verdict": "square approved as composed; closed to further decorative objects",
+      "open": [
+        "village connection: paving must run outward, the plaza is not a disc",
+        "browser walk checks (spawn -> porch around both sides of the ring)"
+      ],
+      "note": "The circular edge in the wide shot is prototype scaffolding (plazaStage.ts CircleGeometry + RingGeometry); the shipped renderer paints paving from map P density, so it does not carry into the village layout. See clover-village-central-composition.md section 9."
+    }
   }
 }
