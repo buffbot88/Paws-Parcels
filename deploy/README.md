@@ -15,6 +15,35 @@ The generated catalogs are currently tracked so the Apache/static deployment can
 - `asset-catalog/.htaccess` is an authored cache policy for the deployed catalog directory.
 - The deployed catalogs reference `/reference/assets/`; the matching reference archive must be present on hosts that serve catalog previews.
 
+## Alpha Apache host requirements
+
+The Alpha vhost at `/etc/httpd/conf.d/00-pawsandparcels.conf` is host-managed, root-owned, and outside this repository. Preserve these requirements when rebuilding the host:
+
+- The vhost serves `dist/` directly and sets `AllowOverride None` on that directory, so `dist/.htaccess` is ignored on Alpha. Do not rely on its SPA fallback there.
+- `npm run build` creates an extensionless `dist/game` copy of `dist/index.html`. This is intentional: Apache serves that file as HTML at exactly `/game` without a redirect. Keep the alias generation in the build script.
+- The no-cache entry-point rule must include the exact `game` filename so revalidation applies to `/game` as well as `.html` files:
+
+```apache
+<FilesMatch "(\.html|^game$|^client-version\.txt|^client-config\.txt)$">
+    Header set Cache-Control "no-cache"
+</FilesMatch>
+```
+
+- After changing the vhost, validate and reload Apache as root:
+
+```bash
+apachectl configtest && systemctl reload httpd
+```
+
+- Verify the headers on the live host:
+
+```bash
+curl -sSI https://pawsandparcels.agpstudios.org/game | grep -i cache-control
+curl -sSI https://pawsandparcels.agpstudios.org/ | grep -i cache-control
+```
+
+Both entry points should return `Cache-Control: no-cache`. Hashed files under `/static/` should remain `public, max-age=31536000, immutable`. Without the `^game$` clause, Apache may serve a stale extensionless shell after a rebuild even though `/`, `/client-version.txt`, and hashed assets behave correctly.
+
 ## Source of truth
 
 Edit the generator inputs and source templates instead of generated files. Review generated diffs after regeneration because catalog output can be large. Do not commit secrets, runtime databases, temporary captures, or ad-hoc diagnostics under `deploy/`.

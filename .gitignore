@@ -40,3 +40,4 @@ src/data/*
 src/data/maps/*
 !src/data/maps/*.json
 Alpha.md
+/deploy
