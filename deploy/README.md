@@ -35,7 +35,7 @@ The Alpha vhost at `/etc/httpd/conf.d/00-pawsandparcels.conf` is host-managed, r
 apachectl configtest && systemctl reload httpd
 ```
 
-- The Alpha updater runs the automated release cache smoke check after a successful service restart. Run it manually after a rebuild or host change:
+- The Alpha updater runs the automated release cache smoke check after a successful service restart. The CI release-smoke workflow also checks `STAGING_BASE_URL` manually and on a daily schedule. Run it manually after a rebuild or host change:
 
 ```bash
 npm run release:smoke

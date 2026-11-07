@@ -236,10 +236,16 @@ permissions. It is a **checks-only** workflow: it builds but never publishes, de
 a database — hosting stays a manual/deploy-config concern. Bookkeeping steps mirror a clean
 checkout, including copying `server_config.test.example.json` into place.
 
+The [release cache smoke workflow](.github/workflows/release-smoke.yml) checks a staging origin
+with the repository variable `STAGING_BASE_URL` (Settings → Secrets and variables → Actions →
+Variables). It runs manually and on a daily schedule, and it is read-only: it never deploys. Run it
+manually before promoting a release; a scheduled run is skipped until the variable is configured.
+It uses the same `npm run release:smoke` entry headers check documented above.
+
 What CI does **not** cover: the Playwright browser suites (`npm run e2e`, needed browsers are not
-installed in the job), and the Ultima3D asset builders, which are validated in their own repository
-before a GLB lands here. Anything requiring visual judgement, live input or gameplay feel is
-`REQUIRES BROWSER VERIFICATION`.
+installed in the job), the live staging smoke check when no staging origin is configured, and the
+Ultima3D asset builders, which are validated in their own repository before a GLB lands here.
+Anything requiring visual judgement, live input or gameplay feel is `REQUIRES BROWSER VERIFICATION`.
 
 ## Admin Control Panel
 

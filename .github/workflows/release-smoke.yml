@@ -1,0 +1,46 @@
+name: Release cache smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Staging origin to check; overrides STAGING_BASE_URL
+        required: false
+        type: string
+  schedule:
+    # Daily drift check for the staging cache policy.
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  cache-smoke:
+    # A scheduled run skips until the repository variable is configured; a
+    # manual run can still supply base_url directly.
+    if: github.event_name == 'workflow_dispatch' || vars.STAGING_BASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Use Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Resolve staging target
+        env:
+          INPUT_BASE_URL: ${{ inputs.base_url }}
+          STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+        run: |
+          base="${INPUT_BASE_URL:-${STAGING_BASE_URL:-}}"
+          if [ -z "$base" ]; then
+            echo "::error::Set the STAGING_BASE_URL repository variable or pass the base_url workflow input."
+            exit 1
+          fi
+          echo "SMOKE_BASE_URL=$base" >> "$GITHUB_ENV"
+
+      - name: Check release cache headers
+        run: npm run release:smoke
