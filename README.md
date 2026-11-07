@@ -106,6 +106,7 @@ databases, account data, tokens or secrets; Git is source control, not a databas
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run validate` | Content + composition validation (`src/data`) |
 | `npm run verify` | typecheck → test → validate → build (the full local gate) |
+| `npm run release:smoke` | Verify live `/`, `/game`, and hashed asset cache headers |
 | `npm run e2e` | Playwright browser suite |
 | `npm run visual:baseline` | Playwright visual baseline |
 

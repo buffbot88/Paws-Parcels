@@ -19,6 +19,7 @@
     "test:watch": "node node_modules/vitest/vitest.mjs",
     "validate": "node scripts/validate-content.ts",
     "verify": "npm run typecheck && npm test && npm run validate && npm run build",
+    "release:smoke": "node scripts/check-release-cache.mjs",
     "assets:inventory": "node scripts/inventory-assets.mjs",
     "assets:catalog": "node \"Asset Catalog/build-standalone.mjs\"",
     "assets:browse": "node scripts/build-browse-assets.mjs",

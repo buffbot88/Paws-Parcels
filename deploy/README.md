@@ -35,14 +35,13 @@ The Alpha vhost at `/etc/httpd/conf.d/00-pawsandparcels.conf` is host-managed, r
 apachectl configtest && systemctl reload httpd
 ```
 
-- Verify the headers on the live host:
+- The Alpha updater runs the automated release cache smoke check after a successful service restart. Run it manually after a rebuild or host change:
 
 ```bash
-curl -sSI https://pawsandparcels.agpstudios.org/game | grep -i cache-control
-curl -sSI https://pawsandparcels.agpstudios.org/ | grep -i cache-control
+npm run release:smoke
 ```
 
-Both entry points should return `Cache-Control: no-cache`. Hashed files under `/static/` should remain `public, max-age=31536000, immutable`. Without the `^game$` clause, Apache may serve a stale extensionless shell after a rebuild even though `/`, `/client-version.txt`, and hashed assets behave correctly.
+It checks `/`, `/game`, `/client-version.txt`, and the hashed client asset; set `SMOKE_BASE_URL` to target another environment. Both entry points should return `Cache-Control: no-cache`, while hashed files under `/static/` should remain `public, max-age=31536000, immutable`. Without the `^game$` clause, Apache may serve a stale extensionless shell after a rebuild even though `/`, `/client-version.txt`, and hashed assets behave correctly.
 
 ## Source of truth
 

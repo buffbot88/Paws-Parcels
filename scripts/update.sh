@@ -58,9 +58,16 @@ fi
 sleep 2
 if systemctl is-active --quiet "$SERVICE" 2>/dev/null; then
   echo ""
-  echo "==> Done. Service is running."
+  echo "==> Service is running."
 else
   echo ""
   echo "==> WARNING: Service failed to start. Check: sudo journalctl -u $SERVICE -n 30"
   exit 1
 fi
+
+echo ""
+echo "==> Running release cache smoke check..."
+npm run release:smoke
+
+echo ""
+echo "==> Done."
