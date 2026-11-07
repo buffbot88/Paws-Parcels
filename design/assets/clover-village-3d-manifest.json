@@ -201,6 +201,79 @@
       }
     },
     {
+      "id": "florist-v1",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved in prototype — rose-and-cream flower shopfront reads at play scale",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Cream stucco flower shop with a plum hipped roof and dark ridge, timber sill and eave bands, striped rose-and-cream awning, two deep display windows with timber flower boxes and mixed blooms, a plank door with stone step, hanging baskets on the outer bays, and terracotta pots of greenery flanking the entrance.",
+      "footprintTiles": "x55-59 / y35-38, door faces the plaza (+Y recipe space, half-turned at placement)",
+      "recipe": {
+        "path": "design/assets/recipes/florist_shop_v1.recipe.json",
+        "nodeCount": 60,
+        "palette": [
+          "awning_cream",
+          "awning_rose",
+          "basket",
+          "bloom_cream",
+          "bloom_gold",
+          "bloom_lilac",
+          "bloom_rose",
+          "door_wood",
+          "glow_window",
+          "lantern_metal",
+          "leaf",
+          "roof_plum",
+          "roof_plum_dark",
+          "stone",
+          "stone_light",
+          "stucco_cream",
+          "terracotta",
+          "timber",
+          "timber_dark"
+        ]
+      },
+      "export": {
+        "glb": "public/experimental/florist_shop.glb",
+        "glbBytes": 496964,
+        "bakedTextures": [
+          "florist_shop_v1_albedo.png",
+          "florist_shop_v1_normal.png",
+          "florist_shop_v1_roughness.png"
+        ],
+        "collisionGlb": "output/export/florist_shop_v1_collision.glb",
+        "rootTransform": "translation [0, 0.11, 0] only (ground-snap lift, no rotation)"
+      },
+      "measuredGlbBounds": {
+        "width": 5.18,
+        "depth": 4.54,
+        "height": 4.0
+      },
+      "geometry": {
+        "triangles": 2508,
+        "materials": 19,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 8000,
+        "triangles": 2508,
+        "detail": "7 base checks pass; 8 non-manifold edges allowed for stylized hard-surface"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0",
+          "prototype-garden.html?view=wide&labels=0"
+        ],
+        "placement": "buildingPlacement() in src/prototype/villageContext.ts: world (57.5, 0, 37.1), scale 1, front wall 0.2 behind the door row",
+        "status": "placed on its verified footprint in the prototype; the shipped map still uses the 2D shop cutout"
+      }
+    },
+    {
       "artDirection": "Storybook canopy tree: leaning bark trunk on a moss mound, five branch beams, seven faceted foliage blobs in two greens, three base rocks. Reusable environmental foundation; future variants branch from this recipe.",
       "export": {
         "bakedTextures": [

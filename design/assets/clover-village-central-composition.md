@@ -389,8 +389,11 @@ where the only thing at the boundary is the stone ring.
 Next pass (prototype stage only — shipped map, collision and dressing untouched):
 
 1. drive the ground from the shipped map's paved tiles instead of the disc + ring;
-2. place the café, Research Shop and Florist frontages as context-only blocks at their real
-   footprints, so the four throats are judged against real buildings;
+2. **done** — the café, Research Shop and Florist frontages are authored GLBs standing on their
+   measured footprints, replacing the context-only massing, so the four throats are judged against
+   real buildings. `src/prototype/villageContext.ts` owns the placement metadata (model, scale,
+   front offset, setback) and `buildingPlacement()` derives the world transform from the map tile
+   row; the asset records live in `clover-village-3d-manifest.json`;
 3. re-run the reachability probe against that ground — the throats are then the map's own, not a
    drawn circle — and re-shoot from the same wide camera.
 
