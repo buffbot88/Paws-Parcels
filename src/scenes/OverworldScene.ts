@@ -229,7 +229,7 @@ export class OverworldScene extends Phaser.Scene {
   private world3dBuild = 0;
   /** The 3D camera's ground foreshortening, set once the 3D modules have loaded. */
   private world3dForeshortening = 1;
-  /** Which world renderer this session runs (2D is the shipped default). */
+  /** Which world renderer this session runs (3D is the shipped default). */
   private readonly renderMode: RendererMode = readRendererMode();
   /** Where the 3D badge hangs, or null when nothing is focused. */
   private badge3d: { x: number; y: number; z: number } | null = null;
@@ -432,8 +432,9 @@ export class OverworldScene extends Phaser.Scene {
     this.localMap = new LocalMapPanel();
     this.localMap.attach(resolved);
     this.buildPrompt();
-    // Opt-in `?renderer=3d`: Phaser keeps owning input, entities, collision and
-    // the HUD, while the frame comes from a WebGL canvas under the HUD layers.
+    // Default 3D (`?renderer=2d` opts out): Phaser keeps owning input, entities,
+    // collision and the HUD, while the frame comes from a WebGL canvas under the
+    // HUD layers.
     void this.buildWorld3D(resolved, terrain);
     // Everything static is built by now: ground, fringes, props and their shadows.
     // Moving pieces (couriers, monsters, names, the courier's shadow) are not culled.
@@ -766,7 +767,7 @@ export class OverworldScene extends Phaser.Scene {
    * A zone with no authored terrain keeps the sprite renderer: the 3D world is
    * built from the terrain plan and the placement tables, and without them there
    * is nothing to stand up in three dimensions. three.js loads only here, so
-   * the default 2D session never downloads it.
+   * a 2D session never downloads it.
    */
   private async buildWorld3D(map: MapData, terrain: TerrainMaterials | undefined): Promise<void> {
     if (this.renderMode === "2d" || terrain === undefined || this.terrainPlan === null) return;

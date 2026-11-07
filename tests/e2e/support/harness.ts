@@ -429,7 +429,7 @@ export function isJoinedOverworld(probe: GameProbe): boolean {
  * src/ui/LoginOverlay.ts.
  *
  * `query` carries any extra non-authoritative preference the boot needs (the
- * `?renderer=2d` sprite-world comparison). The overlay's post-login reload
+ * `?renderer=2d` sprite-world fallback). The overlay's post-login reload
  * deletes `dev-login` and keeps everything else, so the preference survives.
  */
 export async function gotoDevLogin(page: Page, query = ""): Promise<void> {

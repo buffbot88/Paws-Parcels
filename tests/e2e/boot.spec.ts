@@ -25,11 +25,12 @@ test.describe("boot: reach the Overworld", () => {
     const collector = await bootToOverworld(page, { characterName: "Milestone" });
     const ws = observeWebSocket(page, collector.frames);
 
-    // The 2D sprite world is the default: Phaser's canvas is the frame and no
-    // WebGL world canvas exists. The minimap's canvases are nested in the HUD.
+    // The 3D world is the default: the WebGL canvas is the frame, while
+    // Phaser's sprite canvas remains beneath it. The minimap's canvases are
+    // nested in the HUD.
+    await expect(page.locator(SEL.world3dCanvas)).toHaveCount(1);
     await expect(page.locator(SEL.spriteCanvas)).toHaveCount(1);
-    await expect(page.locator(SEL.world3dCanvas)).toHaveCount(0);
-    const canvasBox = await page.locator(SEL.spriteCanvas).first().boundingBox();
+    const canvasBox = await page.locator(SEL.world3dCanvas).first().boundingBox();
     expect(canvasBox).not.toBeNull();
     expect(canvasBox!.width).toBeGreaterThan(100);
     expect(canvasBox!.height).toBeGreaterThan(100);

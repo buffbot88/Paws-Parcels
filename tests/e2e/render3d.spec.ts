@@ -5,8 +5,9 @@
  * canvas owns the frame. This spec proves the handover from a real browser:
  * the world canvas exists and fills the window, the sprite camera stepped
  * aside, and the frame is a varied scene rather than a blank buffer. The 3D
- * world is opt-in (`?renderer=3d`); the default session draws the sprite
- * world. Whether the frame *looks* right is a human review task: the captures
+ * world is the shipped default; `?renderer=2d` keeps the sprite world available
+ * as an explicit fallback. Whether the frame *looks* right is a human review
+ * task: the captures
  * it writes are the frames to look at.
  */
 import { expect, test } from "@playwright/test";
@@ -86,10 +87,10 @@ async function distinctCanvasColours(page: import("@playwright/test").Page): Pro
 }
 
 test.describe("3D world renderer", () => {
-  test("?renderer=3d draws the world in WebGL and the HUD stays on top", async ({
+  test("the shipped default draws the world in WebGL and the HUD stays on top", async ({
     page,
   }) => {
-    const collector = await bootToOverworld(page, { query: "renderer=3d" });
+    const collector = await bootToOverworld(page);
     await focusCanvas(page);
     await page.waitForTimeout(1_000);
 
@@ -224,8 +225,8 @@ test.describe("3D world renderer", () => {
     collector.expectClean();
   });
 
-  test("the shipped default draws the sprite world", async ({ page }) => {
-    const collector = await bootToOverworld(page);
+  test("?renderer=2d still draws the sprite world", async ({ page }) => {
+    const collector = await bootToOverworld(page, { query: "renderer=2d" });
     await focusCanvas(page);
 
     const state = await readRenderState(page);

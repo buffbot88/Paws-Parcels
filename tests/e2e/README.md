@@ -62,7 +62,7 @@ Nothing after `boot` should be treated as green until `boot` is reliably green.
 | `movement.spec.ts` | WASD moves the courier through server-validated intents; snapshots stream; bounds hold |
 | `interact.spec.ts` | walking to Pip and pressing `E` opens dialogue, which advances and closes |
 | `combat.spec.ts` | travel to Happy Valley, `1` produces a server `combat_event`, the client HP bar mirrors the server |
-| `render3d.spec.ts` | the world renderer: the WebGL canvas fills the window, the sprite camera stepped aside, the HUD paints above it, and `?renderer=2d` still gives the sprite world |
+| `render3d.spec.ts` | the default 3D world renderer: the WebGL canvas fills the window, the sprite camera stepped aside, the HUD paints above it, and `?renderer=2d` still gives the sprite world |
 | `reconnect.spec.ts` | reload restores session/socket/HUD with no duplicate presence |
 | `visual-baseline.spec.ts` | **visual overhaul baseline** — the fixed set of review framings (see below) |
 
