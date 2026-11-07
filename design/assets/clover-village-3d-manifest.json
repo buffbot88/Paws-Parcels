@@ -79,7 +79,7 @@
         "glbBytes": 1433468,
         "rootTransform": "translation [0, 0.06, 0] only (ground-snap lift, no rotation)"
       },
-      "footprintTiles": "provisional test placement x~25-32 / y~16-22 (final village plot TBD)",
+      "footprintTiles": "x15-19 / y25-28, door faces the plaza (+Y recipe space, half-turned at placement)",
       "approval": {
         "technical": "approved",
         "visual": "approved"
@@ -87,11 +87,11 @@
       "id": "cafe-biscuit-v2",
       "inGameReview": {
         "params": [
-          "prototype-garden.html?cafe=1&focus=28.5,20&pull=1.1",
-          "prototype-garden.html?cafe=1&focus=33,22.8&pull=2.6"
+          "prototype-garden.html?labels=0",
+          "prototype-garden.html?view=wide&labels=0"
         ],
-        "placement": "dev-only ?cafe=1 hook in src/prototype-garden.ts: (28.5, 0, 18.825), rotation.y = PI",
-        "status": "approved as second provisional hero building"
+        "placement": "buildingPlacement() in src/prototype/villageContext.ts: world (17.5, 0, 26.87), scale 0.59, rotation.y = PI",
+        "status": "placed on its verified footprint in the prototype; the shipped map still uses the 2D café cutout"
       },
       "measuredGlbBounds": {
         "depth": 6.8,
@@ -129,6 +129,75 @@
         "detail": "no_duplicate_vertices / no_zero_area_faces / triangle_budget / has_uv / has_material / scale_applied / non_manifold_edges (36, ok for stylized hard-surface)",
         "status": "pass",
         "triangles": 5408
+      }
+    },
+    {
+      "id": "research-shop-v1",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "approved in prototype — low-roof timber-framed hall reads at play scale",
+        "visualReviewed": "2026-11-07"
+      },
+      "artDirection": "Low-roof research hall for Lumi: sage-green hipped roof with a lighter ridge, cream stucco over a stone plinth, dark timber corner posts and eaves, a deep mullioned display window with sage shutters, stone window box with herbs, plank door with a lantern, and a cream sign board carrying a copper lens emblem.",
+      "footprintTiles": "x51-56 / y22-26, door faces the plaza (+Y recipe space, half-turned at placement)",
+      "recipe": {
+        "path": "design/assets/recipes/research_shop_v1.recipe.json",
+        "nodeCount": 43,
+        "palette": [
+          "copper",
+          "door_wood",
+          "glow_window",
+          "lantern_glow",
+          "lantern_metal",
+          "leaf",
+          "roof_green",
+          "roof_green_dark",
+          "sage",
+          "sign_cream",
+          "stone",
+          "stone_light",
+          "stucco_upper",
+          "timber",
+          "timber_dark"
+        ]
+      },
+      "export": {
+        "glb": "public/experimental/research_shop.glb",
+        "glbBytes": 320872,
+        "bakedTextures": [
+          "research_shop_v1_albedo.png",
+          "research_shop_v1_normal.png",
+          "research_shop_v1_roughness.png"
+        ],
+        "collisionGlb": "output/export/research_shop_v1_collision.glb",
+        "rootTransform": "translation [0, 0.12, 0] only (ground-snap lift, no rotation)"
+      },
+      "measuredGlbBounds": {
+        "width": 5.9,
+        "depth": 5.35,
+        "height": 4.82
+      },
+      "geometry": {
+        "triangles": 2164,
+        "materials": 15,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 8000,
+        "triangles": 2164,
+        "detail": "7 base checks pass; 4 non-manifold edges allowed for stylized hard-surface"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0",
+          "prototype-garden.html?view=wide&labels=0"
+        ],
+        "placement": "buildingPlacement() in src/prototype/villageContext.ts: world (54.0, 0, 24.6), scale 1, front wall 0.2 behind the door row",
+        "status": "placed on its verified footprint in the prototype; the shipped map still uses the 2D shop cutout"
       }
     },
     {
