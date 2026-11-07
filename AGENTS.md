@@ -47,7 +47,7 @@ Before changing architecture or gameplay, read:
 - Do not commit secrets, production SQLite databases, tokens, temporary captures, or generated deployment output without a deliberate release reason.
 - Treat `deploy/**`, asset catalogs, and temporary files as generated or operational context unless the relevant generator/source is being changed.
 - Do not silently change unrelated behavior.
-- Anything requiring visual judgment, browser interaction, or live gameplay must be marked `REQUIRES SEELLE/BROWSER VERIFICATION` unless an automated test actually proves it.
+- Anything requiring visual judgment, browser interaction, or live gameplay must be marked `REQUIRES BROWSER VERIFICATION` unless an automated test actually proves it.
 
 ## Important current boundaries
 
@@ -68,7 +68,7 @@ npm run validate
 npm run build
 ```
 
-Prefer `npm run verify` when the full repository gate is appropriate. Add focused tests for deterministic server, content, network, or DOM behavior. Full visual appearance, keyboard behavior in a live browser, accessibility, animation quality, camera feel, and gameplay feel remain `REQUIRES SEELLE/BROWSER VERIFICATION`.
+Prefer `npm run verify` when the full repository gate is appropriate. Add focused tests for deterministic server, content, network, or DOM behavior. Full visual appearance, keyboard behavior in a live browser, accessibility, animation quality, camera feel, and gameplay feel remain `REQUIRES BROWSER VERIFICATION`.
 
 ## Generated and temporary context
 

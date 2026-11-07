@@ -138,7 +138,7 @@ Goal: add optional local errands and friendship-gated stories before opening bro
 - Kill-count (`defeat`) and multi-stop (`additionalStops`) objectives, server-validated
 - Safe Roads Through Happy Valley, Lumi's Moonlight Survey, Moss burrow-defence quests; legacy errands shipped with dialogue and item sources (32 shipped quests)
 - Quest log, NPC quest markers, compass routing, toasts + `xp_gained`, keybind help, settings panel
-- 3D damage numbers/attack effects, hit flash, defeat puff, fog, ambient particles (REQUIRES SEELLE/BROWSER VERIFICATION)
+- 3D damage numbers/attack effects, hit flash, defeat puff, fog, ambient particles (REQUIRES BROWSER VERIFICATION)
 
 ### Phase 5 — Inventory and Equipment 🔄
 Goal: server-authoritative inventory + equipment with gear stats.

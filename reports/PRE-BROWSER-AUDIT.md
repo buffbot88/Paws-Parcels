@@ -1,8 +1,8 @@
-# Paws & Parcels — Pre-Seele Audit
+# Paws & Parcels — Pre-Browser Audit
 
 **Audit date:** 2026-09-20  
 **Preparation stage:** Freebuff source-level cleanup and handoff  
-**Target:** Seele AI / browser-capable gameplay iteration
+**Target:** browser-capable gameplay iteration
 
 ## Executive summary
 
@@ -10,7 +10,7 @@ Paws & Parcels is an existing server-authoritative courier RPG baseline. The rep
 
 This report does **not** claim that the game has been visually inspected or manually played. Browser, accessibility, animation, camera, touch, layout, and gameplay-feel checks remain:
 
-> **REQUIRES SEELLE/BROWSER VERIFICATION**
+> **REQUIRES BROWSER VERIFICATION**
 
 No production database, committed server configuration, or obvious secret artifact was found during this audit. Existing authored artwork and historical migrations were preserved.
 
@@ -47,7 +47,7 @@ Additional health rails now present:
 ### Repository safeguards
 
 - `AGENTS.md` exists with architecture, authority, testing, migration, secrets, and generated-file rules.
-- `design/AI-HANDOFF.md` exists as the authoritative Seele introduction.
+- `design/AI-HANDOFF.md` exists as the authoritative AI and browser-handoff introduction.
 - `design/migrations.md` documents immutable migration history and the duplicate historical `005_` prefix.
 - `design/network-ownership.md` documents the `GameSocket` versus `NetworkSystem` boundary.
 - `tests/e2e/README.md` reserves a conservative browser-test location without adding a browser dependency.
@@ -63,7 +63,7 @@ Additional health rails now present:
 - **Issue:** CharacterMenu rules existed only in root-level `restore-tmp.css`, which was not imported by the client.
 - **Files:** `src/styles/character-menu.css`, `src/main.ts`, `restore-tmp.css`.
 - **Solution:** Moved the existing rules into the imported stylesheet and removed `restore-tmp.css` without redesigning the menu.
-- **Status:** Source integration fixed. Appearance remains **REQUIRES SEELLE/BROWSER VERIFICATION**.
+- **Status:** Source integration fixed. Appearance remains **REQUIRES BROWSER VERIFICATION**.
 
 #### AI configuration validation ordering
 
@@ -76,7 +76,7 @@ Additional health rails now present:
 - **Issue:** the HUD advertised `Inventory (I)` without an InputSystem action.
 - **Files:** `src/systems/InputSystem.ts`, `src/scenes/OverworldScene.ts`, `src/ui/InventoryButton.ts`.
 - **Solution:** added a queued inventory action consumed by the scene's existing inventory-opening path, with text-input and modal guards.
-- **Status:** Deterministic source coverage exists; live keyboard behavior remains **REQUIRES SEELLE/BROWSER VERIFICATION**.
+- **Status:** Deterministic source coverage exists; live keyboard behavior remains **REQUIRES BROWSER VERIFICATION**.
 
 #### Navbar listener lifecycle
 
@@ -96,7 +96,7 @@ Additional health rails now present:
 - **Issue:** the panel presented waypoint/pan/zoom behavior that was not implemented.
 - **File:** `src/ui/LocalMapPanel.ts`.
 - **Solution:** waypoint is disabled and marked `Coming Soon`; unsupported pan/zoom claims were removed.
-- **Status:** The panel is intentionally incomplete. Finishing it is a Seele/browser task.
+- **Status:** The panel is intentionally incomplete. Finishing it is a browser task.
 
 ### Batch 2 — safety rails
 
@@ -135,7 +135,7 @@ Additional health rails now present:
 
 ## Remaining known issues
 
-### Visual and browser issues — P0/P1 for Seele review
+### Visual and browser issues — P0/P1 for browser review
 
 These cannot be validated by the Node/Vitest gate:
 
@@ -148,7 +148,7 @@ These cannot be validated by the Node/Vitest gate:
 - Touch controls, mobile layout, keyboard behavior, and accessibility in a real browser.
 - Overall playability, courier-loop clarity, encounter feel, and gameplay fun.
 
-All items above are **REQUIRES SEELLE/BROWSER VERIFICATION**.
+All items above are **REQUIRES BROWSER VERIFICATION**.
 
 ### Code and architecture issues
 
@@ -180,7 +180,7 @@ All items above are **REQUIRES SEELLE/BROWSER VERIFICATION**.
 - Zone sharding, load testing, snapshot-rate tuning, and multi-process SQLite constraints remain Phase 8/P3 work.
 - The visual asset catalog and generated deployment output are large and should be built/published as artifacts rather than loaded into normal AI code context.
 
-## Requires Seele/browser verification
+## Requires browser verification
 
 1. Boot the game in a supported browser and confirm the client reaches a stable playable state.
 2. Verify CharacterMenu appearance, open/close behavior, account actions, and responsive layout.
@@ -193,9 +193,9 @@ All items above are **REQUIRES SEELLE/BROWSER VERIFICATION**.
 9. Test multiplayer presence, movement reconciliation, reconnect behavior, combat, deliveries, inventory, and equipment in live browser sessions.
 10. Review animations, effects, audio, pacing, and overall courier gameplay feel.
 
-## Seele-safe areas
+## Browser-safe areas
 
-Seele can reasonably iterate on the following with browser/gameplay validation:
+A browser-capable reviewer can reasonably iterate on the following with browser/gameplay validation:
 
 - Clover Village and Happy Valley visual composition and polish.
 - Camera, depth, scale, sprite/prop alignment, animation presentation, and HUD layout.
@@ -205,7 +205,7 @@ Seele can reasonably iterate on the following with browser/gameplay validation:
 - Courier delivery presentation and broader quest content while preserving server validation.
 - First dungeon and crafting design after confirming Phase 6 scope.
 
-## Seele-restricted areas
+## Restricted areas
 
 These areas require careful source-level review and should not be casually rewritten:
 
@@ -231,8 +231,8 @@ These areas require careful source-level review and should not be casually rewri
 - [x] `design/AI-HANDOFF.md` present.
 - [x] Network ownership documented.
 - [x] Conservative E2E skeleton present.
-- [ ] Browser/gameplay/visual verification completed by Seele or a browser-capable reviewer.
+- [ ] Browser/gameplay/visual verification completed by a browser-capable reviewer.
 - [ ] Public-alpha security, load, reconnect, and browser-matrix gates completed.
 - [ ] Generated visual captures receive a deliberate retention/removal decision.
 
-**Freebuff preparation conclusion:** source-level baseline ready for Seele ingestion; visual/gameplay verification is the next required stage.
+**Freebuff preparation conclusion:** source-level baseline ready for browser and gameplay iteration; visual/gameplay verification is the next required stage.
