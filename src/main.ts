@@ -66,14 +66,10 @@ function showGameView(): void {
   if (home !== null) home.hidden = true;
 }
 
-/** Deep links and returning sessions bypass the home page. */
-function entersGameDirectly(): boolean {
-  const params = new URLSearchParams(window.location.search);
-  return (
-    params.get("auth") === "1" ||
-    params.get("dev-login") === "1" ||
-    readAuthToken() !== null
-  );
+/** The public root owns direct visits; `/game` is the explicit play surface. */
+function isGameRoute(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, "");
+  return path === "/game";
 }
 
 /** One desk + one HUD menu, reused across boot and in-game switch flows. */
@@ -324,17 +320,19 @@ async function bootAfterAuth(): Promise<void> {
     console.warn("Phase 3 auth check failed; showing login overlay", err);
   }
 
-  // The home page owns direct visits; ?auth=1 opens the styled sign-in and
-  // returns with an OIDC handoff. A stale token simply brings the home page
-  // back instead of bouncing the player to the AGP login page.
-  if (new URLSearchParams(window.location.search).get("auth") === "1") {
+  // `/game` is the play surface: keep signed-out visitors on its sign-in card
+  // instead of sending them back to the landing page. `auth=1` and
+  // `dev-login=1` remain explicit hand-off paths for bookmarks and the e2e
+  // harness; they are never used by the public landing-page Play actions.
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("auth") === "1" || params.get("dev-login") === "1") {
     await overlay.openLogin();
   } else {
-    showHomeView();
+    overlay.show();
   }
 }
 
-if (entersGameDirectly()) {
+if (isGameRoute()) {
   showGameView();
   void bootAfterAuth();
 } else {

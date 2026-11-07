@@ -181,7 +181,11 @@ export const SET_PIECES: CloverVillageSetPieceDefinition[] = [
   { texture: CloverVillageTextureKeys.researchTable, tileX: 57.7, baseTileY: 27.5, scale: 0.2502 },
   // Florist — Building 3 open-front stall (footprint x55-59, y35-38).
   { texture: CloverVillageTextureKeys.florist, tileX: 57.5, baseTileY: 39, scale: 0.6 },
-  { texture: CloverVillageTextureKeys.floristSign, tileX: 60.7, baseTileY: 39, scale: 0.2502, depthOffset: 0.02 },
+  // The hanging sign belongs to the stall's left front post: its bracket meets
+  // the post, the panel hangs inside the open front under the scalloped awning,
+  // and it stays clear of the palm that covers the right-hand side. The larger
+  // scale keeps the lettering readable from the gameplay camera.
+  { texture: CloverVillageTextureKeys.floristSign, tileX: 56.75, baseTileY: 39, scale: 0.27, depthOffset: 0.02 },
   { texture: CloverVillageTextureKeys.flowerFront, tileX: 53.4, baseTileY: 39.5, scale: 0.2503 },
   // Cottages — background residences.
   { texture: CloverVillageTextureKeys.cottageNorthWest, tileX: 15.5, baseTileY: 47, scale: 0.28 },

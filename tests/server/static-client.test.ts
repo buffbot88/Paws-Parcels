@@ -99,6 +99,28 @@ describe("createStaticClientServer", () => {
     );
   });
 
+  it("serves index.html at the /game play entry", async () => {
+    const serve = createStaticClientServer(clientDir);
+    const res = makeRes();
+    const handled = serve(makeReq({ url: "/game" }), res);
+    expect(handled).toBe(true);
+    expect(res._status).toBe(200);
+    expect(res._body).toContain("<title>Paws</title>");
+    expect(res._headers["Cache-Control"]).toBe(
+      "no-store, no-cache, must-revalidate, max-age=0",
+    );
+  });
+
+  it("redirects /game/ to the canonical /game entry", async () => {
+    const serve = createStaticClientServer(clientDir);
+    const res = makeRes();
+    const handled = serve(makeReq({ url: "/game/?renderer=2d" }), res);
+    expect(handled).toBe(true);
+    expect(res._status).toBe(308);
+    expect(res._headers.Location).toBe("/game?renderer=2d");
+    expect(res._body).toBe("");
+  });
+
   it("serves hashed asset files with immutable caching", async () => {
     const serve = createStaticClientServer(clientDir);
     const res = makeRes();

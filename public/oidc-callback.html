@@ -171,10 +171,10 @@
             }
             title.textContent = "Welcome back, courier!";
             detail.textContent = "Handing you your parcel bag…";
-            // Redirect back to the game (relative path handles subpath deploys).
-            // bootAfterAuth validates the stored JWT and boots the game or
-            // shows the maintenance screen.
-            window.location.replace(new URL("/", window.location.origin).href);
+            // Return to the explicit game route. The public landing page stays
+            // at `/`; bootAfterAuth validates the stored JWT and boots the game
+            // or shows the login/maintenance screen.
+            window.location.replace(new URL("/game", window.location.origin).href);
           })
           .catch(function () {
             fail("network error", "The post office is unreachable right now.");
