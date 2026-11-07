@@ -4,10 +4,364 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#8fc98a" />
+    <meta
+      name="description"
+      content="Paws & Parcels is a cozy online courier RPG. Carry letters across Clover Village, meet its villagers, and keep the little world moving. Free in your browser."
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Paws &amp; Parcels</title>
+    <title>Paws &amp; Parcels — A cozy online courier RPG</title>
   </head>
-  <body>
+  <body class="home-view">
+    <div id="home-page" class="home-page">
+      <div class="home-page__backdrop" aria-hidden="true"></div>
+      <a class="home-skip" href="#home-main">Skip to content</a>
+
+      <header class="home-header" id="top">
+        <div class="home-shell home-header__inner">
+          <a class="home-brand" href="#top" aria-label="Paws and Parcels home">
+            <span class="home-brand__mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64">
+                <ellipse cx="24" cy="25" rx="8" ry="9" />
+                <ellipse cx="40" cy="25" rx="8" ry="9" />
+                <ellipse cx="32" cy="35" rx="10" ry="11" />
+                <ellipse cx="14" cy="41" rx="5.5" ry="5.5" />
+                <ellipse cx="50" cy="41" rx="5.5" ry="5.5" />
+              </svg>
+            </span>
+            <span class="home-brand__copy">
+              <strong>Paws &amp; Parcels</strong>
+              <small>Small deliveries. Brighter days.</small>
+            </span>
+          </a>
+
+          <nav class="home-nav" aria-label="Home page sections">
+            <a href="#what">The game</a>
+            <a href="#route">The route</a>
+            <a href="#village">The village</a>
+          </nav>
+
+          <a class="home-header__play" href="?auth=1">Play now <span aria-hidden="true">→</span></a>
+        </div>
+      </header>
+
+      <main id="home-main">
+        <section class="home-shell home-hero" aria-labelledby="hero-title">
+          <div class="home-hero__copy">
+            <p class="home-eyebrow">
+              <span class="home-eyebrow__dot" aria-hidden="true"></span>
+              A cozy online courier RPG
+            </p>
+            <h1 id="hero-title">Small paws.<br /> <em>Big deliveries.</em></h1>
+            <p class="home-lede">
+              Clover Village runs on letters, parcels, and the occasional very important cake.
+              You're its newest courier — learn the lanes, meet the villagers, and keep the little
+              world moving.
+            </p>
+            <div class="home-actions">
+              <a class="home-button home-button--primary" href="?auth=1">
+                Enter Clover Village
+                <span class="home-button__arrow" aria-hidden="true">→</span>
+              </a>
+              <a class="home-button home-button--ghost" href="#what">What you're getting into</a>
+            </div>
+            <p class="home-fineprint">
+              Free in your browser <span>·</span> ASHAT Hub sign-in <span>·</span> No download
+            </p>
+            <dl class="home-facts" aria-label="Paws and Parcels at a glance">
+              <div>
+                <dt>5</dt>
+                <dd>villagers to meet</dd>
+              </div>
+              <div>
+                <dt>1</dt>
+                <dd>shared village</dd>
+              </div>
+              <div>
+                <dt>0</dt>
+                <dd>rush timers</dd>
+              </div>
+            </dl>
+          </div>
+
+          <aside class="home-postcard" aria-label="A note from Pip at the Post Office">
+            <div class="home-postcard__top">
+              <span>Clover Village Post</span>
+              <span>Daily post</span>
+            </div>
+            <p class="home-postcard__quote">
+              “New courier? Come to the counter. I'll stamp your first letter and point you
+              toward Biscuit.”
+            </p>
+            <div class="home-postcard__signature">
+              <span class="home-postcard__seal" aria-hidden="true">P</span>
+              <span>
+                <strong>Pip</strong>
+                <small>Post Office assistant</small>
+              </span>
+            </div>
+            <div class="home-postcard__route" aria-label="First route: Pip, Biscuit, Maple, Lumi, Moss">
+              <span>Pip</span><i aria-hidden="true"></i>
+              <span>Biscuit</span><i aria-hidden="true"></i>
+              <span>Maple</span><i aria-hidden="true"></i>
+              <span>Lumi</span><i aria-hidden="true"></i>
+              <span>Moss</span>
+            </div>
+          </aside>
+        </section>
+
+        <section id="what" class="home-section" aria-labelledby="what-title">
+          <div class="home-shell home-panel">
+            <div class="home-section__head">
+              <p class="home-kicker">What you're getting into</p>
+              <h2 id="what-title">A courier game where the delivery is the story.</h2>
+              <p class="home-section__intro">
+                No fetch-quest filler. The letter in your bag belongs to someone. Learn the
+                village, read the room, and carry it the rest of the way.
+              </p>
+            </div>
+
+            <div class="home-feature-grid">
+              <article class="home-feature">
+                <span class="home-feature__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <path d="m3 7 9 6 9-6" />
+                  </svg>
+                </span>
+                <h3>Deliveries are the point</h3>
+                <p>
+                  Pick up at the Post Office, carry a letter across the village, and hand it to
+                  someone who's been waiting. The welcome-letter circuit is the spine of the game.
+                </p>
+              </article>
+
+              <article class="home-feature">
+                <span class="home-feature__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </span>
+                <h3>A village, not a lobby</h3>
+                <p>
+                  Other couriers share Clover Village in real time. The server keeps everyone
+                  honest; you keep your feet on the path.
+                </p>
+              </article>
+
+              <article class="home-feature">
+                <span class="home-feature__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 4C10 4 4 9 4 16c0 3 2 4 4 4 7 0 12-6 12-16Z" />
+                    <path d="M4 20c3-7 7-10 12-13" />
+                  </svg>
+                </span>
+                <h3>Cozy, not sleepy</h3>
+                <p>
+                  There's a wilds beyond the square and a reason to pack a snack. Combat supports
+                  the route; it never replaces it.
+                </p>
+              </article>
+
+              <article class="home-feature">
+                <span class="home-feature__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
+                  </svg>
+                </span>
+                <h3>Your courier, your pace</h3>
+                <p>
+                  Choose a class, find your look, and grow at your own speed. No PvP, no
+                  penalties for logging off, no rush.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="route" class="home-section" aria-labelledby="route-title">
+          <div class="home-shell home-panel home-panel--dark">
+            <p class="home-kicker">The first route</p>
+            <h2 id="route-title">One letter. Five stamps.</h2>
+            <p class="home-section__intro">
+              Pip's welcome letter is the tutorial, the tour, and the first thing in your bag. It
+              starts at the Post Office and ends with a village that knows your name.
+            </p>
+
+            <ol class="home-route">
+              <li>
+                <span class="home-route__num">01</span>
+                <h3>Pick up</h3>
+                <p>
+                  Report to Pip at the Post Office. Take the welcome letter, check the address,
+                  and step out into the square.
+                </p>
+              </li>
+              <li>
+                <span class="home-route__num">02</span>
+                <h3>Read the village</h3>
+                <p>
+                  Follow the lanes, the lamps, and the flower beds. Clover Village is laid out to
+                  be learned on foot, not from a menu.
+                </p>
+              </li>
+              <li>
+                <span class="home-route__num">03</span>
+                <h3>Make the handoff</h3>
+                <p>
+                  Find Biscuit, Maple, Lumi, and Moss. Each stamp moves the letter — and your
+                  place in the village — one step further.
+                </p>
+              </li>
+            </ol>
+
+            <div class="home-route__note">
+              <span>First route: Pip's welcome letter. Five stops, one very well-travelled envelope.</span>
+              <a class="home-text-link" href="?auth=1">Start with Pip <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+        </section>
+
+        <section id="village" class="home-section" aria-labelledby="village-title">
+          <div class="home-shell home-panel">
+            <div class="home-village">
+              <div>
+                <p class="home-kicker">A storybook you can walk into</p>
+                <h2 id="village-title">Clover Village is small on purpose.</h2>
+                <p class="home-section__intro">
+                  Every lane leads somewhere worth going. The square is shared, the villagers
+                  remember you, and the post is always moving.
+                </p>
+
+                <ul class="home-checklist">
+                  <li>
+                    <span class="home-checklist__mark" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="m5 12 4 4L19 6" />
+                      </svg>
+                    </span>
+                    <div>
+                      <h3>A shared square</h3>
+                      <p>
+                        Other couriers are real people moving through the same village, not
+                        ghosts on a leaderboard.
+                      </p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="home-checklist__mark" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="m5 12 4 4L19 6" />
+                      </svg>
+                    </span>
+                    <div>
+                      <h3>A living postal route</h3>
+                      <p>
+                        Five villagers, one welcome letter, and a reason to learn every lane from
+                        the Post Office to the flower garden.
+                      </p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="home-checklist__mark" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="m5 12 4 4L19 6" />
+                      </svg>
+                    </span>
+                    <div>
+                      <h3>A little wild beyond</h3>
+                      <p>
+                        Step outside the safe hub and the local wildlife has opinions. Combat is
+                        there to support the route, not replace it.
+                      </p>
+                    </div>
+                  </li>
+                  <li>
+                    <span class="home-checklist__mark" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="m5 12 4 4L19 6" />
+                      </svg>
+                    </span>
+                    <div>
+                      <h3>No pressure</h3>
+                      <p>
+                        No PvP, no punishment for logging off, no rush timers. Take the evening at
+                        your own pace.
+                      </p>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+
+              <aside class="home-note" aria-label="What you need to play">
+                <p class="home-note__label">Field notes</p>
+                <dl>
+                  <div>
+                    <dt>Where</dt>
+                    <dd>Your browser, no download</dd>
+                  </div>
+                  <div>
+                    <dt>Who</dt>
+                    <dd>Cozy couriers, no PvP</dd>
+                  </div>
+                  <div>
+                    <dt>What</dt>
+                    <dd>Deliveries, villagers, a little danger outside the square</dd>
+                  </div>
+                  <div>
+                    <dt>Sign-in</dt>
+                    <dd>ASHAT Hub account</dd>
+                  </div>
+                </dl>
+                <p class="home-note__foot">
+                  Progress lives on the server. Your courier will be here when you come back.
+                </p>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <section class="home-final" aria-labelledby="final-title">
+          <div class="home-shell home-final__card">
+            <p class="home-kicker">Ready when you are</p>
+            <h2 id="final-title">Your first letter is waiting.</h2>
+            <p>
+              Pip has the counter open. Step into Clover Village, take the welcome letter, and
+              see where the afternoon goes.
+            </p>
+            <a class="home-button home-button--primary" href="?auth=1">
+              Play Paws &amp; Parcels
+              <span class="home-button__arrow" aria-hidden="true">→</span>
+            </a>
+            <p class="home-fineprint">Already have a courier? You'll go straight to the village.</p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="home-footer">
+        <div class="home-shell home-footer__inner">
+          <a class="home-footer__brand" href="#top">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <ellipse cx="24" cy="25" rx="8" ry="9" />
+              <ellipse cx="40" cy="25" rx="8" ry="9" />
+              <ellipse cx="32" cy="35" rx="10" ry="11" />
+              <ellipse cx="14" cy="41" rx="5.5" ry="5.5" />
+              <ellipse cx="50" cy="41" rx="5.5" ry="5.5" />
+            </svg>
+            Paws &amp; Parcels
+          </a>
+          <p class="home-footer__note">Small deliveries. Brighter days.</p>
+          <nav aria-label="Footer">
+            <a href="#what">The game</a>
+            <a href="#route">The route</a>
+            <a href="#top">Back to top</a>
+          </nav>
+        </div>
+      </footer>
+    </div>
+
     <!-- HUD v4: the top bar is built by src/ui/TopBar.ts at boot. -->
     <div id="game-container">
       <!-- DOM-over-Canvas UI mounts here (dialogue, login, menus) — Phase 3+.
