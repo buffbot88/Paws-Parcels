@@ -1,15 +1,8 @@
-import Phaser from "phaser";
-import { TILE_SIZE } from "./GameConfig.ts";
-import { DEPTH_OFFSET, foregroundDepth, worldDepth } from "./WorldDepth.ts";
-import { CLOVER_VILLAGE_PROP_SIZING, footprintWidthPx } from "./propSizing.ts";
-import { shadowRecipe } from "./lighting.ts";
-import type { MapData } from "./Maps.ts";
+import type Phaser from "phaser";
 import {
   CLOVER_VILLAGE_GROUND_KIT,
   CLOVER_VILLAGE_QUEST_ITEM_FRAMES,
   CloverVillageTextureKeys,
-  SET_PIECES,
-  type CloverVillageSetPieceDefinition,
 } from "./cloverVillagePlacements.ts";
 
 /**
@@ -57,8 +50,8 @@ function kitGroup(textureKey: string): AssetGlob {
  * The placement tables (texture keys, set-piece coordinates, fence runs) and
  * the terrain material set live in `cloverVillagePlacements.ts` — a Phaser-free
  * module, so the node test env can import them for the interactable-art parity
- * check. This file owns only the Phaser glue: asset queueing and depth-sorted
- * rendering.
+ * check. This file owns only the Phaser glue: asset queueing and quest-item
+ * frame registration. The 3D zone builder draws the pieces from those tables.
  */
 
 type AssetGlob = Record<string, string>;
@@ -328,12 +321,12 @@ function queueImage(scene: Phaser.Scene, key: string, group: AssetGlob): void {
 
 /**
  * After the loader finishes, cut the named item frames out of the multi-item
- * quest-items sheet. Frames are registered as regular texture frames so the
- * set-piece renderer can treat each item as standalone art (correct origin,
- * sizing, and depth math) without rasterizing new files. Idempotent; called
- * from addCloverVillageSetPieces, which only runs once assets are loaded.
+ * quest-items sheet. Frames are registered as regular texture frames so the 3D
+ * texture cache can treat each item as standalone art (correct source size and
+ * UVs) without rasterizing new files. Idempotent; call it once the sheet has
+ * loaded, before the zone is built.
  */
-function registerQuestItemFrames(scene: Phaser.Scene): void {
+export function registerCloverVillageQuestItemFrames(scene: Phaser.Scene): void {
   const key = CloverVillageTextureKeys.questItems;
   if (!scene.textures.exists(key)) return;
   const texture = scene.textures.get(key);
@@ -348,78 +341,4 @@ export function queueCloverVillageAssets(scene: Phaser.Scene): void {
   for (const [name, group] of Object.entries(sourceAssets)) {
     queueImage(scene, CloverVillageTextureKeys[name as keyof typeof CloverVillageTextureKeys], group);
   }
-}
-
-/** Resolve the texture key + optional frame for a set-piece definition. */
-function resolveTexture(
-  scene: Phaser.Scene,
-  piece: CloverVillageSetPieceDefinition,
-): { key: string; frame?: string } | null {
-  if (piece.frame !== undefined) {
-    // A frame placement needs both the sheet texture and its registered frame.
-    if (!scene.textures.exists(piece.texture)) return null;
-    const texture = scene.textures.get(piece.texture);
-    if (!texture.has(piece.frame)) return null;
-    return { key: piece.texture, frame: piece.frame };
-  }
-  if (!scene.textures.exists(piece.texture)) return null;
-  return { key: piece.texture };
-}
-
-/** Add the curated buildings, landmarks, and decor for Clover Village. */
-export function addCloverVillageSetPieces(scene: Phaser.Scene): Phaser.GameObjects.Image[] {
-  registerQuestItemFrames(scene);
-  const added: Phaser.GameObjects.Image[] = [];
-  for (const piece of SET_PIECES) {
-    const resolved = resolveTexture(scene, piece);
-    if (resolved === null) continue;
-    const { key, frame } = resolved;
-    const x = piece.tileX * TILE_SIZE;
-    const y = piece.baseTileY * TILE_SIZE;
-
-    // A soft contact shadow keeps authored overlays grounded against the
-    // continuous field without blocky tile artifacts. Size, offset and alpha all
-    // come from the shared lighting recipe, derived from the piece's ground
-    // footprint (sizing table + scale), so a trunk and a facade each cast a
-    // shadow of their own weight instead of sharing one hand-tuned number.
-    const spec = CLOVER_VILLAGE_PROP_SIZING[piece.texture];
-    const footprint =
-      spec === undefined
-        ? undefined
-        : footprintWidthPx(spec, piece.scale);
-    const recipe = shadowRecipe(footprint ?? 40);
-    const shadow = scene.add
-      .ellipse(
-        x + recipe.offsetXPx,
-        y + recipe.offsetYPx,
-        recipe.widthPx,
-        recipe.heightPx,
-        recipe.color,
-        recipe.alpha,
-      )
-      .setDepth(worldDepth(y, DEPTH_OFFSET.contactShadow));
-
-    // A foreground piece draws over the courier instead of sorting against
-    // them — see `foregroundDepth` for why that cannot go through worldDepth.
-    const depth =
-      piece.foreground === true
-        ? foregroundDepth(y)
-        : worldDepth(y, piece.depthOffset ?? DEPTH_OFFSET.piece);
-    const image = scene.add
-      .image(x, y, key, frame)
-      .setOrigin(0.5, 1)
-      .setScale(piece.scale)
-      .setDepth(depth);
-    if (piece.rotation !== undefined && piece.rotation !== 0) {
-      image.setRotation(piece.rotation);
-    }
-    if (piece.flipX === true) image.setFlipX(true);
-    // Keep presentation metadata attached to the successfully loaded image;
-    // capture review must not infer assets from a positional array index.
-    image.setData("cloverVillageAsset", piece.texture);
-    if (frame !== undefined) image.setData("cloverVillageFrame", frame);
-    image.setData("cloverVillageShadow", shadow);
-    added.push(image);
-  }
-  return added;
 }

@@ -11,7 +11,7 @@ This is a preparation baseline, not a request to rebuild the game. Continue exis
 - **Client:** Phaser 4 + TypeScript + Vite, with a three.js world renderer
   (`src/render3d/`) drawing the world as camera-facing billboards of the cutout art on a
   locked 3/4 perspective camera. Phaser still owns input, entities, the scene graph and the
-  network systems; `?renderer=2d` runs the sprite world instead. See `decisions.md` §0.
+  network systems. See `decisions.md` §0.
 - **UI:** DOM-over-Canvas HTML/CSS layered over the world canvas (above it in the stack, so
   no HUD panel is ever painted over by the world).
 - **Server:** Node + TypeScript HTTP/WebSocket server.
@@ -54,7 +54,7 @@ These are not claims that the game is finished:
   a 3/4 angle, whether the fixed camera's pitch/span feels right, and how depth, shadows and
   scale look in motion are all open review items. `three` is not code-split yet, and
   mouse/raycast world picking does not exist.
-- The approved Clover Village hero GLBs (Post Office, café / Research Shop / Florist frontages, garden, benches, lanterns and mailbox) are wired into the shipped 3D renderer as of 2026-11-08. `?renderer=2d` keeps the authored cutout fallback. The dev prototype (`prototype-garden.html?garden=1`) remains a review surface; browser walk and visual judgement remain `REQUIRES BROWSER VERIFICATION`.
+- The approved Clover Village hero GLBs (Post Office, café / Research Shop / Florist frontages, garden, benches, lanterns and mailbox) are  wired into the shipped 3D renderer as of 2026-11-08; the retired sprite renderer is no longer reachable. The dev prototype (`prototype-garden.html?garden=1`) remains a review surface; browser walk and visual judgement remain `REQUIRES BROWSER VERIFICATION`.
 - Some production art categories remain reference-only or require future runtime selection; the asset catalog is an inventory and review tool, not permission to replace authored art.
 - Admin editors for mobs, drops, NPCs, quests, dialogue, markets, seasons, events, zones, and draft/publish workflows are deferred.
 - Load testing, browser compatibility review, security review for public alpha, and large-scale operational hardening remain future gates.

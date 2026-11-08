@@ -5,7 +5,7 @@ zone: `zone-clover-village` · plaza anchor: Courier Square at `(37, 28)`
 
 Visual state (2026-11-08): garden, statue, benches, lanterns and planter placement are approved
 from the wide 3/4 camera. The approved hero GLBs are now wired into the shipped 3D renderer;
-`?renderer=2d` retains the authored cutout fallback. The square is **closed to further decoration**;
+the retired sprite renderer is no longer reachable. The square is **closed to further decoration**;
 the open work is the village connection (§9) and browser walk review.
 
 This is the list we check assets against. Every 3D asset is still built and approved one at a
@@ -33,8 +33,7 @@ have to survive translation into the 3/4 gameplay camera:
 - the rabbit courier statue as the focal point, seen against the Post Office steps
 - benches and lanterns ringing the bed, facing inward
 - status: **built** — edging ring, statue, planting, benches and lanterns (§6.1–§6.4); the shipped
-  3D renderer now loads those approved models, while `?renderer=2d` keeps the original flat art and
-  2D benches and lamp posts
+  3D renderer now loads those approved models, and the flat 2D benches and lamp posts are retired
 
 **What must not change**
 - the plaza stays a *round garden inside a paved square*, not a flat open plaza
@@ -80,7 +79,7 @@ Resolved inconsistency: the four benches and four plaza lamp posts near `(37, 28
 cutouts in the shipped map, and at this camera height a flat bench beside a 3D statue looks wrong.
 One reusable bench GLB and one reusable lantern GLB now stand in for them in the prototype
 (§6.4); the shipped 3D renderer uses the GLBs and filters those cutouts only after every model
-loads. `?renderer=2d` keeps the cutouts.
+loads. The retired sprite renderer no longer keeps them.
 
 ## 4. Composition map (proposed tile coordinates)
 

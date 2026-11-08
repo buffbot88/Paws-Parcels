@@ -41,7 +41,7 @@ intent.
 
 | Layer | Choice |
 |---|---|
-| Client engine | Phaser 4 (two renderers: 3D world by default, `?renderer=2d` for the sprite path) |
+| Client engine | Phaser 4 with a three.js 3D world renderer |
 | Language / build | TypeScript, Vite 8, Node ≥ 24 |
 | UI | DOM over canvas — HTML/CSS panels, HUD and menus layered above the game |
 | Server | Node/TS process: HTTP API + WebSocket, one port in production |
@@ -159,7 +159,6 @@ browser                         node (one process in production)
 | `/game` default 3D view | The shipped world, including the approved Clover Village hero GLBs (Post Office, shops, garden, benches, lanterns, mailbox) |
 | `prototype-garden.html?garden=1&labels=0` | The Post Office garden/plaza study: real Ultima3D hero models, real camera and lighting rig. `?pull=2.0` widens the review framing, `?annotate=1` shows ownership callouts |
 | `prototype-plaza.html` | Earlier plaza stage harness |
-| `?renderer=2d` on the client URL | Same zone, camera, placements and HUD drawn by the sprite renderer instead |
 
 The prototypes are **dev-only and never shipped** — they exist to judge composition, scale and
 lighting against the real gameplay camera before an asset reaches the map. Composition decisions

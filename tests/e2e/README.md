@@ -64,13 +64,13 @@ Nothing after `boot` should be treated as green until `boot` is reliably green.
 | `movement.spec.ts` | WASD moves the courier through server-validated intents; snapshots stream; bounds hold |
 | `interact.spec.ts` | walking to Pip and pressing `E` opens dialogue, which advances and closes |
 | `combat.spec.ts` | travel to Happy Valley, `1` produces a server `combat_event`, the client HP bar mirrors the server |
-| `render3d.spec.ts` | the default 3D world renderer: the WebGL canvas fills the window, the sprite camera stepped aside, the HUD paints above it, and `?renderer=2d` still gives the sprite world |
+| `render3d.spec.ts` | the 3D world renderer: the WebGL canvas fills the window, the sprite camera stays hidden from the first frame, the loading veil covers the handover, the HUD paints above it, and the retired `?renderer=2d` value still opens 3D |
 | `reconnect.spec.ts` | reload restores session/socket/HUD with no duplicate presence |
 | `visual-baseline.spec.ts` | **visual overhaul baseline** — the fixed set of review framings (see below) |
 
 `tests/e2e/support/harness.ts` owns the shared plumbing: the dev-login boot
 (all three desk steps, plus an optional `query` for non-authoritative boot
-preferences such as `renderer=2d`), per-test fresh couriers (state isolation),
+preferences), per-test fresh couriers (state isolation),
 console / network / WebSocket collection with the failure rules below, white-box
 probes into `window.game`, and screenshot helpers.
 

@@ -6,8 +6,8 @@ describe("renderer mode", () => {
     expect(readRendererMode("")).toBe("3d");
   });
 
-  it("keeps the sprite world as an explicit fallback", () => {
-    expect(readRendererMode("?renderer=2d")).toBe("2d");
+  it("ignores the retired sprite-renderer value", () => {
+    expect(readRendererMode("?renderer=2d")).toBe("3d");
   });
 
   it("keeps the GLB experiment opt-in", () => {

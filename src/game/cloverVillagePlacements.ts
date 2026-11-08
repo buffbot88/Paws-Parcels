@@ -511,7 +511,7 @@ export function getCloverVillageSetPieceDefinitions(): readonly CloverVillageSet
 
 /**
  * Clover Village's terrain materials, consumed by the shared
- * `addTerrainSurface` renderer (visual Pass 2).
+ * 3D ground builder in `render3d/zone3d.ts`.
  *
  * The collision tilemap stays authoritative underneath; these layers supply
  * the visible surface. `coveredBlockingCodes` lists the blocking codes whose

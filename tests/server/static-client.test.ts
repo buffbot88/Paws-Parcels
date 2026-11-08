@@ -114,10 +114,10 @@ describe("createStaticClientServer", () => {
   it("redirects /game/ to the canonical /game entry", async () => {
     const serve = createStaticClientServer(clientDir);
     const res = makeRes();
-    const handled = serve(makeReq({ url: "/game/?renderer=2d" }), res);
+    const handled = serve(makeReq({ url: "/game/?from=home" }), res);
     expect(handled).toBe(true);
     expect(res._status).toBe(308);
-    expect(res._headers.Location).toBe("/game?renderer=2d");
+    expect(res._headers.Location).toBe("/game?from=home");
     expect(res._body).toBe("");
   });
 

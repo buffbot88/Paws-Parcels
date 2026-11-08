@@ -20,11 +20,17 @@ import { Player } from "../entities/Player.ts";
 import { NPC } from "../entities/NPC.ts";
 import { RemotePlayer } from "../entities/RemotePlayer.ts";
 import { Monster } from "../entities/Monster.ts";
-import { AmbientMotes2D } from "./ambient2d.ts";
-import { showLoadProgress } from "./loadProgress.ts";
-import { queueCloverVillageAssets } from "../game/cloverVillageAssets.ts";
+import {
+  dismissWorldLoadVeil,
+  failWorldLoadVeil,
+  showLoadProgress,
+  showWorldLoadVeil,
+} from "./loadProgress.ts";
+import {
+  queueCloverVillageAssets,
+  registerCloverVillageQuestItemFrames,
+} from "../game/cloverVillageAssets.ts";
 import { queueHappyValleyAssets } from "../game/happyValleyAssets.ts";
-import { ViewCuller, type Cullable } from "./viewCulling.ts";
 import { propBlockedTiles } from "../game/propCollision.ts";
 import { openSalon } from "../ui/SalonPanel.ts";
 import { DungeonPanel } from "../ui/DungeonPanel.ts";
@@ -50,8 +56,6 @@ import {
 import { npcQuestMarker } from "../ui/hud/questMarkers.ts";
 import { InventoryButton } from "../ui/InventoryButton.ts";
 import { LocalMapPanel } from "../ui/LocalMapPanel.ts";
-import { addCloverVillageSetPieces } from "../game/cloverVillageAssets.ts";
-import { addHappyValleySetPieces } from "../game/happyValleyAssets.ts";
 import {
   CLOVER_VILLAGE_TERRAIN,
   getCloverVillageSetPieceDefinitions,
@@ -60,7 +64,7 @@ import {
   HAPPY_VALLEY_TERRAIN,
   getHappyValleySetPieceDefinitions,
 } from "../game/happyValleyPlacements.ts";
-import { addTerrainSurface, terrainPlanInput, type TerrainMaterials } from "../game/terrainAssets.ts";
+import { terrainPlanInput, type TerrainMaterials } from "../game/terrainAssets.ts";
 import {
   CAMERA_FRAMING,
   framedFollowOffset,
@@ -169,7 +173,7 @@ const VISUAL_CAPTURE_MAX_BYTES = 1_400_000;
 const WORLD_CAMERA_ZOOM = 1.1;
 
 /**
- * Terrain materials per zone, for the shared `addTerrainSurface` renderer.
+ * Terrain materials per zone, for the shared 3D ground builder.
  *
  * A zone absent from this table keeps the procedural tile art it always had,
  * so adding a map here is the only opt-in the renderer needs.
@@ -223,10 +227,14 @@ export class OverworldScene extends Phaser.Scene {
   private world3d: WorldRenderer3D | null = null;
   /** The courier's saved look (species + colours); the Salon edits it. */
   private appearance: unknown = {};
-  /** Skips drawing static map pieces outside the camera view. */
-  private culler: ViewCuller | null = null;
-  /** Fireflies / pollen over the 2D world (the 3D renderer draws its own). */
-  private ambient2d: AmbientMotes2D | null = null;
+  /** The static pieces the 3D zone builder drew, for capture metadata. */
+  private worldPlacements: readonly {
+    x: number;
+    y: number;
+    scale: number;
+    depth: number;
+    asset: string;
+  }[] = [];
   /** Bumped on teardown so a 3D build still loading never attaches to a later zone. */
   private world3dBuild = 0;
   /** The 3D camera's ground foreshortening, set once the 3D modules have loaded. */
@@ -245,9 +253,6 @@ export class OverworldScene extends Phaser.Scene {
   private isDefeated = false;
   private network = NetworkSystem.get();
   private visualNpcs: NPC[] = [];
-  private visualGround: Phaser.GameObjects.GameObject[] = [];
-  private visualSetPieces: Phaser.GameObjects.Image[] = [];
-  private visualSetPieceShadows: Phaser.GameObjects.Ellipse[] = [];
   private visualInteractables: MapInteractable[] = [];
 
   constructor() {
@@ -270,10 +275,8 @@ export class OverworldScene extends Phaser.Scene {
     this.isTransitioning = false;
     this.isDefeated = false;
     this.visualNpcs = [];
-    this.visualGround = [];
-    this.visualSetPieces = [];
-    this.visualSetPieceShadows = [];
     this.visualInteractables = [];
+    this.worldPlacements = [];
 
     // Boot where the courier actually is (their server-saved zone + position)
     // unless a scene restart already decided the zone. The authenticated
@@ -299,6 +302,11 @@ export class OverworldScene extends Phaser.Scene {
     const zoneId = requestedZone;
     const resolved = map;
     this.mapData = resolved;
+    // The world is 3D now, and only 3D: hide the sprite camera before anything
+    // is built. Phaser paints only after create() returns, so no sprite frame
+    // can reach the screen; the DOM veil covers the WebGL load instead.
+    this.cameras.main.setVisible(false);
+    showWorldLoadVeil(resolved.name);
     this.syncDungeonPanel(zoneId);
     const character = pickCharacter(
       readBootCharacters(),
@@ -337,14 +345,6 @@ export class OverworldScene extends Phaser.Scene {
             }),
           );
     this.buildTilemap(resolved);
-    if (terrain !== undefined) {
-      // Hand the composition planner the tiles decoration must keep clear of:
-      // the map's own spawn/transitions/interactables plus this zone's NPCs.
-      this.visualGround = addTerrainSurface(this, resolved, terrain, {
-        reserved,
-        plan: this.terrainPlan ?? undefined,
-      });
-    }
     // Physics world matches the whole map so the camera + colliders behave.
     this.physics.world.setBounds(
       0,
@@ -393,19 +393,12 @@ export class OverworldScene extends Phaser.Scene {
     }
 
     this.buildNpcs(resolved);
-    if (resolved.id === ZoneKeys.CloverVillage) {
-      this.visualSetPieces = addCloverVillageSetPieces(this);
-      this.visualSetPieceShadows = this.visualSetPieces
-        .map((piece) => piece.getData("cloverVillageShadow"))
-        .filter((shadow): shadow is Phaser.GameObjects.Ellipse => shadow instanceof Phaser.GameObjects.Ellipse);
-    } else if (resolved.id === ZoneKeys.HappyValley) {
-      this.visualSetPieces = addHappyValleySetPieces(this);
-      this.visualSetPieceShadows = this.visualSetPieces
-        .map((piece) => piece.getData("happyValleyShadow"))
-        .filter((shadow): shadow is Phaser.GameObjects.Ellipse => shadow instanceof Phaser.GameObjects.Ellipse);
-    }
+    // The cutout set pieces are drawn by the 3D zone builder from the same
+    // placement tables, so no sprite copies are created here. The quest-item
+    // sheet still needs its frames registered: the 3D texture cache reads them
+    // by name.
+    if (resolved.id === ZoneKeys.CloverVillage) registerCloverVillageQuestItemFrames(this);
     this.visualInteractables = resolved.interactables;
-    this.buildObjectMarkers(resolved);
     this.buildInteractionSystem(resolved);
 
     const camera = this.cameras.main;
@@ -434,21 +427,10 @@ export class OverworldScene extends Phaser.Scene {
     this.localMap = new LocalMapPanel();
     this.localMap.attach(resolved);
     this.buildPrompt();
-    // Default 3D (`?renderer=2d` opts out): Phaser keeps owning input, entities,
-    // collision and the HUD, while the frame comes from a WebGL canvas under the
-    // HUD layers.
+    // Phaser keeps owning input, entities, collision and the HUD, while the
+    // frame comes from a WebGL canvas under the HUD layers. The sprite camera
+    // was hidden above, so the 3D world is the only frame the player sees.
     void this.buildWorld3D(resolved, terrain);
-    // Everything static is built by now: ground, fringes, props and their shadows.
-    // Moving pieces (couriers, monsters, names, the courier's shadow) are not culled.
-    this.culler = new ViewCuller(
-      this.children.list.filter(
-        (object): object is Cullable =>
-          (object instanceof Phaser.GameObjects.Image || object instanceof Phaser.GameObjects.Ellipse) &&
-          object !== this.shadow &&
-          object.visible,
-      ),
-    );
-    if (this.renderMode === "2d") this.ambient2d = new AmbientMotes2D(this, resolved.id);
 
     // Phase 4 — world minimap: pre-renders this zone's terrain once and
     // tracks the courier + network entities live each frame.
@@ -608,14 +590,8 @@ export class OverworldScene extends Phaser.Scene {
       this.events.off(Phaser.Scenes.Events.DESTROY, teardown);
       dialoguePanel.close();
       this.world3dBuild++;
-      this.ambient2d?.destroy();
-      this.ambient2d = null;
-      this.culler = null;
       this.world3d?.destroy();
       this.world3d = null;
-      for (const object of this.visualGround) object.destroy();
-      for (const piece of this.visualSetPieces) piece.destroy();
-      for (const shadow of this.visualSetPieceShadows) shadow.destroy();
       this.inputSystem.destroy();
       this.minimap.destroy();
       this.skillBar.destroy();
@@ -745,8 +721,6 @@ export class OverworldScene extends Phaser.Scene {
 
     this.checkTransition();
     this.updateNameTags();
-    this.ambient2d?.update(this.time.now / 1000, { x: this.player.x / TILE_SIZE, y: this.player.y / TILE_SIZE });
-    this.culler?.update(this.cameras.main.worldView);
     this.updateWorld3D(vector);
   }
 
@@ -766,13 +740,15 @@ export class OverworldScene extends Phaser.Scene {
   /**
    * Build the 3D world for this zone and hand the frame over to it.
    *
-   * A zone with no authored terrain keeps the sprite renderer: the 3D world is
-   * built from the terrain plan and the placement tables, and without them there
-   * is nothing to stand up in three dimensions. three.js loads only here, so
-   * a 2D session never downloads it.
+   * The 3D world is built from the terrain plan and the placement tables. A
+   * zone with no authored terrain has no world to stand up yet, and says so
+   * through the loading veil rather than falling back to sprites.
    */
   private async buildWorld3D(map: MapData, terrain: TerrainMaterials | undefined): Promise<void> {
-    if (this.renderMode === "2d" || terrain === undefined || this.terrainPlan === null) return;
+    if (terrain === undefined || this.terrainPlan === null) {
+      failWorldLoadVeil("This area has no 3D world to draw yet.");
+      return;
+    }
     const build = ++this.world3dBuild;
     // Ultima3D experiment (`?renderer=3d-glb`): preload the mailbox GLB so the
     // zone builder can swap one billboard for real geometry. A failed load
@@ -857,16 +833,32 @@ export class OverworldScene extends Phaser.Scene {
       });
       attached = true;
       this.world3d = world;
-      // The sprite world is no longer the frame: entities keep updating, and
-      // only the drawing of them moves to the WebGL canvas.
-      this.cameras.main.setVisible(false);
       this.world3dSize = { width: host.clientWidth, height: host.clientHeight };
+      this.worldPlacements = placements.map((piece) => {
+        // The two zones' placement tables are structurally compatible but name
+        // the optional fields differently in their types, so read them the way
+        // the 3D builder does rather than assuming one zone's shape.
+        const frame = "frame" in piece ? piece.frame : undefined;
+        const depthOffset = "depthOffset" in piece ? piece.depthOffset : undefined;
+        return {
+          x: piece.tileX,
+          y: piece.baseTileY,
+          scale: piece.scale,
+          depth: typeof depthOffset === "number" ? depthOffset : 0,
+          asset: typeof frame === "string" ? `${piece.texture}:${frame}` : piece.texture,
+        };
+      });
+      dismissWorldLoadVeil();
     } catch (error) {
       // A context that cannot open WebGL is a rendering failure, never a
-      // gameplay one: fall back to the sprite world and say so.
-      console.error("OverworldScene: 3D world unavailable, keeping the sprite renderer", error);
+      // gameplay one. There is no sprite fallback: the veil explains and offers
+      // a reload instead of quietly showing the retired world.
+      console.error("OverworldScene: 3D world unavailable", error);
       if (!attached) villageGlb?.dispose();
       this.world3d = null;
+      failWorldLoadVeil(
+        "The 3D world could not start. Reload to try again, and check that WebGL and hardware acceleration are enabled.",
+      );
     }
   }
 
@@ -1132,17 +1124,14 @@ export class OverworldScene extends Phaser.Scene {
           depth: npc.depth,
           asset: npc.npcArtKey,
         })),
-        ...this.visualSetPieces.map((piece, index) => ({
+        ...this.worldPlacements.map((piece, index) => ({
           id: `set-piece-${index}`,
           kind: "set-piece" as const,
-          x: piece.x / TILE_SIZE,
-          y: piece.y / TILE_SIZE,
+          x: piece.x,
+          y: piece.y,
           scale: piece.scale,
           depth: piece.depth,
-          asset:
-            piece.getData("cloverVillageAsset") ??
-            piece.getData("happyValleyAsset") ??
-            piece.texture.key,
+          asset: piece.asset,
         })),
         ...this.visualInteractables.map((object) => ({
           id: object.id,
@@ -1203,19 +1192,6 @@ export class OverworldScene extends Phaser.Scene {
   }
 
   /** Renders a small marker on each map object the player can interact with. */
-  private buildObjectMarkers(map: MapData): void {
-    for (const obj of map.interactables) {
-      this.add
-        .image(
-          obj.x * TILE_SIZE + TILE_SIZE / 2,
-          obj.y * TILE_SIZE + TILE_SIZE / 2,
-          TextureKeys.ObjectMarker,
-        )
-        .setDepth(worldDepth(obj.y * TILE_SIZE + TILE_SIZE / 2, DEPTH_OFFSET.overlay))
-        .setTint(0xd8b28a);
-    }
-  }
-
   private buildInteractionSystem(map: MapData): void {
     const npcTargets: InteractionTarget[] = NPCS.filter(
       (n) => n.homeZone === map.id,
@@ -1296,7 +1272,7 @@ export class OverworldScene extends Phaser.Scene {
     const badgeX = focused.x + (focused.promptOffsetXPx ?? 0);
     this.prompt.setPosition(badgeX, focused.y + focused.promptOffsetPx);
     // The 3D badge hangs the same distance above the target's own art; the
-    // sprite badge stays positioned too, so `?renderer=2d` and the visual
+    // sprite badge stays positioned too, so camera framing and the visual
     // probes see the same focus either way.
     this.badge3d = {
       x: badgeX / TILE_SIZE,

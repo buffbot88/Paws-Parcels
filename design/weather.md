@@ -260,8 +260,8 @@ the boundary crossfade, the HUD chip copy, and reduced-motion behaviour.
    and client prediction disagree about pacing, and it punishes exploration.
 3. **Seasonal rotation?** Recommended: no season system in this pass; `seed` + `windowSeconds`
    already give long-term variety, and seasons deserve their own content axis later.
-4. **Sprite-renderer depth?** Recommended: HUD chip only, keeping `?renderer=2d` a parity
-   check rather than a second effects pipeline.
+4. **Renderer depth parity?** Recommended: HUD chip only; there is one world renderer, so
+   weather must not grow a second effects pipeline.
 
 ## 13. Boundaries
 

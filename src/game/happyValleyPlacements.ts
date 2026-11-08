@@ -80,7 +80,7 @@ export function getHappyValleySetPieceDefinitions(): readonly HappyValleySetPiec
 
 /**
  * Terrain materials for Happy Valley, consumed by the shared
- * `addTerrainSurface` renderer (visual Pass 2).
+ * 3D ground builder in `render3d/zone3d.ts`.
  *
  * The valley predates the village's ground kit, so it supplies only a base
  * meadow and a path fill; declaring no `fringes`, `patch`, `plaza` or `foliage`

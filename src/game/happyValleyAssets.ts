@@ -1,9 +1,5 @@
-import Phaser from "phaser";
-import { TILE_SIZE } from "./GameConfig.ts";
-import { DEPTH_OFFSET, worldDepth } from "./WorldDepth.ts";
-import { HAPPY_VALLEY_PROP_SIZING, footprintWidthPx } from "./propSizing.ts";
-import { shadowRecipe } from "./lighting.ts";
-import { HappyValleyTextureKeys, SET_PIECES } from "./happyValleyPlacements.ts";
+import type Phaser from "phaser";
+import { HappyValleyTextureKeys } from "./happyValleyPlacements.ts";
 
 /**
  * Authored 2.5D art pass for Happy Valley, the legacy 40×26 meadow zone.
@@ -92,44 +88,4 @@ export function queueHappyValleyAssets(scene: Phaser.Scene): void {
   for (const [name, group] of Object.entries(sourceAssets)) {
     queueImage(scene, HappyValleyTextureKeys[name as keyof typeof HappyValleyTextureKeys], group);
   }
-}
-
-/**
- * Add the curated Happy Valley set pieces. Returns [] on non-valley maps so
- * the scene can treat the call as unconditional cleanup-safe decoration.
- */
-export function addHappyValleySetPieces(scene: Phaser.Scene): Phaser.GameObjects.Image[] {
-  const added: Phaser.GameObjects.Image[] = [];
-  for (const piece of SET_PIECES) {
-    if (!scene.textures.exists(piece.texture)) continue;
-    const x = piece.tileX * TILE_SIZE;
-    const y = piece.baseTileY * TILE_SIZE;
-
-    // Soft contact shadow from the shared lighting recipe, so the valley agrees
-    // with the village about where the light is and how much ground a bush,
-    // rock or tree touches.
-    const spec = HAPPY_VALLEY_PROP_SIZING[piece.texture];
-    const recipe = shadowRecipe(spec === undefined ? 40 : footprintWidthPx(spec, piece.scale));
-    const shadow = scene.add
-      .ellipse(
-        x + recipe.offsetXPx,
-        y + recipe.offsetYPx,
-        recipe.widthPx,
-        recipe.heightPx,
-        recipe.color,
-        recipe.alpha,
-      )
-      .setDepth(worldDepth(y, DEPTH_OFFSET.contactShadow));
-
-    const image = scene.add
-      .image(x, y, piece.texture)
-      .setOrigin(0.5, 1)
-      .setScale(piece.scale)
-      .setDepth(worldDepth(y));
-    if (piece.flipX === true) image.setFlipX(true);
-    image.setData("happyValleyAsset", piece.texture);
-    image.setData("happyValleyShadow", shadow);
-    added.push(image);
-  }
-  return added;
 }

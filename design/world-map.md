@@ -50,8 +50,8 @@ sits 9% of the viewport height above the courier so the world ahead gets more of
 | `object-picnic-blanket` | `(65,57)` |
 
 ### Art passes (client)
-- `src/game/cloverVillageAssets.ts` depth-sorts ~150 set pieces against couriers via
-  `worldDepth` (shadow + art per piece); placements in `cloverVillagePlacements.ts`
+- The 3D zone builder draws ~150 set pieces from the placement tables in
+  `cloverVillagePlacements.ts`, queued by `cloverVillageAssets.ts`
 - Ground tiles are procedurally textured (`TileTextures.ts`) — meadow, road, plaza
   cobble; props come from the CloverValley pack plus five procedurally authored cutouts
   (café tables, garden beds, clotheslines, entrance arch, lily pads)

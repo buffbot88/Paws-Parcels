@@ -41,7 +41,7 @@
   billboards of the existing cutout art that write depth, so the courier passes behind a
   canopy instead of over it.  The vertical bias and eased movement look-ahead come from
   `cameraFraming.ts`, so a courier sits the same distance below centre in both renderers.
-  `?renderer=2d` runs the sprite world instead, unmodified. **Authored staging fields are
+  The 2D sprite renderer is retired: there is no renderer switch and no fallback. **Authored staging fields are
   translated, not dropped:** a placement's `depthOffset` (the 2D draw-order nudge on shop
   signs, parcels, café tables) becomes a real separation toward the camera, and a rotated
   placement (the vertical fence runs) is mirrored into three's plane *and* pivots on the
@@ -59,16 +59,16 @@
   Gameplay stays in Phaser and stays server-authoritative. Most art stays 2D cutouts, with
   approved hero GLBs (the Clover Village centre and frontages) loaded as additive geometry
   and replacing their matching cutouts only when every model loads; a failed load falls back
-  to the billboard layer. The camera yaw stays locked for the cutout layer. The sprite world
-  remains the comparison and escape hatch.
+  to the billboard layer. The camera yaw stays locked for the cutout layer, and the 3D
+  renderer is the only world renderer.
   **Cost, measured:** `three` is currently a static import, so the main client chunk is
   2.19 MB / 564 kB gzip (~600 kB of that is three). Code-splitting it behind the renderer
   choice is a recorded follow-up, not a shipped claim. Mouse/raycast world picking does
   not exist yet; interaction is still key- and proximity-driven.
 - **Verification:** `tests/data/camera-3d.test.ts` (pure: the fixed 3/4 camera, and that
   the courier projects below centre by exactly `verticalBias`), `tests/e2e/render3d.spec.ts`
-  (browser: the WebGL canvas fills the window, the sprite camera stepped aside, the HUD
-  paints above the world, `?renderer=2d` still gives the sprite world), `movement.spec.ts`
+  (browser: the WebGL canvas fills the window, the sprite camera is hidden from the first
+  frame, a loading veil covers the handover, and the HUD paints above the world), `movement.spec.ts`
   (the shipping renderer frames the courier below centre and leads the walk, measured by
   projecting through the live camera's own matrices). Whether the frame *looks* right — the
   billboard read at a 3/4 angle, camera feel, depth cues — is

@@ -67,8 +67,8 @@ first, real models later. Requires amending `decisions.md`.
 > systems and the DOM HUD, and three.js draws only the world (billboard cutouts on a
 > locked 3/4 camera). The prediction below — "rewrites `src/scenes`/`src/game`/
 > `src/entities` entirely" — did **not** come true, because the renderer was built behind
-> a `worldView` seam instead of replacing the sprite path; `?renderer=2d` still runs the
-> sprite world. The other predictions held: a second rendering mental model is now in the
+> a `worldView` seam instead of replacing the sprite path; the sprite renderer has since
+> been retired, so only the 3D world ships. The other predictions held: a second rendering mental model is now in the
 > codebase, the main chunk grew to ~2.19 MB (three is ~600 kB of it, not yet code-split),
 > and raycast/mouse targeting and 3D assets remain open. Worth revisiting Path C only if
 > real models and elevation become core, which they are not today.

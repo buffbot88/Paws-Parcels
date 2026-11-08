@@ -3,10 +3,10 @@
  *
  * Phaser still owns the game — input, entities, network, HUD — and the WebGL
  * canvas owns the frame. This spec proves the handover from a real browser:
- * the world canvas exists and fills the window, the sprite camera stepped
- * aside, and the frame is a varied scene rather than a blank buffer. The 3D
- * world is the shipped default; `?renderer=2d` keeps the sprite world available
- * as an explicit fallback. Whether the frame *looks* right is a human review
+ * the world canvas exists and fills the window, the sprite camera never paints,
+ * and the frame is a varied scene rather than a blank buffer. The 3D world is
+ * the only renderer; `?renderer=2d` is a retired value that opens 3D too.
+ * Whether the frame *looks* right is a human review
  * task: the captures
  * it writes are the frames to look at.
  */
@@ -22,6 +22,7 @@ interface RenderState {
   containerBox: { x: number; y: number; width: number; height: number } | null;
   hudLayerZ: number;
   worldCanvasZ: number;
+  imageObjects: number;
 }
 
 /** Read the renderer handover state straight from the live page. */
@@ -31,7 +32,11 @@ async function readRenderState(page: import("@playwright/test").Page): Promise<R
       game?: { scene?: { getScene?: (key: string) => unknown } };
     };
     const scene = win.game?.scene?.getScene?.("overworld") as
-      | { cameras?: { main?: { visible?: boolean } }; world3d?: unknown }
+      | {
+          cameras?: { main?: { visible?: boolean } };
+          world3d?: unknown;
+          children?: { list: readonly { type?: string }[] };
+        }
       | null
       | undefined;
     const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-renderer="world3d"]');
@@ -54,6 +59,11 @@ async function readRenderState(page: import("@playwright/test").Page): Promise<R
       containerBox: box(document.getElementById("game-container")),
       hudLayerZ: hudLayer === null ? 0 : Number(getComputedStyle(hudLayer).zIndex),
       worldCanvasZ: canvas === null ? 0 : Number(getComputedStyle(canvas).zIndex),
+      // The retired sprite world was built from Image objects (ground tiles,
+      // set pieces). Entity art is drawn by Sprite/Container classes, so a
+      // count above zero means a 2D world object still exists.
+      imageObjects:
+        scene?.children?.list.filter((child) => child.type === "Image").length ?? -1,
     };
   });
 }
@@ -135,7 +145,7 @@ test.describe("3D world renderer", () => {
 
     const state = await readRenderState(page);
     expect(state.world3dAttached).toBe(true);
-    // The sprite camera stepped aside: it must not paint over the world canvas.
+    // The sprite camera never paints: it must not draw over the world canvas.
     expect(state.mainCameraVisible).toBe(false);
     expect(state.world3dCanvas).not.toBeNull();
     expect(state.world3dCanvas!.width).toBeGreaterThan(100);
@@ -264,19 +274,42 @@ test.describe("3D world renderer", () => {
     collector.expectClean();
   });
 
-  test("?renderer=2d still draws the sprite world", async ({ page }) => {
+  test("the sprite world never paints while the 3D world loads", async ({ page }) => {
+    // Hold the hero models at the network so the loading frame is observable.
+    // Without that, a fast local load can attach before the probe runs.
+    await page.route("**/*.glb", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 8_000));
+      await route.continue();
+    });
+    const collector = await bootToOverworld(page);
+
+    await expect(page.locator("#world-loading")).toBeVisible({ timeout: 15_000 });
+    const loading = await readRenderState(page);
+    expect(loading.world3dAttached).toBe(false);
+    // The sprite camera is hidden before create() builds anything, so there is
+    // no 2D frame under the veil — only the Phaser canvas waiting for 3D.
+    expect(loading.mainCameraVisible).toBe(false);
+    expect(loading.imageObjects).toBe(0);
+    expect(loading.spriteBox).not.toBeNull();
+    await screenshot(page, "world-loading.png");
+
+    await expect
+      .poll(async () => (await readRenderState(page)).world3dAttached, { timeout: 40_000 })
+      .toBe(true);
+    await expect(page.locator("#world-loading")).toHaveCount(0);
+    collector.expectClean();
+  });
+
+  test("?renderer=2d opens the shipped 3D world, not a sprite fallback", async ({ page }) => {
     const collector = await bootToOverworld(page, { query: "renderer=2d" });
-    await focusCanvas(page);
+    await expect
+      .poll(async () => (await readRenderState(page)).world3dAttached, { timeout: 30_000 })
+      .toBe(true);
 
     const state = await readRenderState(page);
-    expect(state.world3dAttached).toBe(false);
-    expect(state.world3dCanvas).toBeNull();
-    // The sprite camera is the frame again.
-    expect(state.mainCameraVisible).toBe(true);
-    expect(await page.locator(SEL.world3dCanvas).count()).toBe(0);
-    expect(await page.locator(SEL.spriteCanvas).count()).toBe(1);
-
-    await screenshot(page, "render-2d.png");
+    expect(state.mainCameraVisible).toBe(false);
+    expect(state.imageObjects).toBe(0);
+    expect(await page.locator(SEL.world3dCanvas).count()).toBe(1);
     collector.expectClean();
   });
 });

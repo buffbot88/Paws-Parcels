@@ -25,8 +25,8 @@
 
 ### Browser client
 - Render zones/players/monsters/NPCs from server state. The world is drawn by the 3D
-  renderer (`src/render3d/`) on a WebGL canvas over Phaser's hidden sprite camera; the
-  sprite renderer remains reachable with `?renderer=2d`. The renderer draws only — it
+  renderer (`src/render3d/`) on a WebGL canvas over Phaser's hidden sprite camera. The
+  renderer draws only — it
   never simulates, never validates, and never opens a socket (see `decisions.md` §0).
 - Capture input (movement, interact, attack, UI) and send as **intents**.
 - Predict movement locally; reconcile with authoritative snapshots.
