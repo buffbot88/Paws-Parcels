@@ -56,9 +56,11 @@
   B) was written for exactly this and reserves the choice to the owner.
 - **Consequences:** Server, protocol, SQLite, persistence and every authority rule are
   untouched: the 3D renderer draws, it never simulates, and it never talks to the socket.
-  Gameplay stays in Phaser and stays server-authoritative. Art stays 2D cutouts — no model
-  pipeline is introduced — which is why the camera yaw is locked: any other angle shows
-  sides the art does not have. The sprite world remains the comparison and escape hatch.
+  Gameplay stays in Phaser and stays server-authoritative. Most art stays 2D cutouts, with
+  approved hero GLBs (the Clover Village centre and frontages) loaded as additive geometry
+  and replacing their matching cutouts only when every model loads; a failed load falls back
+  to the billboard layer. The camera yaw stays locked for the cutout layer. The sprite world
+  remains the comparison and escape hatch.
   **Cost, measured:** `three` is currently a static import, so the main client chunk is
   2.19 MB / 564 kB gzip (~600 kB of that is three). Code-splitting it behind the renderer
   choice is a recorded follow-up, not a shipped claim. Mouse/raycast world picking does
@@ -72,7 +74,7 @@
   billboard read at a 3/4 angle, camera feel, depth cues — is
   `REQUIRES BROWSER VERIFICATION`; `artifacts/playwright/render-3d.png` and the
   `artifacts/visual-baseline/` framings are the captures to judge it from.
-- **Status:** ✅ built for Clover Village and Happy Valley (2026-09-22).
+- **Status:** ✅ built for Clover Village and Happy Valley (2026-09-22); approved Clover Village hero GLBs wired into the shipped 3D path 2026-11-08.
 
 ### Coordinate systems (explicitly distinct)
 - **Decision:** Three coordinate concepts are kept separate everywhere:

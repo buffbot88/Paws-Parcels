@@ -54,7 +54,7 @@ These are not claims that the game is finished:
   a 3/4 angle, whether the fixed camera's pitch/span feels right, and how depth, shadows and
   scale look in motion are all open review items. `three` is not code-split yet, and
   mouse/raycast world picking does not exist.
-- The Clover Village central square exists only in the dev prototype (`prototype-garden.html?garden=1`). The shipped map still paints the garden as flat art and keeps 2D benches and lamp posts until the browser walk checks pass, so it must not be described as shipped.
+- The approved Clover Village hero GLBs (Post Office, café / Research Shop / Florist frontages, garden, benches, lanterns and mailbox) are wired into the shipped 3D renderer as of 2026-11-08. `?renderer=2d` keeps the authored cutout fallback. The dev prototype (`prototype-garden.html?garden=1`) remains a review surface; browser walk and visual judgement remain `REQUIRES BROWSER VERIFICATION`.
 - Some production art categories remain reference-only or require future runtime selection; the asset catalog is an inventory and review tool, not permission to replace authored art.
 - Admin editors for mobs, drops, NPCs, quests, dialogue, markets, seasons, events, zones, and draft/publish workflows are deferred.
 - Load testing, browser compatibility review, security review for public alpha, and large-scale operational hardening remain future gates.
@@ -97,10 +97,10 @@ Historical migrations are immutable. The repository currently contains two disti
 A browser/game-capable agent can reasonably focus on:
 
 - visual inspection and polish of Clover Village and Happy Valley;
-- connecting the approved central square to the village: paving that runs outward to the shops and
-  the southern road, and the café / Research Shop / Florist frontages present in context. The square
-  itself is closed to new decoration — see `design/assets/clover-village-central-composition.md` §7
-  decisions 5–6 and §9;
+- polishing the central square now wired into the shipped 3D renderer, including the paving that
+  runs outward to the shops and the southern road and the café / Research Shop / Florist frontages
+  in context. The square itself is closed to new decoration — see
+  `design/assets/clover-village-central-composition.md` §7 decisions 5–6 and §9;
 - camera framing, depth ordering, sprite/prop alignment, animation presentation, HUD and responsive layout;
 - live keyboard, touch, modal, accessibility, and inventory interaction verification;
 - finishing the Local Map experience with browser-tested waypoint/pan/zoom behavior;

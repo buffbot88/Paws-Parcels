@@ -57,6 +57,7 @@ export class AmbientParticles {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       fog: false,
+      toneMapped: false,
     });
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;

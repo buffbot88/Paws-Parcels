@@ -3,9 +3,10 @@
 Status: **living checklist** · primary reference: `design/CloverVillage.png` (Local Map view) ·
 zone: `zone-clover-village` · plaza anchor: Courier Square at `(37, 28)`
 
-Visual state (2026-11-07): garden, statue, benches, lanterns and planter placement are approved
-from the wide 3/4 camera. The square is **closed to further decoration**; the open work is the
-village connection (§9). Nothing is promoted into the shipped map yet.
+Visual state (2026-11-08): garden, statue, benches, lanterns and planter placement are approved
+from the wide 3/4 camera. The approved hero GLBs are now wired into the shipped 3D renderer;
+`?renderer=2d` retains the authored cutout fallback. The square is **closed to further decoration**;
+the open work is the village connection (§9) and browser walk review.
 
 This is the list we check assets against. Every 3D asset is still built and approved one at a
 time through Ultima3D and recorded in `design/assets/clover-village-3d-manifest.json`; this file
@@ -32,8 +33,8 @@ have to survive translation into the 3/4 gameplay camera:
 - the rabbit courier statue as the focal point, seen against the Post Office steps
 - benches and lanterns ringing the bed, facing inward
 - status: **built** — edging ring, statue, planting, benches and lanterns (§6.1–§6.4); the shipped
-  map still paints the garden as flat art and keeps its 2D benches and lamp posts until the square
-  is promoted
+  3D renderer now loads those approved models, while `?renderer=2d` keeps the original flat art and
+  2D benches and lamp posts
 
 **What must not change**
 - the plaza stays a *round garden inside a paved square*, not a flat open plaza
@@ -78,7 +79,8 @@ plaza from turning into a mixed-media collage, the rule for this area is:
 Resolved inconsistency: the four benches and four plaza lamp posts near `(37, 28)` are still 2D
 cutouts in the shipped map, and at this camera height a flat bench beside a 3D statue looks wrong.
 One reusable bench GLB and one reusable lantern GLB now stand in for them in the prototype
-(§6.4); the shipped cutouts stay until the garden is promoted.
+(§6.4); the shipped 3D renderer uses the GLBs and filters those cutouts only after every model
+loads. `?renderer=2d` keeps the cutouts.
 
 ## 4. Composition map (proposed tile coordinates)
 
@@ -249,7 +251,7 @@ stone light, stone mid, stone dark, seal green, parcel stone.
 | Plinth | r 0.42, h 0.50, tapered, cap lip, base ring in dark stone |
 | Total height | 2.59 |
 | Horizontal reach | 0.468 (satchel) inside the bed's 0.52 reserved centre |
-| Facing | turned 180° in the builder so it faces the spawn side; no rotation in game |
+| Facing | turned 180° in the builder so it faces the spawn side; the shipped loader keeps `yaw: 0` |
 | Validation | `courier_statue_fits` pass, `triangle_budget` pass |
 
 A mailman commemorated as a statue, not a living NPC: everything is stone, and three
@@ -295,7 +297,8 @@ checks — `bench_seat` and `lantern_head` — and export as one primitive on on
 | `lantern-post-clover` | 236 | 0.390 × 0.390 × 2.308 | iron shoe, tapered octagonal post with two collars, glazed head 1.73–2.07, hipped roof and finial |
 
 Placement lives in `src/prototype/gardenStage.ts` as `GARDEN_BENCHES`, `GARDEN_LANTERNS` and
-`GARDEN_PLANTERS`, and is instanced by `src/prototype-garden.ts` from the two GLBs:
+`GARDEN_PLANTERS`, and is instanced by `src/prototype-garden.ts` from the two GLBs. The shipped
+loader mirrors those transforms in `src/game/cloverVillageGlb.ts`:
 
 | Element | Count | Placement |
 |---|---|---|
@@ -356,8 +359,8 @@ in the planting's reserved centre (§6.3).
   `validate`, `build`
 - composition: same-camera screenshot next to the concept framing — `REQUIRES BROWSER
   VERIFICATION`; no automated test can approve whether the plaza *feels* like the reference
-- nothing here is deployed or pushed without explicit permission, and the prototype is not
-  promoted into the shipped map until the browser walk checks are complete
+- the shipped 3D path is wired, but browser walk checks remain required; the prototype stays
+  available for composition review, and nothing is deployed or pushed without explicit permission
 
 ## 9. Village connection — the next pass (open)
 
@@ -403,7 +406,8 @@ Next pass (prototype stage only — shipped map, collision and dressing untouche
    these bands, so nothing is placed twice.
 
 The garden, statue, benches and lamps do not move. Postal dressing stays scoped to the Post Office
-frontage (decision 6). Promotion into the shipped map still waits on the walk checks.
+frontage (decision 6). The shipped 3D path now loads the approved models; the 2D fallback remains,
+and the walk checks still gate visual sign-off.
 
 `REQUIRES BROWSER VERIFICATION`: whether the plaza reads as part of the village rather than a
 platform, and whether the four arms carry the eye outward at gameplay camera height.

@@ -163,6 +163,7 @@ export class CharacterBillboards {
       transparent: true,
       alphaTest: 0.02,
       side: THREE.DoubleSide,
+      toneMapped: false,
     });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.rotation.y = BILLBOARD_YAW;
@@ -179,6 +180,7 @@ export class CharacterBillboards {
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: 25,
+      toneMapped: false,
     });
     const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
     this.root.add(mesh, shadow);
@@ -212,6 +214,7 @@ export class CharacterBillboards {
       depthWrite: false,
       side: THREE.DoubleSide,
       fog: false,
+      toneMapped: false,
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
     mesh.rotation.y = BILLBOARD_YAW;
@@ -230,6 +233,7 @@ export class CharacterBillboards {
         depthWrite: false,
         side: THREE.DoubleSide,
         fog: false,
+        toneMapped: false,
       });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
       mesh.rotation.y = BILLBOARD_YAW;

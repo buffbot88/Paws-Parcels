@@ -156,6 +156,7 @@ browser                         node (one process in production)
 
 | Surface | What it is |
 |---|---|
+| `/game` default 3D view | The shipped world, including the approved Clover Village hero GLBs (Post Office, shops, garden, benches, lanterns, mailbox) |
 | `prototype-garden.html?garden=1&labels=0` | The Post Office garden/plaza study: real Ultima3D hero models, real camera and lighting rig. `?pull=2.0` widens the review framing, `?annotate=1` shows ownership callouts |
 | `prototype-plaza.html` | Earlier plaza stage harness |
 | `?renderer=2d` on the client URL | Same zone, camera, placements and HUD drawn by the sprite renderer instead |

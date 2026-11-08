@@ -198,6 +198,7 @@ export class WorldEffects3D {
       depthTest: false,
       depthWrite: false,
       fog: false,
+      toneMapped: false,
     });
     const mesh = new THREE.Mesh(this.geometry, material);
     mesh.rotation.y = BILLBOARD_YAW;
@@ -211,6 +212,7 @@ export class WorldEffects3D {
       transparent: true,
       depthWrite: false,
       fog: false,
+      toneMapped: false,
     });
     const mesh = new THREE.Mesh(this.geometry, material);
     mesh.rotation.y = BILLBOARD_YAW;

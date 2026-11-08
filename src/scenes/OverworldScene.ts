@@ -90,6 +90,8 @@ import type { DialogueSet } from "../types/DialogueTypes.ts";
 import type { QuestDefinition } from "../types/QuestTypes.ts";
 import { DEPTH_OFFSET, worldDepth } from "../game/WorldDepth.ts";
 import type { WorldRenderer3D } from "../render3d/WorldRenderer3D.ts";
+import type { CloverVillageGlb } from "../render3d/cloverVillageGlb.ts";
+import { isReplacedByCloverGlb } from "../game/cloverVillageGlb.ts";
 import type { Object3D } from "three";
 import { entityBillboards } from "../render3d/entityView.ts";
 import { readRendererMode, type RendererMode } from "../render3d/rendererMode.ts";
@@ -792,31 +794,68 @@ export class OverworldScene extends Phaser.Scene {
         mailboxModel = null;
       }
     }
+    // Promote the approved Clover Village hero models into the shipped 3D
+    // scene. This is deliberately separate from `?renderer=3d-glb` (the old
+    // one-prop experiment): the village loads as a unit and a single failed
+    // model falls back to the complete billboard village.
+    let villageGlb: CloverVillageGlb | null = null;
+    if (map.id === ZoneKeys.CloverVillage) {
+      try {
+        const { buildCloverVillageGlb } = await import("../render3d/cloverVillageGlb.ts");
+        if (build !== this.world3dBuild) return;
+        villageGlb = await buildCloverVillageGlb();
+        if (build !== this.world3dBuild) {
+          villageGlb?.dispose();
+          return;
+        }
+      } catch (error) {
+        console.warn(
+          "OverworldScene: GLB village unavailable, keeping the authored billboards",
+          error,
+        );
+        villageGlb = null;
+      }
+    }
+
     const host = document.getElementById("game-container");
-    if (host === null) return;
+    if (host === null) {
+      villageGlb?.dispose();
+      return;
+    }
+    const allPlacements =
+      map.id === ZoneKeys.CloverVillage
+        ? getCloverVillageSetPieceDefinitions()
+        : getHappyValleySetPieceDefinitions();
+    const placements =
+      villageGlb === null
+        ? allPlacements
+        : allPlacements.filter((piece) => !isReplacedByCloverGlb(piece));
+    let attached = false;
     try {
       const [{ WorldRenderer3D }, camera] = await Promise.all([
         import("../render3d/WorldRenderer3D.ts"),
         import("../render3d/camera3d.ts"),
       ]);
-      if (build !== this.world3dBuild) return;
+      if (build !== this.world3dBuild) {
+        villageGlb?.dispose();
+        return;
+      }
       this.world3dForeshortening = camera.groundForeshortening(camera.CAMERA_3D);
       const world = new WorldRenderer3D(this.sys.textures, host);
       world.attachZone({
         map,
         materials: terrain,
         plan: this.terrainPlan,
-        experimentalGlb: this.renderMode === "3d-glb",
-        mailboxModel,
-        placements:
-          map.id === ZoneKeys.CloverVillage
-            ? getCloverVillageSetPieceDefinitions()
-            : getHappyValleySetPieceDefinitions(),
+        experimentalGlb: this.renderMode === "3d-glb" && villageGlb === null,
+        mailboxModel: villageGlb === null ? mailboxModel : null,
+        villageGlb,
+        placements,
         sizing:
           map.id === ZoneKeys.CloverVillage
             ? CLOVER_VILLAGE_PROP_SIZING
             : HAPPY_VALLEY_PROP_SIZING,
       });
+      attached = true;
       this.world3d = world;
       // The sprite world is no longer the frame: entities keep updating, and
       // only the drawing of them moves to the WebGL canvas.
@@ -826,6 +865,7 @@ export class OverworldScene extends Phaser.Scene {
       // A context that cannot open WebGL is a rendering failure, never a
       // gameplay one: fall back to the sprite world and say so.
       console.error("OverworldScene: 3D world unavailable, keeping the sprite renderer", error);
+      if (!attached) villageGlb?.dispose();
       this.world3d = null;
     }
   }

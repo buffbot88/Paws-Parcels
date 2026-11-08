@@ -1,6 +1,14 @@
 import { defineConfig } from "@playwright/test";
 
 /**
+ * The suite defaults to 3004/5173. Override both when the developer's own
+ * server already owns 5173: the isolated stack must never reuse it.
+ */
+const E2E_SERVER_PORT = Number(process.env.PAWS_E2E_SERVER_PORT ?? 3004);
+const E2E_CLIENT_PORT = Number(process.env.PAWS_E2E_CLIENT_PORT ?? 5173);
+const E2E_BASE_URL = `http://localhost:${E2E_CLIENT_PORT}`;
+
+/**
  * Playwright runtime-validation config (tests/e2e).
  *
  * Two servers are started for the suite:
@@ -25,7 +33,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]],
   outputDir: "test-results",
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: E2E_BASE_URL,
     channel: (process.env.PLAYWRIGHT_CHANNEL ?? "chrome") as
       | "chrome"
       | "chromium"
@@ -48,23 +56,24 @@ export default defineConfig({
       // known account state (no cross-run courier/zone bleed).
       command: 'node reset-e2e-db.mjs && node --import tsx ../../../../server/src/index.ts',
       cwd: "tests/e2e/env/server",
-      url: "http://127.0.0.1:3004/api/health",
+      url: `http://127.0.0.1:${E2E_SERVER_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: "pipe",
       stderr: "pipe",
-      env: { ...process.env, NODE_ENV: "development" },
+      env: { ...process.env, NODE_ENV: "development", PORT: String(E2E_SERVER_PORT) },
     },
     {
-      command: "node node_modules/vite/bin/vite.js",
-      url: "http://localhost:5173",
+      command: `node node_modules/vite/bin/vite.js --port ${E2E_CLIENT_PORT} --strictPort`,
+      url: E2E_BASE_URL,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: "pipe",
       stderr: "pipe",
       env: {
         ...process.env,
-        PAWS_GAME_SERVER: process.env.PAWS_GAME_SERVER ?? "http://127.0.0.1:3004",
+        PAWS_GAME_SERVER:
+          process.env.PAWS_GAME_SERVER ?? `http://127.0.0.1:${E2E_SERVER_PORT}`,
       },
     },
   ],

@@ -59,6 +59,38 @@ async function readRenderState(page: import("@playwright/test").Page): Promise<R
 }
 
 /**
+ * Read the approved Clover Village GLB group from the live scene.
+ *
+ * `world3d.scene` is private in TypeScript but is the live three.js scene at
+ * runtime; this proves the authored models were loaded and attached, not just
+ * that the billboard layer rendered.
+ */
+async function readGlbVillage(page: import("@playwright/test").Page): Promise<{
+  children: number;
+  meshes: number;
+} | null> {
+  return page.evaluate(() => {
+    const win = window as unknown as {
+      game?: { scene?: { getScene?: (key: string) => unknown } };
+    };
+    const scene = win.game?.scene?.getScene?.("overworld") as
+      | { world3d?: { scene?: { getObjectByName?: (name: string) => unknown } } }
+      | null
+      | undefined;
+    const group = scene?.world3d?.scene?.getObjectByName?.("clover-village-glb") as
+      | { children: readonly unknown[]; traverse?: (fn: (child: { isMesh?: boolean }) => void) => void }
+      | null
+      | undefined;
+    if (group === null || group === undefined) return null;
+    let meshes = 0;
+    group.traverse?.((child) => {
+      if (child.isMesh === true) meshes += 1;
+    });
+    return { children: group.children.length, meshes };
+  });
+}
+
+/**
  * Sample the world canvas on a fixed grid and count distinct colours.
  *
  * A blank or single-texture-filled buffer collapses to a handful of values; a
@@ -93,6 +125,13 @@ test.describe("3D world renderer", () => {
     const collector = await bootToOverworld(page);
     await focusCanvas(page);
     await page.waitForTimeout(1_000);
+
+    await expect
+      .poll(async () => (await readRenderState(page)).world3dAttached, { timeout: 30_000 })
+      .toBe(true);
+    await expect.poll(() => readGlbVillage(page), { timeout: 30_000 }).not.toBeNull();
+    const glb = await readGlbVillage(page);
+    expect(glb!.meshes).toBeGreaterThan(0);
 
     const state = await readRenderState(page);
     expect(state.world3dAttached).toBe(true);

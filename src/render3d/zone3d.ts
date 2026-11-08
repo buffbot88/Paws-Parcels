@@ -17,6 +17,7 @@ import { FLAT_PITCH, buildQuadGeometry, fullUv, type QuadSpec } from "./geometry
 import { billboardRoll, depthLiftTiles, rollPivotOffset } from "./parity3d.ts";
 import { createShadowTexture, shadowQuadFor } from "./shadow3d.ts";
 import { Texture3DCache, frameUvRect, type QuadUv } from "./texture3d.ts";
+import type { CloverVillageGlb } from "./cloverVillageGlb.ts";
 
 /** A placement in a zone's authored table, in the shape both zones share. */
 export interface PlacedPiece {
@@ -50,6 +51,11 @@ export interface Zone3DInput {
    */
   readonly experimentalGlb?: boolean;
   readonly mailboxModel?: THREE.Object3D | null;
+  /**
+   * Approved Clover Village hero GLBs. The zone adds the loaded group after
+   * the billboards; the caller already removed the superseded cutouts.
+   */
+  readonly villageGlb?: CloverVillageGlb | null;
 }
 
 /** The built zone: one object to add, one call to free it. */
@@ -138,6 +144,9 @@ function cutoutMaterial(map: THREE.Texture): THREE.MeshBasicMaterial {
     depthWrite: true,
     side: THREE.DoubleSide,
     vertexColors: true,
+    // The GLB rig enables ACES tone mapping; keep the authored cutout colours
+    // exactly as the 2D renderer draws them.
+    toneMapped: false,
   });
 }
 
@@ -150,6 +159,7 @@ function flatMaterial(map: THREE.Texture | null, units: number): THREE.MeshBasic
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: units,
+    toneMapped: false,
   });
 }
 
@@ -183,7 +193,12 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
       },
     ]);
     geometries.push(geometry);
-    group.add(new THREE.Mesh(geometry, track(new THREE.MeshBasicMaterial({ map: baseTexture }))));
+    group.add(
+      new THREE.Mesh(
+        geometry,
+        track(new THREE.MeshBasicMaterial({ map: baseTexture, toneMapped: false })),
+      ),
+    );
   }
 
   // Grass islands, roads, paving and fringes: flat art laid on the base.
@@ -306,6 +321,7 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: 5,
+      toneMapped: false,
     }),
   );
   const edgeBatch = new Batch(group, edgeMaterial, owned);
@@ -377,6 +393,7 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: 20,
+      toneMapped: false,
     }),
   );
   const shadowBatch = new Batch(group, shadowMaterial, owned);
@@ -454,12 +471,20 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
   }
   shadowBatch.flush();
 
+  // Approved hero geometry. It is added after the billboards so its depth
+  // writes win against any remaining frontage dressing; the caller has already
+  // filtered out every cutout the models replace.
+  if (input.villageGlb !== undefined && input.villageGlb !== null) {
+    group.add(input.villageGlb.group);
+  }
+
   return {
     group,
     dispose(): void {
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       shadowTexture.dispose();
+      input.villageGlb?.dispose();
     },
   };
 }

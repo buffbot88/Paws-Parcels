@@ -38,9 +38,11 @@ database before each run so results do not depend on a previous run.
   `PLAYWRIGHT_CHANNEL=msedge npm run e2e`, or install the bundled build with
   `node node_modules/playwright/cli.js install chromium` and use
   `PLAYWRIGHT_CHANNEL=chromium`.
-- **Free ports 3004 and 5173.** The run fails fast rather than silently reusing
+- **Free ports 3004 and 5173 by default.** The run fails fast rather than silently reusing
   a stale server (`reuseExistingServer: false`), because a reused Vite instance
-  would proxy to the wrong backend.
+  would proxy to the wrong backend. If the developer's own Vite already owns
+  5173, set `PAWS_E2E_CLIENT_PORT` and `PAWS_E2E_SERVER_PORT`; the isolated
+  server allows 5174 and 5184 as alternate client origins.
 - The dev-login harness needs `server.nodeEnv = "development"` and
   `auth.devLoginEnabled = true` — already set in `tests/e2e/env/server/server_config.json`.
 

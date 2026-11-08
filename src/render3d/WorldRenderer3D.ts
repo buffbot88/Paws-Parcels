@@ -123,6 +123,13 @@ export class WorldRenderer3D {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // The Clover Village GLBs carry PBR materials and a directional key light;
+    // ACES matches the approved prototype. Unlit billboard materials opt out
+    // with `toneMapped: false` so their authored colours stay put.
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene.background = new THREE.Color(BACKGROUND_COLOUR);
 
     this.camera = new THREE.PerspectiveCamera(
@@ -144,6 +151,7 @@ export class WorldRenderer3D {
       depthTest: false,
       depthWrite: false,
       fog: false,
+      toneMapped: false,
     });
     const badgeGeometry = buildQuadGeometry([
       { x: 0, y: 0, z: 0, width: 1, height: 1, uv: fullUv() },

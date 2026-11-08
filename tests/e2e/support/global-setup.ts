@@ -10,7 +10,7 @@
 import { request } from "@playwright/test";
 
 const WARM_PATHS = ["/", "/src/main.ts"];
-const BASE_URL = "http://localhost:5173";
+const BASE_URL = `http://localhost:${process.env.PAWS_E2E_CLIENT_PORT ?? 5173}`;
 
 export default async function globalSetup(): Promise<void> {
   const context = await request.newContext({ baseURL: BASE_URL });
