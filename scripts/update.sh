@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Deployments also run unattended over SSH; never block on a credential prompt.
+export GIT_TERMINAL_PROMPT=0
+
 # Paws & Parcels — deploy updater
 # Pulls latest from GitHub, installs deps, builds the client, restarts the service.
 # Usage: bash scripts/update.sh
@@ -21,7 +24,7 @@ echo "==> Pulling latest from GitHub..."
 PREVIOUS_HEAD="$(git rev-parse HEAD)"
 if [ -f "$DEPLOY_KEY" ]; then
   echo "    Using deploy key: $DEPLOY_KEY"
-  GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no" git pull --ff-only
+  GIT_SSH_COMMAND="ssh -i $DEPLOY_KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=15" git pull --ff-only
 else
   echo "    No deploy key found at $DEPLOY_KEY — using default SSH."
   git pull --ff-only
@@ -43,6 +46,12 @@ echo "==> Building client..."
 npm run build
 
 # --- Restart service ---
+if [ ! -t 0 ] && ! sudo -n true 2>/dev/null; then
+  echo ""
+  echo "ERROR: passwordless sudo is required to restart $SERVICE from an unattended deploy."
+  echo "       Add the sudoers entry from deploy/README.md, or run this script in a terminal."
+  exit 1
+fi
 echo ""
 echo "==> Restarting $SERVICE..."
 if systemctl is-active --quiet "$SERVICE" 2>/dev/null; then
