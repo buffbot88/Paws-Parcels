@@ -1,7 +1,15 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { server as serverConfig, auth as authConfig, oidc as oidcConfig } from "../config/index.ts";
-import { generateAccessToken } from "../auth/index.ts";
-import { clearSessionCookie, sessionCookie } from "../auth/sessionCookie.ts";
+import {
+  extractBearerToken,
+  generateAccessToken,
+  verifyRefreshableToken,
+} from "../auth/index.ts";
+import {
+  clearSessionCookie,
+  readSessionCookie,
+  sessionCookie,
+} from "../auth/sessionCookie.ts";
 import {
   exchangeAuthCode,
   getAuthorizationEndpoint,
@@ -9,10 +17,15 @@ import {
 } from "../auth/oidc.ts";
 import {
   findOrCreateAccountByAshatId,
+  getAccountByAshatId,
   toPublicAccount,
 } from "../models/Account.ts";
 import {  getCharactersByAccountId, toPublicCharacter } from "../models/Character.ts";
-import { requireAccount } from "../middleware/auth.ts";
+import {
+  getAccountStatus,
+  isBlockedAccountStatus,
+  requireAccount,
+} from "../middleware/auth.ts";
 import { errorResponse, jsonResponse } from "../middleware/index.ts";
 import { logger } from "../middleware/logger.ts";
 
@@ -189,6 +202,93 @@ export async function meHandler(
   if (account === null) return;
   const characters = await getCharactersByAccountId(account.id);
   jsonResponse(res, 200, {
+    account: toPublicAccount(account),
+    characters: characters.map(toPublicCharacter),
+  });
+}
+
+/**
+ * POST /api/auth/refresh
+ * Sliding session renewal: exchanges the current session token — valid, or
+ * expired within auth.sessionRefreshGraceSeconds — for a fresh JWT, so a long
+ * play session never needs a sign-in round trip or a page reload. The original
+ * session start (`sst`) is carried across renewals and capped by
+ * auth.absoluteSessionTtlSeconds, so renewal cannot extend a session forever.
+ * The account row stays authoritative: existence, role and suspension are
+ * re-checked on every renewal.
+ */
+export async function refreshHandler(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  const authHeader = req.headers["authorization"];
+  const token =
+    extractBearerToken(typeof authHeader === "string" ? authHeader : undefined) ??
+    readSessionCookie(req.headers.cookie);
+  if (token === null) {
+    errorResponse(res, 401, "UNAUTHORIZED", "Session token required to refresh");
+    return;
+  }
+
+  const verified = await verifyRefreshableToken(token);
+  if (verified === null) {
+    errorResponse(
+      res,
+      401,
+      "INVALID_TOKEN",
+      "Session token cannot be refreshed — sign in again",
+    );
+    return;
+  }
+
+  const absoluteTtl = authConfig.absoluteSessionTtlSeconds ?? 604_800;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (nowSeconds - verified.sessionStartedAt > absoluteTtl) {
+    errorResponse(
+      res,
+      401,
+      "SESSION_EXPIRED",
+      "This session has reached its maximum age — sign in again",
+    );
+    return;
+  }
+
+  const account = await getAccountByAshatId(verified.ashatUserId);
+  if (account === null) {
+    errorResponse(res, 401, "ACCOUNT_GONE", "Linked Ashat account no longer exists");
+    return;
+  }
+  const status = await getAccountStatus(account.id);
+  if (isBlockedAccountStatus(status)) {
+    errorResponse(
+      res,
+      403,
+      "ACCOUNT_SUSPENDED",
+      status === "banned" ? "This account is banned" : "This account is suspended",
+    );
+    return;
+  }
+
+  const fresh = await generateAccessToken(
+    {
+      accountId: account.id,
+      ashatUserId: verified.ashatUserId,
+      username: account.username ?? verified.username,
+      role: account.role ?? verified.role,
+    },
+    verified.sessionStartedAt,
+  );
+
+  logger.info("Renewed session token", {
+    accountId: account.id,
+    ashatUserId: verified.ashatUserId,
+  });
+
+  const characters = await getCharactersByAccountId(account.id);
+  res.setHeader("Set-Cookie", sessionCookie(fresh));
+  jsonResponse(res, 200, {
+    token: fresh,
+    expiresIn: authConfig.accessTokenTtlSeconds,
     account: toPublicAccount(account),
     characters: characters.map(toPublicCharacter),
   });

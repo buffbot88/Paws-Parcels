@@ -33,8 +33,10 @@ function tabStore(): Storage | null {
 }
 const OIDC_STATE_KEY = "paws.oidc.state";
 const OIDC_VERIFIER_KEY = "paws.oidc.verifier";
+/** One-shot per-tab guard so a silent Hub re-auth can never loop back here. */
+const OIDC_AUTO_RESUME_KEY = "paws.oidc.autoResume";
 
-interface AccountPublic {
+export interface AccountPublic {
   id: number;
   username: string;
   display_name: string;
@@ -112,7 +114,7 @@ export function hasAdminDevAccess(): boolean {
   }
 }
 
-function writeToken(
+export function storeAuthToken(
   token: string,
   account: AccountPublic,
   characters: CharacterListItem[],
@@ -188,6 +190,14 @@ export class LoginOverlay {
   private statusEl: HTMLElement | null = null;
   private buttonEl: HTMLButtonElement | null = null;
   private errorEl: HTMLElement | null = null;
+  /**
+   * Outcome of the last checkExistingSession() call. `expired` means a stored
+   * JWT was rejected — distinct from a visitor who never signed in, and from a
+   * server we could not reach at all.
+   */
+  public lastCheckOutcome: "unchecked" | "ok" | "none" | "expired" | "offline" = "unchecked";
+  /** True when the rejected session came from a browser that had signed in. */
+  private knownBrowser = false;
 
   /** Find the overlay mount point that index.html provides. */
   private ensureMounted(): void {
@@ -268,7 +278,7 @@ export class LoginOverlay {
         });
         if (res.ok) {
           const body = (await res.json()) as { token: string; account: AccountPublic; characters: CharacterListItem[] };
-          writeToken(body.token, body.account, body.characters);
+          storeAuthToken(body.token, body.account, body.characters);
           const url = new URL(window.location.href);
           url.searchParams.delete("dev-login");
           window.history.replaceState({}, "", url.href);
@@ -336,6 +346,7 @@ export class LoginOverlay {
     this.ensureMounted();
     const token = readToken();
     if (token === null || token.length === 0) {
+      this.lastCheckOutcome = "none";
       return null;
     }
     try {
@@ -348,17 +359,67 @@ export class LoginOverlay {
           account: AccountPublic;
           characters: CharacterListItem[];
         };
-        writeToken(token, body.account, body.characters);
+        storeAuthToken(token, body.account, body.characters);
+        this.lastCheckOutcome = "ok";
+        this.clearAutoResumeFlag();
         return { ...body, token };
       }
       if (res.status === 401) {
-        // JWT invalid/expired — clear so the next visit starts clean.
+        // JWT invalid/expired. Remember whether this browser had a signed-in
+        // account before clearing: an expired session for a known courier can
+        // be restored by ASHAT Hub's own session, no sign-in card needed.
+        this.knownBrowser = readAuthValue(ACCOUNT_KEY) !== null;
+        this.lastCheckOutcome = "expired";
         clearAuthStorage();
       }
       return null;
     } catch {
       // Server unreachable — keep the token so the next online attempt works.
+      this.lastCheckOutcome = "offline";
       return null;
+    }
+  }
+
+  /**
+   * Restore an expired session through ASHAT Hub's existing sign-in, without
+   * asking the player to sign in again. Only runs when the stored JWT was
+   * rejected for a browser that had signed in before (so a first-time or
+   * signed-out visitor still gets the ordinary card), and at most once per tab
+   * so a failing Hub hand-off cannot ping-pong the page.
+   *
+   * Returns true when this call took over the boot (redirect started, or the
+   * failure card is already on screen); false when the caller should show the
+   * normal sign-in overlay.
+   */
+  public async trySilentResume(): Promise<boolean> {
+    if (this.lastCheckOutcome !== "expired" || !this.knownBrowser) return false;
+    try {
+      if (window.sessionStorage.getItem(OIDC_AUTO_RESUME_KEY) === "1") return false;
+      window.sessionStorage.setItem(OIDC_AUTO_RESUME_KEY, "1");
+    } catch {
+      return false;
+    }
+    this.ensureMounted();
+    this.setStatus({ kind: "loading", message: "Welcome back — reconnecting with ASHAT Hub…" });
+    await this.openLogin();
+    // A Hub we cannot reach leaves an error in the card; surface it rather than
+    // stranding the player on an empty canvas.
+    if (this.errorEl !== null && !this.errorEl.hasAttribute("hidden")) {
+      this.show();
+      this.setStatus({
+        kind: "error",
+        message: "Couldn't reach ASHAT Hub to restore your session — sign in again.",
+      });
+    }
+    return true;
+  }
+
+  /** Allow one fresh silent re-auth per tab once a session is healthy again. */
+  private clearAutoResumeFlag(): void {
+    try {
+      window.sessionStorage.removeItem(OIDC_AUTO_RESUME_KEY);
+    } catch {
+      // Storage blocked — the guard simply is not reused.
     }
   }
 

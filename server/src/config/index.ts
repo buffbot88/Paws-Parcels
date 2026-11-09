@@ -61,6 +61,10 @@ export interface DbConfig {
 export interface AuthConfig {
   jwtSecret: string;
   accessTokenTtlSeconds: number;
+  /** How long past expiry a session may still be exchanged for a fresh token. */
+  sessionRefreshGraceSeconds: number;
+  /** Absolute session age; renewals never extend a session beyond this. */
+  absoluteSessionTtlSeconds: number;
   devLoginEnabled: boolean;
 }
 
@@ -175,6 +179,31 @@ export function validateAndNormalize(raw: unknown): {
     errors,
     "auth.devLoginEnabled",
   );
+
+  // Sliding-session bounds. Grace lets a tab that slept through its expiry
+  // renew instead of signing out; the absolute cap stops endless renewal.
+  const sessionRefreshGraceSeconds = num(
+    authRaw.sessionRefreshGraceSeconds,
+    86_400,
+    errors,
+    "auth.sessionRefreshGraceSeconds",
+  );
+  if (sessionRefreshGraceSeconds < 0 || sessionRefreshGraceSeconds > 604_800) {
+    errors.push(
+      `auth.sessionRefreshGraceSeconds must be 0-604800 (got ${sessionRefreshGraceSeconds}).`,
+    );
+  }
+  const absoluteSessionTtlSeconds = num(
+    authRaw.absoluteSessionTtlSeconds,
+    604_800,
+    errors,
+    "auth.absoluteSessionTtlSeconds",
+  );
+  if (absoluteSessionTtlSeconds < accessTokenTtl) {
+    errors.push(
+      `auth.absoluteSessionTtlSeconds must be at least auth.accessTokenTtlSeconds (got ${absoluteSessionTtlSeconds}).`,
+    );
+  }
 
   // oidc (Phase 3 — ASHAT Hub as an OIDC issuer)
   const clientId = reqStr(oidcRaw.clientId, "oidc.clientId", "", errors);
@@ -292,6 +321,8 @@ export function validateAndNormalize(raw: unknown): {
     auth: {
       jwtSecret,
       accessTokenTtlSeconds: accessTokenTtl,
+      sessionRefreshGraceSeconds,
+      absoluteSessionTtlSeconds,
       devLoginEnabled,
     },
     oidc: {

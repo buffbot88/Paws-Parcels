@@ -6,6 +6,7 @@ import {
   meHandler,
   oidcCallbackHandler,
   devLoginHandler,
+  refreshHandler,
 } from "./auth.ts";
 import {
   classesHandler,
@@ -146,6 +147,8 @@ export function createRouter(deps?: RouterDeps): Router {
   router.post("/api/auth/oidc/callback", oidcCallbackHandler);
   router.post("/api/auth/dev-login", devLoginHandler);
   router.get("/api/auth/me", meHandler);
+  // Sliding session renewal — keeps a playing session alive without a reload.
+  router.post("/api/auth/refresh", refreshHandler);
   router.post("/api/auth/logout", logoutHandler);
 
   // Character management (list, class catalog, create).

@@ -11,6 +11,11 @@ import { errorResponse } from "./index.ts";
  */
 const BLOCKED_ACCOUNT_STATUSES = new Set(["suspended", "banned"]);
 
+/** True when an account status forbids play (suspended or banned). */
+export function isBlockedAccountStatus(status: string | null): boolean {
+  return status !== null && BLOCKED_ACCOUNT_STATUSES.has(status);
+}
+
 /**
  * Authenticate an HTTP request: extract the Bearer JWT, verify it, and load
  * the linked account row. On success returns the account; on failure writes
@@ -71,7 +76,7 @@ export async function requireAccount(
 }
 
 /** Read the account status column (migration 001) for ban enforcement. */
-async function getAccountStatus(accountId: number): Promise<string | null> {
+export async function getAccountStatus(accountId: number): Promise<string | null> {
   try {
     const { getDb } = await import("../db/connection.ts");
     const row = getDb()
