@@ -12,6 +12,10 @@ import { buildQuadGeometry, FLAT_PITCH, fullUv } from "./geometry3d.ts";
 import { hpBarRects, labelRect, type TagAnchor } from "./labels3d.ts";
 import { createShadowTexture, shadowQuadFor } from "./shadow3d.ts";
 import { Texture3DCache, frameUvRect } from "./texture3d.ts";
+import { buildAnimalFigure, createFigureLights, type AnimalFigure } from "./animalFigure.ts";
+import { figureKey, figureSpecFor } from "../game/characterFigure.ts";
+import type { AvatarBody, AvatarColors } from "../game/appearance.ts";
+import type { ClassKey } from "../game/classStats.ts";
 
 /** Health bar colours, matching the sprite renderer's own track. */
 const HP_BAR_TRACK_COLOUR = 0x2b2016;
@@ -51,6 +55,8 @@ export interface EntityBillboard {
   readonly footprintPx: number;
   /** Hidden entities draw nothing and cast nothing. */
   readonly visible: boolean;
+  /** A 3D animal figure, or null to draw the cutout as a billboard. */
+  readonly figure: FigureSource | null;
   /**
    * The entity's own name tag, as the canvas its text renders into.
    *
@@ -69,6 +75,23 @@ export interface EntityBillboard {
   readonly hpRatio: number | null;
   /** The health bar's tint, from the sprite renderer's own rectangle. */
   readonly hpColour: number;
+}
+
+/**
+ * A rounded 3D figure to draw in place of the cutout.
+ *
+ * The simulation is untouched: this is the look the entity already resolved,
+ * plus the facing and movement its own class already tracks. Monsters pass
+ * null and keep their cutouts, so an enemy never reads as a villager.
+ */
+export interface FigureSource {
+  readonly body: AvatarBody;
+  readonly colors: AvatarColors;
+  readonly classKey: ClassKey | null;
+  readonly role: "courier" | "villager";
+  /** Facing in world radians; the built figure faces +Z at 0. */
+  readonly facingRadians: number;
+  readonly moving: boolean;
 }
 
 /** A name tag's source: its rendered canvas and its size in that canvas. */
@@ -93,6 +116,14 @@ interface Billboard {
   tag: TagMeshes | null;
   marker: TagMeshes | null;
   hp: HpMeshes | null;
+  /** The model standing in for the cutout, and the spec it was built from. */
+  figure: FigureInstance | null;
+}
+
+/** A built figure and the key of the geometry it came from. */
+interface FigureInstance {
+  readonly key: string;
+  readonly built: AnimalFigure;
 }
 
 /** One mesh carrying an entity's name tag, free to be absent. */
@@ -126,11 +157,14 @@ export class CharacterBillboards {
     private readonly cache: Texture3DCache,
   ) {
     this.shadowTexture = createShadowTexture();
+    // Figures are lit (MeshLambertMaterial); the rest of the world is unlit, so
+    // this rig only shades the cast.
+    this.root.add(createFigureLights());
     this.scene.add(this.root);
   }
 
   /** Create, move, re-frame and retire billboards so they match the scene. */
-  sync(entities: readonly EntityBillboard[]): void {
+  sync(entities: readonly EntityBillboard[], dtSeconds = 0): void {
     const seen = new Set<object>();
     for (const entity of entities) {
       seen.add(entity.id);
@@ -139,7 +173,7 @@ export class CharacterBillboards {
         billboard = this.create(entity);
         this.live.set(entity.id, billboard);
       }
-      this.update(billboard, entity);
+      this.update(billboard, entity, dtSeconds);
     }
     for (const [id, billboard] of this.live) {
       if (seen.has(id)) continue;
@@ -195,7 +229,47 @@ export class CharacterBillboards {
       tag: null,
       marker: null,
       hp: null,
+      figure: null,
     };
+  }
+
+  /**
+   * Stand a model where the cutout would be, or fall back to the cutout.
+   *
+   * Rebuilt only when the figure's key changes (a Salon recolour, a different
+   * species or role), so per-frame work is a transform and an animation tick.
+   * The cutout stays allocated as the fallback and is simply not drawn.
+   */
+  private updateFigure(billboard: Billboard, entity: EntityBillboard, dtSeconds: number): void {
+    const source = entity.figure;
+    if (source === null) {
+      if (billboard.figure !== null) billboard.figure.built.group.visible = false;
+      billboard.mesh.visible = entity.visible;
+      return;
+    }
+    const spec = figureSpecFor({
+      body: source.body,
+      colors: source.colors,
+      role: source.role,
+      classKey: source.classKey,
+    });
+    const key = figureKey(spec);
+    if (billboard.figure === null || billboard.figure.key !== key) {
+      if (billboard.figure !== null) {
+        this.root.remove(billboard.figure.built.group);
+        billboard.figure.built.dispose();
+      }
+      const built = buildAnimalFigure(spec);
+      this.root.add(built.group);
+      billboard.figure = { key, built };
+    }
+    const { built } = billboard.figure;
+    built.group.visible = entity.visible;
+    built.group.position.set(entity.x, entity.liftTiles, entity.z);
+    built.update(dtSeconds, source.moving, source.facingRadians);
+    built.setOpacity(entity.alpha);
+    // The cutout is the fallback, not a second copy inside the model.
+    billboard.mesh.visible = false;
   }
 
   /**
@@ -253,13 +327,14 @@ export class CharacterBillboards {
     return built;
   }
 
-  private update(billboard: Billboard, entity: EntityBillboard): void {
+  private update(billboard: Billboard, entity: EntityBillboard, dtSeconds: number): void {
     const { mesh, shadow, material, shadowMaterial } = billboard;
     if (entity.visible !== mesh.visible) {
       mesh.visible = entity.visible;
       shadow.visible = entity.visible;
     }
     if (!entity.visible) {
+      if (billboard.figure !== null) billboard.figure.built.group.visible = false;
       // A hidden entity's tag and bar go with it: a defeated monster with a
       // floating name over empty ground is worse than no label at all.
       if (billboard.tag !== null) billboard.tag.mesh.visible = false;
@@ -270,6 +345,7 @@ export class CharacterBillboards {
       }
       return;
     }
+    this.updateFigure(billboard, entity, dtSeconds);
     billboard.tag = this.updateTag(billboard.tag, entity.tag, anchorOf(entity), entity.alpha);
     billboard.marker = this.updateTag(
       billboard.marker,
@@ -382,6 +458,11 @@ export class CharacterBillboards {
   }
 
   private retire(billboard: Billboard): void {
+    if (billboard.figure !== null) {
+      this.root.remove(billboard.figure.built.group);
+      billboard.figure.built.dispose();
+      billboard.figure = null;
+    }
     this.root.remove(billboard.mesh, billboard.shadow);
     billboard.geometry.dispose();
     billboard.material.dispose();

@@ -15,3 +15,19 @@ export function readRendererMode(search?: string): RendererMode {
   if (requested === "3d-glb") return "3d-glb";
   return "3d";
 }
+
+/**
+ * Which cast a session draws.
+ *
+ * `models` is the shipped look: players and villagers are rounded 3D animal
+ * figures (`render3d/animalFigure.ts`). `billboards` is the escape hatch that
+ * restores the 2D cutout cast, kept for comparison and for a machine that
+ * cannot build the figures, never as the default.
+ */
+export type CastMode = "models" | "billboards";
+
+/** Read the cast a session asked for, defaulting to the 3D figures. */
+export function readCastMode(search?: string): CastMode {
+  const query = search ?? (typeof window === "undefined" ? "" : window.location.search);
+  return new URLSearchParams(query).get("cast") === "billboards" ? "billboards" : "models";
+}

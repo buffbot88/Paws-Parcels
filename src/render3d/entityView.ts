@@ -21,8 +21,11 @@ import { NPC } from "../entities/NPC.ts";
 import { Player } from "../entities/Player.ts";
 import { RemotePlayer } from "../entities/RemotePlayer.ts";
 import { TILE_SIZE } from "../game/GameConfig.ts";
-import type { EntityBillboard, EntityTag } from "./characters3d.ts";
+import type { EntityBillboard, EntityTag, FigureSource } from "./characters3d.ts";
 import { MONSTER_HP_BAR, TAG_SCALE_3D } from "./labels3d.ts";
+import { readCastMode, type CastMode } from "./rendererMode.ts";
+import type { AvatarBody, AvatarColors } from "../game/appearance.ts";
+import type { Facing } from "../entities/Player.ts";
 
 type Art = Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
 type Placed = Phaser.GameObjects.Sprite | Phaser.GameObjects.Container;
@@ -161,10 +164,53 @@ function hpOf(object: Phaser.GameObjects.GameObject): { ratio: number; colour: n
   };
 }
 
+/**
+ * The 3D figure an entity should stand as, or null to keep its cutout.
+ *
+ * Only heroes and villagers get a figure: the world rule makes monsters a
+ * different visual family, so they keep their distinct placeholder cutouts
+ * until they have models of their own.
+ */
+function figureOf(object: Phaser.GameObjects.GameObject): FigureSource | null {
+  if (object instanceof Player) {
+    return {
+      body: object.look.body,
+      colors: object.look.colors,
+      classKey: object.classKey,
+      role: "courier",
+      facingRadians: facingRadians(object.facing),
+      moving: object.isMoving,
+    };
+  }
+  if (object instanceof NPC) {
+    const look = object.definition.look ?? null;
+    if (look === null) return null;
+    return {
+      body: look.body as AvatarBody,
+      colors: (look.colors ?? {}) as AvatarColors,
+      classKey: null,
+      role: "villager",
+      // Villagers stand and face the camera; only couriers turn to walk.
+      facingRadians: 0,
+      moving: false,
+    };
+  }
+  return null;
+}
+
+/** The model faces +Z at zero, so each 2D facing is a quarter turn from there. */
+function facingRadians(facing: Facing): number {
+  if (facing === "up") return Math.PI;
+  if (facing === "left") return -Math.PI / 2;
+  if (facing === "right") return Math.PI / 2;
+  return 0;
+}
+
 /** Every entity the 3D world should draw, in scene order. */
 export function entityBillboards(
   children: readonly Phaser.GameObjects.GameObject[],
   tilePx = TILE_SIZE,
+  cast: CastMode = readCastMode(),
 ): EntityBillboard[] {
   const billboards: EntityBillboard[] = [];
   for (const child of children) {
@@ -204,6 +250,7 @@ export function entityBillboards(
       alpha,
       liftTiles: view.bobPx / tilePx,
       visible,
+      figure: cast === "models" ? figureOf(object) : null,
       tag,
       // Measured from the shared sizing rule, so a tag rides the figure's own
       // height instead of a number guessed here — and, because it is the

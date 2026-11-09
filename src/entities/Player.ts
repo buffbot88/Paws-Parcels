@@ -15,7 +15,7 @@ import {
   entityScale,
   type EntitySizing,
 } from "../game/entitySizing.ts";
-import { BODY_ART_CLASS, resolveLook } from "../game/appearance.ts";
+import { BODY_ART_CLASS, resolveLook, type AvatarLook } from "../game/appearance.ts";
 import { ensureLookArt } from "../game/avatarTextures.ts";
 import { getSettings } from "../ui/settings.ts";
 
@@ -55,6 +55,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   } as const;
 
   readonly classKey: ClassKey;
+  /**
+   * The look this courier's art was drawn from: species body and colours. The
+   * 3D figure is built from it, so a Salon visit changes the model, not just
+   * the sprite.
+   */
+  look: AvatarLook;
   /** Which art this courier animates: its class art, or a recoloured look (avatarTextures.ts). */
   private artId: string;
   /**
@@ -81,6 +87,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const idleKey = animationKey(artId, "idle", "south");
     super(scene, x, y, scene.textures.exists(idleKey) ? idleKey : TextureKeys.PlayerIdleDown);
     this.classKey = classKey;
+    this.look = look;
     this.artId = artId;
     this.speed = classSpeed(classKey);
     scene.add.existing(this);
@@ -93,6 +100,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Wear a new look (a Salon visit): new art, and the new body's size. */
   setAppearance(appearance: unknown): void {
     const look = resolveLook(appearance, this.classKey);
+    this.look = look;
     this.artId = ensureLookArt(this.scene, look);
     this.applySizing(look.body);
     this.anims.stop();
@@ -111,6 +119,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       Player.BODY_WIDTH / scale,
       Player.BODY_HEIGHT / scale,
     );
+  }
+
+  /** Whether the courier is walking; the 3D figure's walk cycle reads it. */
+  get isMoving(): boolean {
+    return this.moving;
   }
 
   /** Pixels below the courier's centre where its cast shadow sits. */
