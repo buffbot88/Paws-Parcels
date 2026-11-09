@@ -240,6 +240,8 @@ export class WorldRenderer3D {
     if (this.disposed) return;
     this.clock += state.dtSeconds;
     this.effects.step(state.dtSeconds);
+    // Ambient world animation (the water's drift) belongs to the zone.
+    this.zone?.update?.(state.dtSeconds);
     const override = this.focusOverride;
     if (override !== null) {
       // A capture framing: centred exactly on the landmark, no bias and no

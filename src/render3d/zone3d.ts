@@ -14,6 +14,9 @@ import type { MapData } from "../game/Maps.ts";
 import { footprintWidthPx, type PropSizing } from "../game/propSizing.ts";
 import { TextureKeys } from "../game/GameConstants.ts";
 import { blockingTilesNeedingArt } from "../game/blockingArt.ts";
+import { wallTiles, waterTiles, type TileRect } from "../game/solidTiles.ts";
+import { buildWaterSurface } from "./water3d.ts";
+import { buildWallBlocks } from "./walls3d.ts";
 import { CAMERA_3D } from "./camera3d.ts";
 import { FLAT_PITCH, buildQuadGeometry, fullUv, type QuadSpec } from "./geometry3d.ts";
 import { billboardRoll, depthLiftTiles, rollPivotOffset } from "./parity3d.ts";
@@ -58,11 +61,21 @@ export interface Zone3DInput {
    * the billboards; the caller already removed the superseded cutouts.
    */
   readonly villageGlb?: CloverVillageGlb | null;
+  /**
+   * Building footprints whose floor a loaded model already covers.
+   *
+   * The zone builder must not raise a wall block under a building. Omit this
+   * when the models failed to load: every wall tile then gets its own geometry,
+   * which is the only visible thing the fallback world has.
+   */
+  readonly buildingFootprints?: readonly TileRect[];
 }
 
 /** The built zone: one object to add, one call to free it. */
 export interface Zone3D {
   readonly group: THREE.Group;
+  /** Advance ambient animation (drifting water), when the zone has any. */
+  update?(dtSeconds: number): void;
   dispose(): void;
 }
 
@@ -352,11 +365,19 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
   });
   edgeBatch.flush();
 
+  // --- Water and walls ----------------------------------------------------
+  // Both are solid and both used to exist only as flat tile squares. Water gets
+  // an animated surface and walls get real blocks; the squares below are only a
+  // fallback for a builder that cannot run (a missing texture).
+  const water = buildWaterSurface(waterTiles(map));
+  if (water !== null) group.add(water.group);
+  const wallBlocks = buildWallBlocks(wallTiles(map, input.buildingFootprints ?? []), cache);
+  if (wallBlocks !== null) group.add(wallBlocks.group);
+
   // --- Solid ground -------------------------------------------------------
-  // The sprite layer is hidden, so this is the only thing that can show a solid
-  // tile. Walls and water have no authored surface art at all, and a forest tile
-  // the cover rule had to leave bare keeps its plain square; painting exactly
-  // those tiles is what stops an invisible wall from being solid.
+  // Everything else solid that no authored art covers: a forest tile the cover
+  // rule had to leave bare keeps its plain square, so it never becomes an
+  // invisible wall.
   const tilesetTexture = cache.get(TextureKeys.TilesetMain);
   const tilesetSize = cache.size(TextureKeys.TilesetMain);
   if (tilesetTexture !== null && tilesetSize !== null && tilesetSize.width > 0) {
@@ -365,6 +386,8 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
       map,
       new Set(terrain.coveredBlockingCodes ?? []),
       plan.coveredBlockingTiles,
+    ).filter(
+      (tile) => !(water !== null && tile.code === "~") && !(wallBlocks !== null && tile.code === "W"),
     );
     if (needArt.length > 0) {
       const batch = new Batch(group, track(flatMaterial(tilesetTexture, 6)), owned);
@@ -520,10 +543,15 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
 
   return {
     group,
+    update(dtSeconds: number): void {
+      water?.update(dtSeconds);
+    },
     dispose(): void {
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       shadowTexture.dispose();
+      water?.dispose();
+      wallBlocks?.dispose();
       input.villageGlb?.dispose();
     },
   };

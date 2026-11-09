@@ -85,6 +85,7 @@ import {
   HAPPY_VALLEY_PROP_SIZING,
 } from "../game/propSizing.ts";
 import { COMPOSITION_BY_ZONE } from "../game/compositionPlans.ts";
+import { CLOVER_VILLAGE_BUILDING_FOOTPRINTS } from "../game/cloverVillageGlb.ts";
 import type { VisualSceneMetadata } from "../types/VisualSceneMetadata.ts";
 import npcsJson from "../data/npcs.json" with { type: "json" };
 import dialogueJson from "../data/dialogue.json" with { type: "json" };
@@ -826,6 +827,10 @@ export class OverworldScene extends Phaser.Scene {
         experimentalGlb: this.renderMode === "3d-glb" && villageGlb === null,
         mailboxModel: villageGlb === null ? mailboxModel : null,
         villageGlb,
+        // A loaded building already covers its floor; without the models those
+        // wall tiles need their own geometry, so the fallback passes none.
+        buildingFootprints:
+          villageGlb === null ? [] : CLOVER_VILLAGE_BUILDING_FOOTPRINTS,
         placements,
         sizing:
           map.id === ZoneKeys.CloverVillage

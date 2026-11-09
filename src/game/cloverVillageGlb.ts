@@ -14,6 +14,14 @@ import { CloverVillageTextureKeys } from "./cloverVillagePlacements.ts";
 
 export type CloverGlbKind = "building" | "garden" | "furnishing" | "prop";
 
+/** A building's map footprint, in tiles, inclusive of both edges. */
+export interface CloverGlbFootprint {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
 export interface CloverGlbPlacement {
   readonly id: string;
   readonly model: string;
@@ -22,6 +30,13 @@ export interface CloverGlbPlacement {
   readonly scale: number;
   readonly yaw: number;
   readonly kind: CloverGlbKind;
+  /**
+   * The solid (`W`) tiles this building stands on.
+   *
+   * The zone builder reads it so it never raises a wall block under a building
+   * whose model already covers the floor.
+   */
+  readonly footprint?: CloverGlbFootprint;
 }
 
 /** Garden centre shared by the kerb, planting and statue, in world units. */
@@ -84,24 +99,28 @@ export const CLOVER_VILLAGE_GLB_PLACEMENTS: readonly CloverGlbPlacement[] = [
     model: "/experimental/clover_post_office_v4.glb",
     ...POST_OFFICE,
     kind: "building",
+    footprint: { x0: 33, y0: 15, x1: 41, y1: 22 },
   },
   {
     id: "cafe-biscuit",
     model: "/experimental/cafe_biscuit.glb",
     ...SHOP_PLACEMENTS.cafe,
     kind: "building",
+    footprint: { x0: 15, y0: 25, x1: 19, y1: 28 },
   },
   {
     id: "research-shop",
     model: "/experimental/research_shop.glb",
     ...SHOP_PLACEMENTS.research,
     kind: "building",
+    footprint: { x0: 51, y0: 22, x1: 56, y1: 26 },
   },
   {
     id: "florist",
     model: "/experimental/florist_shop.glb",
     ...SHOP_PLACEMENTS.florist,
     kind: "building",
+    footprint: { x0: 55, y0: 35, x1: 59, y1: 38 },
   },
   {
     id: "garden-edging",
@@ -197,6 +216,17 @@ export const CLOVER_VILLAGE_GLB_PLACEMENTS: readonly CloverGlbPlacement[] = [
     kind: "prop",
   },
 ];
+
+/**
+ * The footprints of the buildings that actually ship, for the zone builder.
+ *
+ * Only buildings carry one: a bench or a lantern stands on ground the terrain
+ * already draws, so it has no floor to cover.
+ */
+export const CLOVER_VILLAGE_BUILDING_FOOTPRINTS: readonly CloverGlbFootprint[] =
+  CLOVER_VILLAGE_GLB_PLACEMENTS.flatMap((placement) =>
+    placement.footprint === undefined ? [] : [placement.footprint],
+  );
 
 /** Cutouts that the authored hero models replace outright. */
 const REPLACED_TEXTURES: ReadonlySet<string> = new Set([
