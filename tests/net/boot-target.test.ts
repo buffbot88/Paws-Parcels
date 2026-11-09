@@ -28,9 +28,12 @@ describe("resolveBootTarget", () => {
     expect(target.pos).toEqual({ x: 15, y: 13 });
   });
 
-  it("returns the registered saved position instead of the hub spawn", () => {
+  it("clamps a saved non-launch zone to the hub instead of loading it", () => {
+    // Happy Valley is authored but out of first-launch scope: a courier saved
+    // there boots in Clover Village rather than pulling unshipped zone art.
+    const hub = PLAYABLE_MAPS[ZoneKeys.CloverVillage];
     const target = resolveBootTarget([char({ zone_id: ZoneKeys.HappyValley, pos_x: 7, pos_y: 9 })]);
-    expect(target).toEqual({ zoneId: ZoneKeys.HappyValley, pos: { x: 7, y: 9 } });
+    expect(target).toEqual({ zoneId: ZoneKeys.CloverVillage, pos: { x: hub.spawn.x, y: hub.spawn.y } });
   });
 
   it("falls back to the hub when the saved zone is not registered", () => {

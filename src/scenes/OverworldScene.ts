@@ -30,7 +30,6 @@ import {
   queueCloverVillageAssets,
   registerCloverVillageQuestItemFrames,
 } from "../game/cloverVillageAssets.ts";
-import { queueHappyValleyAssets } from "../game/happyValleyAssets.ts";
 import { propBlockedTiles } from "../game/propCollision.ts";
 import { openSalon } from "../ui/SalonPanel.ts";
 import { DungeonPanel } from "../ui/DungeonPanel.ts";
@@ -264,10 +263,11 @@ export class OverworldScene extends Phaser.Scene {
    * are skipped, so only the first visit to a zone waits on the network.
    */
   preload(data?: OverworldSceneData): void {
-    const zoneId =
-      data?.zoneId ?? this.network.getAuthoritativeZone() ?? resolveBootTarget(readBootCharacters()).zoneId;
-    if (zoneId === ZoneKeys.HappyValley) queueHappyValleyAssets(this);
-    else queueCloverVillageAssets(this);
+    // Launch scope is Clover Village only, so the village art (which the 3D
+    // builder textures its props with) is the only zone art this client ships
+    // and queues. Non-launch zones never reach this scene.
+    void data;
+    queueCloverVillageAssets(this);
     if (this.load.list.size > 0) showLoadProgress(this, "Travelling\u2026");
   }
 
@@ -1576,6 +1576,17 @@ export class OverworldScene extends Phaser.Scene {
       (t) => t.x === tileX && t.y === tileY,
     );
     if (!transition) return;
+
+    // Launch scope is Clover Village only: the southern road out of the village
+    // is authored but stays closed, so explain it rather than restarting into
+    // a zone this client no longer ships.
+    if (zoneMapFor(transition.toZone) === undefined) {
+      toasts.show(
+        "That road opens in a later release \u2014 Clover Village is home for now.",
+        "warning",
+      );
+      return;
+    }
 
     this.isTransitioning = true;
     this.network.joinZone(transition.toZone);

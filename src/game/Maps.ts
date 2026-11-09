@@ -83,7 +83,18 @@ export const MAPS: Readonly<Record<string, MapData>> = {
   [ZoneKeys.DenOfTheGreatBoar]: denOfTheGreatBoar as MapData,
 };
 
-export const PLAYABLE_MAPS: Readonly<Record<string, MapData>> = MAPS;
+/**
+ * Zones playable in this release (first-launch scope). Clover Village only:
+ * Happy Valley and the Den stay authored in `MAPS` (server content, map
+ * validators and art-parity tests still cover them) but are deliberately
+ * unreachable from the client until a later release decision reopens them.
+ */
+export const LAUNCH_ZONE_IDS: readonly string[] = [ZoneKeys.CloverVillage];
+
+/** Maps the client may actually build and walk. */
+export const PLAYABLE_MAPS: Readonly<Record<string, MapData>> = {
+  [ZoneKeys.CloverVillage]: cloverVillage as MapData,
+};
 
 /** Instance ids are `<template>#run-<id>`; rendering always uses the template. */
 export function templateZoneId(zoneId: string): string {

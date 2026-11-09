@@ -53,6 +53,7 @@ Before changing architecture or gameplay, read:
 
 - Authentication is delegated to ASHAT Hub OIDC; the game server verifies Hub tokens and issues its session JWT. Do not add a parallel local-password flow without an explicit architecture decision.
 - Client transport lives in `src/net/GameSocket.ts`, while game-facing synchronization belongs in `src/systems/NetworkSystem.ts`; see `design/network-ownership.md`.
+- Launch scope is **Clover Village only**. Happy Valley and the Den of the Great Boar stay authored in map data and server content, but they are out of first-launch scope: keep them unreachable from the client, and do not ship their zone art. Reopening them is a release decision, not a code cleanup.
 - Dungeons and crafting remain planned Phase 6 systems; do not present them as implemented.
 - The local map panel is intentionally incomplete. Do not restore dead waypoint, pan, or zoom claims without implementing and testing them.
 - The AI game engine and Visual Director are experimental and must retain deterministic fallbacks and dry-run boundaries.

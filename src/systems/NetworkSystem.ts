@@ -22,7 +22,7 @@ import {
   readSelectedCharacterId,
 } from "../net/bootTarget.ts";
 import { TILE_SIZE } from "../game/GameConfig.ts";
-import type { MapPoint } from "../game/Maps.ts";
+import { zoneMapFor, type MapPoint } from "../game/Maps.ts";
 import { apiPath, getWsUrl } from "../config.ts";
 import {
   attackEffectArt,
@@ -560,12 +560,17 @@ export class NetworkSystem {
       // snapshot the boot scene was built from (another tab may have moved the
       // courier between the two reads). Redirect only before any zone_state
       // has been received — an established session always keeps its zone.
+      // Launch scope is Clover Village only. A courier saved in a non-launch
+      // zone must not drag this client into a map it does not ship: the
+      // pending join_zone for the launch zone moves them on the server, and no
+      // redirect is issued.
       if (
         info.zoneId !== "" &&
         this.currentZoneId === null &&
         this.latestZoneState === null &&
         this.expectedZoneId !== null &&
-        info.zoneId !== this.expectedZoneId
+        info.zoneId !== this.expectedZoneId &&
+        zoneMapFor(info.zoneId) !== undefined
       ) {
         this.authoritativeZone = info.zoneId;
         this.expectedZoneId = info.zoneId;

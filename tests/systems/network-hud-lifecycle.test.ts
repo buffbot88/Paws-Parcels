@@ -530,7 +530,7 @@ describe("NetworkSystem session lifecycle", () => {
     NetworkSystem.resetForTests();
   });
 
-  it("keeps the server's authenticated zone until a scene attaches", async () => {
+  it("never adopts a server zone outside first-launch scope", async () => {
     const { NetworkSystem } = await import("../../src/systems/NetworkSystem.ts");
     NetworkSystem.resetForTests();
     const sys = NetworkSystem.get();
@@ -538,7 +538,10 @@ describe("NetworkSystem session lifecycle", () => {
     lastSocket!.callbacks.onAuthenticated!({ accountId: 1, characterId: 42, zoneId: "zone-happy-valley" } as never);
     // zone_state lands while the preloader is still running.
     lastSocket!.callbacks.onZoneState!("zone-happy-valley" as never, [] as never, [] as never);
-    expect(sys.getAuthoritativeZone()).toBe("zone-happy-valley");
+    // Happy Valley is authored but out of launch scope: no authoritative zone
+    // and no redirect, so the scene can never build a map this client does not
+    // ship. The pending join for the launch zone moves the courier server-side.
+    expect(sys.getAuthoritativeZone()).toBeNull();
 
     sys.attach(fakeScene(), "zone-happy-valley");
     expect(sys.getAuthoritativeZone()).toBeNull();
