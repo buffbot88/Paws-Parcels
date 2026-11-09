@@ -3,6 +3,7 @@ import { TILE_SIZE } from "../game/GameConfig.ts";
 import { OBJECT_MARKER_SIZE_PX, SceneKeys, TextureKeys, ZoneKeys } from "../game/GameConstants.ts";
 import { MAPS, PLAYABLE_MAPS, zoneMapFor, templateZoneId, type MapData, type MapInteractable, type MapPoint } from "../game/Maps.ts";
 import { COLLIDING_TILE_INDICES, TILE_INDEX } from "../game/Tiles.ts";
+import { blockingTilesNeedingArt } from "../game/blockingArt.ts";
 import { InputSystem } from "../systems/InputSystem.ts";
 import { NetworkSystem } from "../systems/NetworkSystem.ts";
 import {
@@ -1045,24 +1046,21 @@ export class OverworldScene extends Phaser.Scene {
     // layer. This keeps adjacent solid tiles symmetric at their exposed edges.
     layer.setCollision([...COLLIDING_TILE_INDICES], true, true);
     const covered = new Set(TERRAIN_BY_ZONE[map.id]?.coveredBlockingCodes ?? []);
-    // Only blocking tiles stay on the tile map: every non-blocking tile is
-    // drawn by the authored surface, and leaving one visible would paint a flat
-    // procedural square over the art.
-    //
-    // A blocking tile whose square the zone suppresses is hidden only where the
-    // plan actually put art over it. Per *tile* rather than per code, because
-    // the cover rule deliberately keeps off reserved tiles — so hiding by code
-    // alone would leave a solid, invisible obstacle beside an interactable and
-    // the courier would stop at nothing. Where no art stands in, the plain
-    // square stays: visibly solid beats invisibly solid.
+    // This layer is collision only: the sprite camera is hidden and the 3D zone
+    // builder paints the world. It asks the same helper which solid squares it
+    // must paint, so a tile is never solid in one renderer and invisible in the
+    // other. A square stays visible here only when no authored art covers it,
+    // which keeps the fallback path honest too (visibly solid beats invisibly
+    // solid).
+    const solidArt = new Set(
+      blockingTilesNeedingArt(
+        map,
+        covered,
+        this.terrainPlan?.coveredBlockingTiles ?? new Set<string>(),
+      ).map((tile) => `${tile.x},${tile.y}`),
+    );
     layer.forEachTile((tile) => {
-      const code = map.rows[tile.y]?.[tile.x] ?? "";
-      if (!tile.collides) {
-        tile.visible = false;
-        return;
-      }
-      const suppressed = covered.has(code);
-      tile.visible = !suppressed || !this.terrainPlan?.coveredBlockingTiles.has(`${tile.x},${tile.y}`);
+      tile.visible = tile.collides && solidArt.has(`${tile.x},${tile.y}`);
     });
     // Solid props block the tiles under their base; the prop art is what shows there.
     for (const key of propBlockedTiles(map.id)) {

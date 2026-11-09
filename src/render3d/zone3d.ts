@@ -12,6 +12,8 @@ import type { TerrainPlan } from "../game/terrainSurface.ts";
 import type { TerrainMaterials } from "../game/terrainAssets.ts";
 import type { MapData } from "../game/Maps.ts";
 import { footprintWidthPx, type PropSizing } from "../game/propSizing.ts";
+import { TextureKeys } from "../game/GameConstants.ts";
+import { blockingTilesNeedingArt } from "../game/blockingArt.ts";
 import { CAMERA_3D } from "./camera3d.ts";
 import { FLAT_PITCH, buildQuadGeometry, fullUv, type QuadSpec } from "./geometry3d.ts";
 import { billboardRoll, depthLiftTiles, rollPivotOffset } from "./parity3d.ts";
@@ -68,6 +70,7 @@ export interface Zone3D {
 const GROUND_Y = {
   base: 0,
   patch: 0.01,
+  blocking: 0.015,
   surface: 0.02,
   fringe: 0.03,
   edge: 0.04,
@@ -348,6 +351,43 @@ export function buildZone3D(cache: Texture3DCache, input: Zone3DInput): Zone3D {
     }
   });
   edgeBatch.flush();
+
+  // --- Solid ground -------------------------------------------------------
+  // The sprite layer is hidden, so this is the only thing that can show a solid
+  // tile. Walls and water have no authored surface art at all, and a forest tile
+  // the cover rule had to leave bare keeps its plain square; painting exactly
+  // those tiles is what stops an invisible wall from being solid.
+  const tilesetTexture = cache.get(TextureKeys.TilesetMain);
+  const tilesetSize = cache.size(TextureKeys.TilesetMain);
+  if (tilesetTexture !== null && tilesetSize !== null && tilesetSize.width > 0) {
+    const columns = Math.max(1, Math.floor(tilesetSize.width / TILE_SIZE));
+    const needArt = blockingTilesNeedingArt(
+      map,
+      new Set(terrain.coveredBlockingCodes ?? []),
+      plan.coveredBlockingTiles,
+    );
+    if (needArt.length > 0) {
+      const batch = new Batch(group, track(flatMaterial(tilesetTexture, 6)), owned);
+      for (const tile of needArt) {
+        batch.add({
+          x: tile.x + 0.5,
+          y: GROUND_Y.blocking,
+          z: tile.y + 0.5,
+          width: 1,
+          height: 1,
+          pitch: FLAT_PITCH,
+          uv: frameUvRect({
+            cutX: (tile.index % columns) * TILE_SIZE,
+            cutY: Math.floor(tile.index / columns) * TILE_SIZE,
+            cutWidth: TILE_SIZE,
+            cutHeight: TILE_SIZE,
+            source: tilesetSize,
+          }),
+        });
+      }
+      batch.flush();
+    }
+  }
 
   // --- Forest cover -------------------------------------------------------
   const foliage = terrain.foliage;

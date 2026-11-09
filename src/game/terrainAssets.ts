@@ -6,7 +6,9 @@
  * collision and the visible surface cannot disagree about a tile. The old 2D
  * surface renderer is retired with the rest of the sprite world.
  */
-import { TILE_SIZE } from "./GameConfig.ts";
+// From `tileGrid.ts`, not `GameConfig.ts`: the latter imports Phaser, which would
+// make this module (and `terrainPlanInput`) unimportable from the node tests.
+import { TILE_SIZE } from "./tileGrid.ts";
 import { buildTerrainPlan, type FringeEdge } from "./terrainSurface.ts";
 import type { ReservedTile, ZoneComposition } from "./terrainComposition.ts";
 
