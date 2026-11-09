@@ -43,6 +43,39 @@ npm run release:smoke
 
 It checks `/`, `/game`, `/client-version.txt`, and the hashed client asset; set `SMOKE_BASE_URL` to target another environment. Both entry points should return `Cache-Control: no-cache`, while hashed files under `/static/` should remain `public, max-age=31536000, immutable`. Without the `^game$` clause, Apache may serve a stale extensionless shell after a rebuild even though `/`, `/client-version.txt`, and hashed assets behave correctly.
 
+## Automated deployment (GitHub Actions)
+
+`.github/workflows/deploy-alpha.yml` deploys to Alpha automatically once the `CI` workflow passes on `main` (and on manual dispatch). The heavy lifting stays on the host: it runs the same `scripts/update.sh` used by hand — `git pull --ff-only`, `npm ci` when the lockfile changed, `npm run build`, restart `paws-and-parcels.service`, release cache smoke — so the published artifact is always a host build of the verified commit.
+
+One-time host setup:
+
+1. Create a dedicated deploy key and authorize it for the deploy user:
+
+   ```bash
+   ssh-keygen -t ed25519 -C "github-actions-alpha" -f alpha_deploy_key -N ""
+   # append alpha_deploy_key.pub to ~/.ssh/authorized_keys for opc
+   ```
+
+2. Let that user restart the service without a password — the updater calls `sudo systemctl`. Confirm the binary path with `command -v systemctl` first:
+
+   ```sudoers
+   # /etc/sudoers.d/paws-and-parcels-deploy (mode 0440)
+   opc ALL=(root) NOPASSWD: /usr/bin/systemctl restart paws-and-parcels.service, /usr/bin/systemctl start paws-and-parcels.service
+   ```
+
+   Without this the updater stops at the restart step over SSH (no TTY for a password prompt).
+
+3. Add repository secrets: `ALPHA_HOST` (hostname) and `ALPHA_SSH_KEY` (the private key, whole file). Optional: `ALPHA_USER` (default `opc`), `ALPHA_REPO_DIR` (default `/home/opc/pawsandparcels`). Optional repository variable: `ALPHA_BASE_URL` (default `https://pawsandparcels.agpstudios.org`).
+
+Until `ALPHA_HOST` and `ALPHA_SSH_KEY` exist the workflow skips with a warning (same convention as `release-smoke.yml`) rather than failing `main`. A skip is not a deploy.
+
+After running the updater the workflow proves:
+
+- the host's `HEAD` equals the commit CI verified;
+- `/client-version.txt` serves a hashed `static/*.js` path and `/game` returns 200;
+- `/asset-catalog/` is no longer published — the old generated catalogs must stay off the game webroot;
+- `npm run release:smoke` passes against the live origin.
+
 ## Source of truth
 
 Edit the generator inputs and source templates instead of generated files. Review generated diffs after regeneration because catalog output can be large. Do not commit secrets, runtime databases, temporary captures, or ad-hoc diagnostics under `deploy/`.

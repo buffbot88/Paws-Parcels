@@ -1,0 +1,121 @@
+name: Deploy Alpha
+
+# Deploy only the commit CI has already verified on main, plus manual dispatch.
+# The heavy lifting stays in scripts/update.sh on the host (pull, npm ci when the
+# lockfile changed, build, restart the service, release cache smoke); this
+# workflow triggers it and then proves the result.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancel a half-finished one.
+concurrency:
+  group: deploy-alpha
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ALPHA_HOST: ${{ secrets.ALPHA_HOST }}
+      ALPHA_USER: ${{ secrets.ALPHA_USER || 'opc' }}
+      ALPHA_REPO_DIR: ${{ secrets.ALPHA_REPO_DIR || '/home/opc/pawsandparcels' }}
+      ALPHA_BASE_URL: ${{ vars.ALPHA_BASE_URL || 'https://pawsandparcels.agpstudios.org' }}
+      EXPECTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Check deployment configuration
+        id: config
+        env:
+          ALPHA_SSH_KEY: ${{ secrets.ALPHA_SSH_KEY }}
+        run: |
+          if [ -n "$ALPHA_HOST" ] && [ -n "$ALPHA_SSH_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report skipped deployment
+        if: steps.config.outputs.ready != 'true'
+        run: |
+          echo "::warning::Alpha deployment is not configured. Set the ALPHA_HOST and ALPHA_SSH_KEY repository secrets (see deploy/README.md)."
+          {
+            echo "## Alpha deployment skipped"
+            echo
+            echo "Set \`ALPHA_HOST\` and \`ALPHA_SSH_KEY\` repository secrets to enable automatic deploys."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out the verified commit
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+
+      - name: Install the deployment key
+        if: steps.config.outputs.ready == 'true'
+        env:
+          ALPHA_SSH_KEY: ${{ secrets.ALPHA_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$ALPHA_SSH_KEY" > "$RUNNER_TEMP/alpha_key"
+          ssh-keyscan -H "$ALPHA_HOST" > "$RUNNER_TEMP/known_hosts" 2>/dev/null
+          test -s "$RUNNER_TEMP/known_hosts"
+
+      - name: Run the Alpha updater
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          ssh -i "$RUNNER_TEMP/alpha_key" \
+            -o IdentitiesOnly=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            "$ALPHA_USER@$ALPHA_HOST" \
+            "set -euo pipefail; cd '$ALPHA_REPO_DIR'; bash scripts/update.sh; git rev-parse HEAD" \
+            | tee "$RUNNER_TEMP/deploy.log"
+          deployed="$(grep -Eo '^[0-9a-f]{40}$' "$RUNNER_TEMP/deploy.log" | tail -n 1 || true)"
+          if [ -z "$deployed" ]; then
+            echo "::error::The updater did not report the deployed commit."
+            exit 1
+          fi
+          if [ "$deployed" != "$EXPECTED_SHA" ]; then
+            echo "::error::Alpha reports $deployed but CI verified $EXPECTED_SHA."
+            exit 1
+          fi
+          echo "- Deployed commit: \`$deployed\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the live build
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          base="${ALPHA_BASE_URL%/}"
+          version="$(curl -fsS -m 20 --retry 5 --retry-delay 3 --retry-all-errors "$base/client-version.txt")"
+          echo "client-version.txt = $version"
+          printf '%s\n' "$version" | grep -Eq '^static/[A-Za-z0-9._-]+\.js$'
+          game="$(curl -sS -o /dev/null -w '%{http_code}' -m 20 "$base/game")"
+          test "$game" = "200"
+          catalog="$(curl -sS -o /dev/null -w '%{http_code}' -m 20 "$base/asset-catalog/")"
+          if [ "$catalog" = "200" ]; then
+            echo "::error::/asset-catalog/ is still published; the old generated catalogs must stay off the webroot."
+            exit 1
+          fi
+          {
+            echo "- Live client: \`$version\`"
+            echo "- \`/asset-catalog/\`: $catalog (not published)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release cache smoke
+        if: steps.config.outputs.ready == 'true'
+        env:
+          SMOKE_BASE_URL: ${{ env.ALPHA_BASE_URL }}
+        run: node scripts/check-release-cache.mjs
