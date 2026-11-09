@@ -176,6 +176,42 @@ export function figureSpecFor(request: FigureRequest): FigureSpec {
   };
 }
 
+/** Every facing word the entity classes use, in the figure's own vocabulary. */
+export type FigureFacing =
+  | "south"
+  | "north"
+  | "east"
+  | "west"
+  | "down"
+  | "up"
+  | "left"
+  | "right";
+
+/**
+ * A figure's rotation for a facing.
+ *
+ * The model is built facing +Z, toward the camera — that is south. East is a
+ * quarter turn one way, west the other, north is half a turn. The local courier
+ * says down/up/left/right and a remote one says south/north/west/east, so both
+ * vocabularies map here and the two can never disagree about which way a
+ * courier is walking.
+ */
+export function figureFacingRadians(facing: FigureFacing): number {
+  switch (facing) {
+    case "up":
+    case "north":
+      return Math.PI;
+    case "left":
+    case "west":
+      return -Math.PI / 2;
+    case "right":
+    case "east":
+      return Math.PI / 2;
+    default:
+      return 0;
+  }
+}
+
 /**
  * Identity of everything that changes the built geometry.
  *

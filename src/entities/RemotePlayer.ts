@@ -19,7 +19,7 @@ import {
   entityShadow,
 } from "../game/entitySizing.ts";
 import { PositionSampleBuffer } from "../net/positionInterpolation.ts";
-import { BODY_ART_CLASS, resolveLook } from "../game/appearance.ts";
+import { BODY_ART_CLASS, resolveLook, type AvatarLook } from "../game/appearance.ts";
 import { ensureLookArt } from "../game/avatarTextures.ts";
 
 const INTERPOLATION_DELAY_MS = 100;
@@ -45,6 +45,13 @@ export class RemotePlayer extends Phaser.GameObjects.Container {
   private artId: string;
   /** The class art the look's body is drawn from; sizes the figure. */
   artClass: ClassKey;
+  /**
+   * The look this courier is drawn from, so the 3D figure is the same animal in
+   * the same colours as their own screen. A Salon visit updates it.
+   */
+  look: AvatarLook;
+  /** Whether the interpolated motion is walking this frame. */
+  private moving = false;
   /** Tag height, derived from the courier's figure rather than hand-placed. */
   private nameTagY: number;
   /** Walk hop height in pixels, drawn by the 3D renderer only. */
@@ -60,6 +67,7 @@ export class RemotePlayer extends Phaser.GameObjects.Container {
     this.samples.add({ at: Date.now(), x: px, y: py });
 
     const look = resolveLook(info.appearance, this.classKey);
+    this.look = look;
     this.artId = ensureLookArt(scene, look);
     this.artClass = BODY_ART_CLASS[look.body];
     const idleKey = animationKey(this.artId, "idle", "south");
@@ -96,6 +104,7 @@ export class RemotePlayer extends Phaser.GameObjects.Container {
   /** Wear a new look (they visited the Salon): new art, and the new body's size. */
   setAppearance(appearance: unknown): void {
     const look = resolveLook(appearance, this.classKey);
+    this.look = look;
     this.artId = ensureLookArt(this.scene, look);
     this.artClass = BODY_ART_CLASS[look.body];
     const sizing = courierSizing(this.artClass, true);
@@ -104,6 +113,16 @@ export class RemotePlayer extends Phaser.GameObjects.Container {
     this.nameTagY = entityNameTagOffsetPx(sizing);
     this.sprite.anims.stop();
     this.playAnimation("idle", this.facing);
+  }
+
+  /** The way this courier faces, for the 3D figure's turn. */
+  get facingDirection(): "north" | "south" | "east" | "west" {
+    return this.facing;
+  }
+
+  /** Whether they are walking; drives the figure's walk cycle. */
+  get isMoving(): boolean {
+    return this.moving;
   }
 
   /** Show or hide the name tag (the scene shows names near the courier or under the pointer). */
@@ -135,6 +154,7 @@ export class RemotePlayer extends Phaser.GameObjects.Container {
     this.y = rendered.y;
     this.setDepth(worldDepth(this.y));
     this.nameTag.setPosition(0, this.nameTagY);
+    this.moving = rendered.moving;
     this.playAnimation(rendered.moving ? "walk" : "idle", this.facing);
     this.bobY = rendered.moving && !getSettings().reducedMotion ? walkBobPx(now) : 0;
   }
@@ -144,6 +164,8 @@ export class RemotePlayer extends Phaser.GameObjects.Container {
     const y = pos.y * TILE_SIZE + TILE_SIZE / 2;
     this.samples.clear();
     this.samples.add({ at: sampleAt, x, y });
+    // A correction is not a walk: the figure must not stride through a snap.
+    this.moving = false;
     this.x = x;
     this.y = y;
     this.setDepth(worldDepth(y));

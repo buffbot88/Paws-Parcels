@@ -11,7 +11,12 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { buildAnimalFigure } from "../../src/render3d/animalFigure.ts";
 import { SPECIES } from "../../src/game/appearance.ts";
-import { figureKey, figureSpecFor, type FigureSpec } from "../../src/game/characterFigure.ts";
+import {
+  figureFacingRadians,
+  figureKey,
+  figureSpecFor,
+  type FigureSpec,
+} from "../../src/game/characterFigure.ts";
 import { ENTITY_BANDS } from "../../src/game/entitySizing.ts";
 import { readCastMode } from "../../src/render3d/rendererMode.ts";
 import type { ClassKey } from "../../src/game/classStats.ts";
@@ -119,6 +124,21 @@ describe("character figures", () => {
     }
     // The playable animals are all repainted bodies, never a fourth model.
     expect(new Set(SPECIES.map((species) => species.body))).toEqual(new Set(["bear", "cat", "fox"]));
+  });
+
+  it("turns every courier to the way it walks, local or remote", () => {
+    // The local courier says down/up/left/right, a remote one south/north/west/east.
+    expect(figureFacingRadians("south")).toBe(0);
+    expect(figureFacingRadians("down")).toBe(0);
+    expect(figureFacingRadians("north")).toBeCloseTo(Math.PI);
+    expect(figureFacingRadians("up")).toBeCloseTo(Math.PI);
+    expect(figureFacingRadians("east")).toBeCloseTo(Math.PI / 2);
+    expect(figureFacingRadians("right")).toBeCloseTo(Math.PI / 2);
+    expect(figureFacingRadians("west")).toBeCloseTo(-Math.PI / 2);
+    expect(figureFacingRadians("left")).toBeCloseTo(-Math.PI / 2);
+    // A remote courier walking away and the local one walking away agree.
+    expect(figureFacingRadians("north")).toBe(figureFacingRadians("up"));
+    expect(figureFacingRadians("east")).toBe(figureFacingRadians("right"));
   });
 
   it("ships the models by default and keeps billboards as an explicit escape hatch", () => {

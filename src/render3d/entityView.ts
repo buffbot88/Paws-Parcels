@@ -24,8 +24,8 @@ import { TILE_SIZE } from "../game/GameConfig.ts";
 import type { EntityBillboard, EntityTag, FigureSource } from "./characters3d.ts";
 import { MONSTER_HP_BAR, TAG_SCALE_3D } from "./labels3d.ts";
 import { readCastMode, type CastMode } from "./rendererMode.ts";
+import { figureFacingRadians } from "../game/characterFigure.ts";
 import type { AvatarBody, AvatarColors } from "../game/appearance.ts";
-import type { Facing } from "../entities/Player.ts";
 
 type Art = Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
 type Placed = Phaser.GameObjects.Sprite | Phaser.GameObjects.Container;
@@ -178,7 +178,19 @@ function figureOf(object: Phaser.GameObjects.GameObject): FigureSource | null {
       colors: object.look.colors,
       classKey: object.classKey,
       role: "courier",
-      facingRadians: facingRadians(object.facing),
+      facingRadians: figureFacingRadians(object.facing),
+      moving: object.isMoving,
+    };
+  }
+  if (object instanceof RemotePlayer) {
+    // Someone else's courier is the same animal they are driving: the figure is
+    // built from the look the server sent with their presence.
+    return {
+      body: object.look.body,
+      colors: object.look.colors,
+      classKey: object.classKey,
+      role: "courier",
+      facingRadians: figureFacingRadians(object.facingDirection),
       moving: object.isMoving,
     };
   }
@@ -196,14 +208,6 @@ function figureOf(object: Phaser.GameObjects.GameObject): FigureSource | null {
     };
   }
   return null;
-}
-
-/** The model faces +Z at zero, so each 2D facing is a quarter turn from there. */
-function facingRadians(facing: Facing): number {
-  if (facing === "up") return Math.PI;
-  if (facing === "left") return -Math.PI / 2;
-  if (facing === "right") return Math.PI / 2;
-  return 0;
 }
 
 /** Every entity the 3D world should draw, in scene order. */
