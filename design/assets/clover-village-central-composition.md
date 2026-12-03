@@ -126,8 +126,8 @@ paving.
 | # | Asset id | Concept role | Collision | Status |
 |---|---|---|---|---|
 | 9 | `post-office-v4` | the hero building | full footprint | **done** |
-| 10 | `parcel-stack` | mail sacks / parcels by the door | box, 0.9 tiles | missing |
-| 11 | `post-box` | red/enamelled post box at the frontage | thin box | missing (mailbox GLB is a different prop) |
+| 10 | `parcel-stack` | mail sacks / parcels by the door | box, 0.9 tiles | **built** (`parcel_stack_v1`, 5,608 tris, manifest `parcel-stack-v1`) |
+| 11 | `post-box` | red/enamelled post box at the frontage | thin box | **built** (`post_box_v1`, 6,080 tris, manifest `post-box-v1`; the mailbox GLB is still a different prop) |
 | 12 | `notice-board-clover` | quest board with clover header | thin box | cutout |
 | 13 | `stamp-bunting` | small pennant line over the porch | none | missing |
 
@@ -301,7 +301,7 @@ loader mirrors those transforms in `src/game/cloverVillageGlb.ts`:
 
 | Element | Count | Placement |
 |---|---|---|
-| Bench | 2 | mirrored at ±45° from south, 3.85 from the bed centre, yawed to face the statue |
+| Bench | 4 | the ring pair mirrored at ±45° from south, 3.85 from the bed centre, yawed to face the statue; plus the plaza's south-edge pair at (32.2, 33.6) and (40.2, 33.4), the same model at scale 1, each standing on a cutout that still supplies its collision |
 | Lantern | 4 | 0.85 behind each bench back; the porch pair reuses the same GLB |
 | Planter | 2 | 1.85 past each bench's outer end, the existing procedural planter at 0.72 |
 

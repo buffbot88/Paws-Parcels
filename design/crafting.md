@@ -27,7 +27,7 @@
 ## 3. Crafting station (built)
 
 One station in Clover Village beside the post office counter: `object-crafting-station`
-at (40, 23). A player within 2 tiles of the station can open the crafting UI and use
+at (35, 23), on the frontage in front of its workbench. A player within 2 tiles of the station can open the crafting UI and use
 recipes; the server re-checks the station and the range on every craft. The panel is
 `src/ui/CraftingPanel.ts`, the model is `server/src/models/Crafting.ts`, and the socket
 messages are `craft_state` → `crafting_state` and `craft` → `crafted` +

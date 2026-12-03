@@ -317,10 +317,16 @@ describe("npc placement", () => {
     expect(validateNpcPlacement(npcs)).toEqual([]);
   });
 
-  it("places Pip on the open plaza, clear of the flower bed that hid him", () => {
+  it("stages Pip on the Post Office frontage, directly below the door", () => {
     const pip = (npcsJson.npcs as NPC[]).find((npc) => npc.id === "npc-pip");
-    expect(pip?.homeTile).toEqual({ x: 35, y: 30 });
-    expect(MAPS[ZoneKeys.CloverVillage].rows[30]?.[35]).toBe("P");
+    // The delivery hub is the scene's focal point: Pip stands on the paved apron
+    // between the porch and the square, not out by the benches.
+    expect(pip?.homeTile).toEqual({ x: 37, y: 24 });
+    const map = MAPS[ZoneKeys.CloverVillage];
+    expect(map.rows[24]?.[37]).toBe("P");
+    // Centred on the door column (door at 37,23) and one row in front of it.
+    expect(pip!.homeTile.x).toBe(37);
+    expect(pip!.homeTile.y).toBe(23 + 1);
   });
 
   it("places Fern the stylist on the open plaza beside spawn", () => {

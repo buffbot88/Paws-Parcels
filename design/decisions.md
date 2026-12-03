@@ -76,6 +76,25 @@
   `artifacts/visual-baseline/` framings are the captures to judge it from.
 - **Status:** ✅ built for Clover Village and Happy Valley (2026-09-22); approved Clover Village hero GLBs wired into the shipped 3D path 2026-11-08.
 
+### Ultima3D is the only 3D asset pipeline
+- **Decision:** Every 3D asset that ships is authored and exported with
+  [Ultima3D](https://github.com/buffbot88/Ultima3D), run locally from its own checkout (loopback
+  daemon on `127.0.0.1:8791`). No other generator, marketplace download or hand-built Three.js mesh
+  replaces a hero asset. Hand-built geometry stays confined to the dev-only prototypes and to
+  game-side dressing that is not an asset.
+- **Reason:** Owner directive, 2026-11-08. One pipeline keeps the recipe → validate → finalize →
+  manifest trail auditable, keeps the village palette consistent, and keeps the triangle budget and
+  export-root conventions (`design/assets/ultima3d-recipe-conventions.md`) enforceable.
+- **Consequences:** Asset work needs the Ultima3D checkout and its Blender 5.2 LTS worker; each
+  server process has a 40-minute session budget, so a batch is one session. A GLB enters the game
+  only after `validate_asset` passes and it is reviewed in `prototype-garden.html`; it is then
+  copied into `public/experimental/` and recorded in
+  `design/assets/clover-village-3d-manifest.json`. The `src/prototype/*` stages may still build
+  temporary geometry to judge composition. Ultima3D is an authoring tool, never a runtime
+  dependency: nothing in `dist/` loads it, and it has no say over authoritative game state.
+- **Status:** ✅ built (Post Office, café, shops, garden, benches, lanterns); pipeline decision
+  recorded 2026-11-08.
+
 ### Coordinate systems (explicitly distinct)
 - **Decision:** Three coordinate concepts are kept separate everywhere:
   - **Logical/server coordinates:** tile-based `(x, y)` per zone, authoritative in SQLite.
@@ -99,7 +118,7 @@
 ### The camera frames the courier, it does not centre them
 - **Decision:** The world camera carries two framing rules, both in
   `src/game/cameraFraming.ts` and both applied to the *focus point* rather than
-  to the world: the focus sits **9% of the viewport height above the courier**, so
+  to the world: the focus sits **18% of the viewport height above the courier**, so
   the courier renders below centre and the world ahead gets more of the frame, and
   while the courier walks the focus **leads the direction of travel by up to 0.6
   tiles**, eased at 4.5/s so it settles when they stop. One value set for every
@@ -111,7 +130,7 @@
   exists to remove — and it is the half of the reference camera that a 2D client
   can take without tilting the projection (which would need new art and a different
   collision space, and is recorded as blocked on art, not on code).
-- **Consequences:** The courier sits ~49 screen px below centre at 960×540 — the
+- **Consequences:** The courier sits ~97 screen px below centre at 960×540 — the
   figure is a fraction of the viewport, not a fixed offset, so it holds at any
   window size and any zoom, and the offset is expressed in world units
   (`bias / zoom`) because that is what `setFollowOffset` takes. The lead is capped
@@ -127,7 +146,7 @@
   inside its clamp, the easing is monotonic and frame-rate independent, and reduced
   motion keeps the composition; `tests/e2e/movement.spec.ts` → "frames the courier
   below centre and leads the walk" measures it in a live browser — the courier
-  renders 9% of the viewport height below centre while idle, the follow offset leads
+  renders 18% of the viewport height below centre while idle, the follow offset leads
   0.6 tiles while walking north and west, and unwinds to the idle bias when the key
   is released). Whether the courier sits at the right height in the frame, and
   whether the lead reads as anticipation rather than lag, is
@@ -651,3 +670,72 @@
 - Account identity: delegated to ASHAT Hub OIDC; the game stores the Hub user id and does not implement local-password accounts.
 - Whether existing `src/data` JSON remains the content source of truth or migrates to
   SQLite seed data — lean: JSON stays, SQLite mirrors it (content ≠ player state).
+
+### The garden bed's collision is the edging ring's footprint
+- **Decision:** The central bed is solid out to the kerb's measured outer face — a disc of
+  r 3.0 around `CLOVER_GARDEN_BED` at (37.5, 27.7) — and that solidity comes from
+  `src/game/propCollision.ts`, not from the map's tile codes.
+- **Reason:** `X` flower tiles are decorative (`src/game/Tiles.ts` sets `collides: false`), so
+  the old `rect(36, 27, 38, 28, "X")` blocked nothing and the courier could stand on the stone
+  ring and render inside the planting. The kerb is a 6.035-tile GLB with no cutout placement,
+  so the prop layer is the one authority the client, the server's movement check and the map
+  validator all already read.
+- **Consequences:** the map keeps its 3x2 planted core and its 447 paved tiles; stamping the
+  disc into the map instead cost 39 paved tiles and split the plaza rim into five derived road
+  mouths. Physically the ring now closes the plaza's south throat, and the bed's west wing is a
+  dead end because props seal it at row 30, so the frontage is approached up the east lane
+  (x40-41) or along the door row. Pip's own tile blocks row 24, so the apron is not a
+  through-corridor either. How the frontage now reads from spawn is `REQUIRES BROWSER
+  VERIFICATION`.
+- **Status:** ✅ built (`tests/data/prop-collision.test.ts` → "blocks the whole garden bed out to
+  the edging ring's outer face", plus its reachability BFS over every NPC, exit, object and
+  spawn; `tests/e2e/post-office-frontage.spec.ts` walks both real approaches and pushes into the
+  flank, stopping at x40).
+
+### The plaza's two flank lanes are the circulation contract
+- **Decision:** Courier Square's west lane (x32-34) and east lane (x40-41) run unbroken
+  from the spawn row (y31) to the apron (y24), and the mailbox stands on the Post Office
+  frontage instead of out on the plaza.
+- **Reason:** with the bed's disc solid, the audit of every solid footprint found exactly one
+  prop closing the west approach: the mailbox cutout at (33.4, 31.0), whose contact strip
+  covered x32-34 at y30 and turned the lane into a pocket entered only from the door row. The
+  composition record already says postal dressing stays tight to the building (central
+  composition §7.6), so the plaza spot was the blocker *and* an authoring mistake. Art, GLB and
+  marker now agree on (32.3, 22.9) / (32, 23), so the box the 3D path draws and the tiles that
+  block are one object.
+- **Consequences:** both sides reach Pip and the porch on paving, and a circuit closes without
+  retracing — spawn row, west lane, apron, door row, east lane, spawn row. Garden radius, ring,
+  planting, statue, Pip's tile, the road network and the map's tile codes are untouched (447
+  paved tiles, 111 flower).
+- **Ghost walls removed:** the square's four legacy 2D lamp cutouts kept their contact strips
+  after `isReplacedByCloverGlb` stopped drawing them (the approved lantern set is the two bench
+  lanterns plus the porch pair), so invisible walls stood at x29-31 and x42-44 on rows 24-25 and
+  31-32 — across the spawn row and the apron row at the plaza's outer ends. The four placements
+  are deleted, not hidden, so both rows walk through to the west lawn and the paving is honest
+  about where it is solid.
+- **Station marker off Pip's approach:** `object-crafting-station` stood on (36,24), the tile the
+  west approach ends on, so E there opened crafting at zero distance while Pip stood one tile away
+  and the conversation could only be proven from the east side. It now stands at (35,23), on the
+  frontage in front of its workbench — 0.22 tiles from its art, 1.41 tiles from that approach tile
+  — and `InteractionSystem`'s NPC tie-break gives Pip the target from either side.
+- **Bench art restored:** `REPLACED_BENCHES` listed (40.2, 33.4), so the east square bench blocked
+  x39-40 at rows 32-33 while drawing nothing — the reason the east wing looked pinched by an empty
+  tile. The rule and its stale (34.6, 27.9) entry are gone: the GLB ring's benches stand at r 3.85
+  (three tiles from every square bench), so no cutout was ever a duplicate. Both square benches now
+  draw, and the row-34 crossing is a choice instead of the only opening.
+- **Plaza bench pair promoted:** the two square-edge benches at (32.2, 33.6) and (40.2, 33.4) are
+  now the ring's `bench_clover` model at scale 1, yawed by the same bearing-from-the-bed rule the
+  ring pair follows, so they face the garden like everything else on the square. Their 2D cutouts
+  stay as the collision authority and stop drawing through a rule *derived* from the placements
+  (a bench cutout is superseded only where a bench GLB stands within 0.75 tiles), not a hand-kept
+  list. Collision is unchanged: the pair still blocks x31-32 at rows 33-34 and x39-40 at 32-33.
+  The 2D boulder scatter that stood 0.2 tiles in front of the west bench moved to the verge west of
+  the paving edge: it was authored against the 1.41-tile cutout, and the 2.2-tile model ran the
+  stone's face straight across the seat. Dressing yields to approved furniture, as it did when the
+  stone scatter left the east throat.
+- **Status:** built (`tests/data/prop-collision.test.ts` -> "keeps both flank lanes from the
+  spawn row to the apron walkable", which also pins the plaza's west end at x29-31 rows 24-25 and
+  31-32; `tests/e2e/post-office-frontage.spec.ts` walks west with the closing circuit and out to
+  the west lawn, and east separately). Feel, framing and furniture clearance remain
+  `REQUIRES BROWSER VERIFICATION`; captures in `artifacts/playthrough/post-office/`.
+

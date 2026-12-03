@@ -8,8 +8,8 @@
       "role": "Post office assistant",
       "homeZone": "zone-clover-village",
       "homeTile": {
-        "x": 35,
-        "y": 30
+        "x": 37,
+        "y": 24
       },
       "look": {
         "body": "bear",

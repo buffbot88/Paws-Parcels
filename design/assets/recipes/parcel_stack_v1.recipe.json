@@ -1,0 +1,901 @@
+{
+  "asset": "parcel_stack_v1",
+  "recipe": {
+    "pallet": {
+      "builder": "box",
+      "size": [
+        1,
+        0.9,
+        0.05
+      ],
+      "location": [
+        0,
+        0,
+        0.025
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "crate_base": {
+      "builder": "box",
+      "size": [
+        0.84,
+        0.76,
+        0.7
+      ],
+      "location": [
+        -0.1,
+        0,
+        0.35
+      ],
+      "material": {
+        "name": "crate_wood",
+        "color_srgb": [
+          138,
+          92,
+          54
+        ],
+        "roughness": 0.92,
+        "texture": "wood_grain",
+        "tex_scale": 3
+      }
+    },
+    "base_batten_front_0": {
+      "builder": "box",
+      "size": [
+        0.07,
+        0.03,
+        0.602
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        -0.33999999999999997,
+        -0.392,
+        0.35
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "base_batten_side_0": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.07,
+        0.602
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        -0.532,
+        -0.24,
+        0.35
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "base_batten_front_1": {
+      "builder": "box",
+      "size": [
+        0.07,
+        0.03,
+        0.602
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        -0.1,
+        -0.392,
+        0.35
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "base_batten_side_1": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.07,
+        0.602
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        -0.532,
+        0,
+        0.35
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "base_batten_front_2": {
+      "builder": "box",
+      "size": [
+        0.07,
+        0.03,
+        0.602
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        0.13999999999999999,
+        -0.392,
+        0.35
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "base_batten_side_2": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.07,
+        0.602
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        -0.532,
+        0.24,
+        0.35
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "base_band_low": {
+      "builder": "box",
+      "size": [
+        0.87,
+        0.79,
+        0.06
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        -0.1,
+        0,
+        0.08
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "base_band_high": {
+      "builder": "box",
+      "size": [
+        0.87,
+        0.79,
+        0.06
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "location": [
+        -0.1,
+        0,
+        0.62
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "crate_top": {
+      "builder": "box",
+      "size": [
+        0.58,
+        0.54,
+        0.5
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        0.1,
+        0.04,
+        0.98
+      ],
+      "material": {
+        "name": "crate_wood_light",
+        "color_srgb": [
+          156,
+          106,
+          64
+        ],
+        "roughness": 0.92,
+        "texture": "wood_grain",
+        "tex_scale": 3
+      }
+    },
+    "top_batten_front_0": {
+      "builder": "box",
+      "size": [
+        0.07,
+        0.03,
+        0.43
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        -0.13999999999999999,
+        -0.24200000000000002,
+        0.98
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "top_batten_side_0": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.07,
+        0.43
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        -0.20199999999999999,
+        -0.19999999999999998,
+        0.98
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "top_batten_front_1": {
+      "builder": "box",
+      "size": [
+        0.07,
+        0.03,
+        0.43
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        0.1,
+        -0.24200000000000002,
+        0.98
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "top_batten_side_1": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.07,
+        0.43
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        -0.20199999999999999,
+        0.04,
+        0.98
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "top_batten_front_2": {
+      "builder": "box",
+      "size": [
+        0.07,
+        0.03,
+        0.43
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        0.33999999999999997,
+        -0.24200000000000002,
+        0.98
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "top_batten_side_2": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.07,
+        0.43
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        -0.20199999999999999,
+        0.27999999999999997,
+        0.98
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "top_band_low": {
+      "builder": "box",
+      "size": [
+        0.61,
+        0.5700000000000001,
+        0.06
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        0.1,
+        0.04,
+        0.8099999999999999
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "top_band_high": {
+      "builder": "box",
+      "size": [
+        0.61,
+        0.5700000000000001,
+        0.06
+      ],
+      "rotation": [
+        0,
+        0.38,
+        0
+      ],
+      "location": [
+        0.1,
+        0.04,
+        1.15
+      ],
+      "material": {
+        "name": "crate_batten",
+        "color_srgb": [
+          100,
+          63,
+          36
+        ],
+        "roughness": 0.94
+      }
+    },
+    "parcel_on_top": {
+      "builder": "rounded_box",
+      "size": [
+        0.46,
+        0.4,
+        0.3
+      ],
+      "radius": 0.025,
+      "segments": 2,
+      "rotation": [
+        0,
+        -0.22,
+        0
+      ],
+      "location": [
+        -0.14,
+        -0.06,
+        1.4
+      ],
+      "material": {
+        "name": "kraft_parcel",
+        "color_srgb": [
+          176,
+          138,
+          92
+        ],
+        "roughness": 0.96
+      }
+    },
+    "parcel_twine": {
+      "builder": "box",
+      "size": [
+        0.47,
+        0.035,
+        0.315
+      ],
+      "rotation": [
+        0,
+        -0.22,
+        0
+      ],
+      "location": [
+        -0.14,
+        -0.06,
+        1.41
+      ],
+      "material": {
+        "name": "twine",
+        "color_srgb": [
+          214,
+          198,
+          160
+        ],
+        "roughness": 1
+      }
+    },
+    "parcel_label": {
+      "builder": "box",
+      "size": [
+        0.16,
+        0.14,
+        0.012
+      ],
+      "rotation": [
+        0.2,
+        -0.22,
+        0
+      ],
+      "location": [
+        -0.18,
+        -0.02,
+        1.57
+      ],
+      "material": {
+        "name": "label_cream",
+        "color_srgb": [
+          240,
+          232,
+          210
+        ],
+        "roughness": 0.95
+      }
+    },
+    "parcel_stamp": {
+      "builder": "box",
+      "size": [
+        0.05,
+        0.045,
+        0.01
+      ],
+      "rotation": [
+        0.2,
+        -0.22,
+        0
+      ],
+      "location": [
+        -0.11,
+        -0.05,
+        1.575
+      ],
+      "material": {
+        "name": "stamp_red",
+        "color_srgb": [
+          150,
+          50,
+          45
+        ],
+        "roughness": 0.9
+      }
+    },
+    "barrel_body": {
+      "builder": "tapered_cylinder",
+      "r_bottom": 0.234,
+      "r_top": 0.234,
+      "depth": 0.7,
+      "vertices": 16,
+      "location": [
+        -0.72,
+        -0.38,
+        0.35
+      ],
+      "material": {
+        "name": "barrel_wood",
+        "color_srgb": [
+          116,
+          76,
+          44
+        ],
+        "roughness": 0.94,
+        "texture": "wood_grain",
+        "tex_scale": 4
+      }
+    },
+    "barrel_belly": {
+      "builder": "cylinder",
+      "radius": 0.26,
+      "depth": 0.35,
+      "vertices": 16,
+      "location": [
+        -0.72,
+        -0.38,
+        0.33599999999999997
+      ],
+      "material": {
+        "name": "barrel_wood",
+        "color_srgb": [
+          116,
+          76,
+          44
+        ],
+        "roughness": 0.94,
+        "texture": "wood_grain",
+        "tex_scale": 4
+      }
+    },
+    "barrel_hoop_0": {
+      "builder": "torus",
+      "major_radius": 0.265,
+      "minor_radius": 0.018,
+      "location": [
+        -0.72,
+        -0.38,
+        0.14
+      ],
+      "material": {
+        "name": "iron",
+        "color_srgb": [
+          62,
+          60,
+          58
+        ],
+        "roughness": 0.5,
+        "metallic": 0.65
+      }
+    },
+    "barrel_hoop_1": {
+      "builder": "torus",
+      "major_radius": 0.27,
+      "minor_radius": 0.018,
+      "location": [
+        -0.72,
+        -0.38,
+        0.36
+      ],
+      "material": {
+        "name": "iron",
+        "color_srgb": [
+          62,
+          60,
+          58
+        ],
+        "roughness": 0.5,
+        "metallic": 0.65
+      }
+    },
+    "barrel_hoop_2": {
+      "builder": "torus",
+      "major_radius": 0.265,
+      "minor_radius": 0.018,
+      "location": [
+        -0.72,
+        -0.38,
+        0.58
+      ],
+      "material": {
+        "name": "iron",
+        "color_srgb": [
+          62,
+          60,
+          58
+        ],
+        "roughness": 0.5,
+        "metallic": 0.65
+      }
+    },
+    "barrel_lid": {
+      "builder": "cylinder",
+      "radius": 0.2288,
+      "depth": 0.03,
+      "vertices": 16,
+      "location": [
+        -0.72,
+        -0.38,
+        0.705
+      ],
+      "material": {
+        "name": "crate_wood_light",
+        "color_srgb": [
+          156,
+          106,
+          64
+        ],
+        "roughness": 0.92,
+        "texture": "wood_grain",
+        "tex_scale": 3
+      }
+    },
+    "sack": {
+      "builder": "lathe",
+      "profile2d": [
+        [
+          0.02,
+          0
+        ],
+        [
+          0.26,
+          0.04
+        ],
+        [
+          0.38,
+          0.18
+        ],
+        [
+          0.42,
+          0.42
+        ],
+        [
+          0.38,
+          0.64
+        ],
+        [
+          0.24,
+          0.78
+        ],
+        [
+          0.1,
+          0.84
+        ],
+        [
+          0.08,
+          0.92
+        ]
+      ],
+      "segments": 18,
+      "rotation": [
+        0,
+        0.5,
+        0
+      ],
+      "location": [
+        0.62,
+        -0.44,
+        0
+      ],
+      "material": {
+        "name": "canvas_sack",
+        "color_srgb": [
+          186,
+          165,
+          120
+        ],
+        "roughness": 1
+      }
+    },
+    "sack_tie": {
+      "builder": "cylinder",
+      "radius": 0.075,
+      "depth": 0.09,
+      "vertices": 12,
+      "location": [
+        0.62,
+        -0.44,
+        0.93
+      ],
+      "material": {
+        "name": "canvas_sack",
+        "color_srgb": [
+          186,
+          165,
+          120
+        ],
+        "roughness": 1
+      }
+    },
+    "sack_tie_string": {
+      "builder": "torus",
+      "major_radius": 0.08,
+      "minor_radius": 0.012,
+      "location": [
+        0.62,
+        -0.44,
+        0.9
+      ],
+      "material": {
+        "name": "twine",
+        "color_srgb": [
+          214,
+          198,
+          160
+        ],
+        "roughness": 1
+      }
+    },
+    "parcel_leaning": {
+      "builder": "rounded_box",
+      "size": [
+        0.44,
+        0.34,
+        0.14
+      ],
+      "radius": 0.02,
+      "segments": 2,
+      "rotation": [
+        1.25,
+        0.15,
+        0
+      ],
+      "location": [
+        0.68,
+        0.02,
+        0.18
+      ],
+      "material": {
+        "name": "kraft_parcel",
+        "color_srgb": [
+          176,
+          138,
+          92
+        ],
+        "roughness": 0.96
+      }
+    },
+    "parcel_leaning_twine": {
+      "builder": "box",
+      "size": [
+        0.45,
+        0.025,
+        0.15
+      ],
+      "rotation": [
+        1.25,
+        0.15,
+        0
+      ],
+      "location": [
+        0.68,
+        0.02,
+        0.185
+      ],
+      "material": {
+        "name": "twine",
+        "color_srgb": [
+          214,
+          198,
+          160
+        ],
+        "roughness": 1
+      }
+    }
+  }
+}

@@ -3,6 +3,38 @@
 Learned building the Post Office v4 and Café Biscuit v2. Follow these on every
 new asset so exports land at the origin instead of floating or rotated.
 
+## 0. Toolchain
+
+Every shipped 3D asset comes from **Ultima3D** —
+<https://github.com/buffbot88/Ultima3D> — and nothing else. The project's 3D art
+pipeline is that tool at whatever revision is checked out locally; hand-built
+Three.js geometry stays limited to the dev prototypes and game-side dressing.
+
+- Run it from the Ultima3D checkout. The Python host needs no build step:
+  `python -m ultima3d.skill call <tool> '<json>'` starts the loopback daemon and
+  calls one tool.
+- Daemon (verified running 2026-11-08, repo revision `18df2bf`):
+  `GET http://127.0.0.1:8791/health`, `/status`, `/tools`, and
+  `POST /call` with `{"tool": "<name>", "args": {...}}`. Loopback only; it has
+  no auth unless `ULTIMA3D_DAEMON_TOKEN` is set.
+- 61 tools are registered: the 15 procedural asset tools (`create_3d`,
+  `refine_asset`, `set_geometry`, `set_material`, `render_asset`,
+  `validate_asset`, `check_assertions`, `finalize_asset`, `save_recipe`, …),
+  live-Blender, Godot, GIMP and the pipeline tools. Blender 5.2 LTS is required
+  and was reported as 5.2.3 LTS.
+- One server process has a 40-minute session budget (`ULTIMA3D_SESSION_MINUTES`).
+  Past it every call is refused, so batch a pass into one session instead of
+  leaving the worker up between days.
+- `finalize_asset` writes `<name>.glb`, `<name>_LOD1.glb`,
+  `<name>_collision.glb`, the baked PBR channel PNGs and `asset.json` under
+  `$ULTIMA3D_OUT/export`. Copy only the finalized GLB into
+  `public/experimental/` and record it in
+  `design/assets/clover-village-3d-manifest.json`; keep the `.recipe.json`
+  beside the existing ones in `design/assets/recipes/`.
+- The game never reads an unfinalized export. A GLB reaches the map only after
+  `validate_asset` passes the triangle budget and the asset is reviewed in
+  `prototype-garden.html` at gameplay scale and lighting.
+
 ## 1. First recipe node owns the export root frame
 
 `_join_and_normalize` joins all meshes with the **first-created** object as the

@@ -231,6 +231,9 @@ for (const b of BUILDINGS) {
 // ---------------------------------------------------------------------------
 // 5. Plaza flower bed + garden beds
 // ---------------------------------------------------------------------------
+// Ground marking only: `X` is decorative (Tiles.ts), so the bed's collision
+// comes from the edging ring's own footprint in src/game/propCollision.ts. The
+// map keeps just the planted core, and the ring never rewrites plaza paving.
 rect(36, 27, 38, 28, "X");
 // Garden flower beds inside the fence line (visual garden plot).
 for (let y = GARDEN.y0 + 1; y <= GARDEN.y1 - 1; y++) {
@@ -309,6 +312,30 @@ const interactables = [
     lines: ["A brass glint catches your eye at the corner of the counter."],
   },
   {
+    id: "object-crafting-station",
+    kind: "crafting-station",
+    label: "Village Crafting Station",
+    // In front of the workbench, on the frontage band. At (36,24) it sat on Pip's
+    // west approach tile and took E from him at zero distance.
+    x: 35,
+    y: 23,
+    lines: [
+      "A sturdy workbench of oak and brass, kept tidy beside the post office counter.",
+      "Den hide, sinew and amber wait in labelled drawers. Bring the materials and the station does the rest.",
+    ],
+  },
+  {
+    id: "object-dungeon-den",
+    kind: "dungeon",
+    label: "Den of the Great Boar",
+    x: 15,
+    y: 60,
+    lines: [
+      "A root-choked burrow sinks beneath the old oak on the square's edge.",
+      "Something very large snorts in the dark below. The air smells of loam, tusks, and trouble.",
+    ],
+  },
+  {
     id: "object-quest-board",
     kind: "quest-board",
     label: "Quest Board",
@@ -322,8 +349,11 @@ const interactables = [
     id: "object-mailbox",
     kind: "mailbox",
     label: "Mailbox",
-    x: 33,
-    y: 30,
+    // On the Post Office's west shoulder, in front of the box itself. It used to
+    // sit at (33,30), where the prop's contact strip closed the garden's west
+    // lane at row 30.
+    x: 32,
+    y: 23,
     lines: [
       "Your little green mailbox. It's empty right now — nothing to claim yet.",
     ],

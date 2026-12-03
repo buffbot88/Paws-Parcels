@@ -36,7 +36,7 @@ export const PHASE1_BUILDINGS = [
 
 /** NPC home tiles — pinned to npcs.json, verified by the preview test. */
 export const PHASE1_NPC_HOMES = {
-  "npc-pip": { x: 35, y: 30, code: "P" },
+  "npc-pip": { x: 37, y: 24, code: "P" },
   "npc-fern": { x: 40, y: 30, code: "P" },
   "npc-biscuit": { x: 19, y: 30, code: "P" },
   "npc-lumi": { x: 52, y: 28, code: "P" },
@@ -113,6 +113,28 @@ export function phase1Interactables() {
       lines: ["A brass glint catches your eye at the corner of the counter."],
     },
     {
+      id: "object-crafting-station",
+      kind: "crafting-station",
+      label: "Village Crafting Station",
+      x: 35,
+      y: 23,
+      lines: [
+        "A sturdy workbench of oak and brass, kept tidy beside the post office counter.",
+        "Den hide, sinew and amber wait in labelled drawers. Bring the materials and the station does the rest.",
+      ],
+    },
+    {
+      id: "object-dungeon-den",
+      kind: "dungeon",
+      label: "Den of the Great Boar",
+      x: 15,
+      y: 60,
+      lines: [
+        "A root-choked burrow sinks beneath the old oak on the square's edge.",
+        "Something very large snorts in the dark below. The air smells of loam, tusks, and trouble.",
+      ],
+    },
+    {
       id: "object-quest-board",
       kind: "quest-board",
       label: "Quest Board",
@@ -126,8 +148,8 @@ export function phase1Interactables() {
       id: "object-mailbox",
       kind: "mailbox",
       label: "Mailbox",
-      x: 33,
-      y: 30,
+      x: 32,
+      y: 23,
       lines: [
         "Your little green mailbox. It's empty right now — nothing to claim yet.",
       ],
@@ -370,6 +392,8 @@ export function buildPhase1Layout() {
   }
 
   // 5. Plaza flower bed + garden beds.
+  // Ground marking only: `X` is decorative (Tiles.ts), so the bed's collision
+  // comes from the edging ring's footprint in src/game/propCollision.ts.
   rect(36, 27, 38, 28, "X");
   for (let y = PHASE1_GARDEN.y0 + 1; y <= PHASE1_GARDEN.y1 - 1; y++) {
     for (let x = PHASE1_GARDEN.x0 + 1; x <= PHASE1_GARDEN.x1 - 1; x++) {

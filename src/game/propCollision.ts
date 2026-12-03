@@ -9,6 +9,7 @@
  * path. Shared by the client's collision layer, the server's movement check and
  * the map validator, so the three never disagree. Pure: no Phaser.
  */
+import { CLOVER_GARDEN_BED } from "./cloverVillageGlb.ts";
 import { CloverVillageTextureKeys as CV, getCloverVillageSetPieceDefinitions } from "./cloverVillagePlacements.ts";
 import { HappyValleyTextureKeys as HV, getHappyValleySetPieceDefinitions } from "./happyValleyPlacements.ts";
 import {
@@ -58,6 +59,20 @@ export function propBlockedTiles(zoneId: string): ReadonlySet<string> {
     const top = piece.baseTileY - CONTACT_DEPTH_TILES;
     for (let x = Math.floor(left); x < right; x++) {
       for (let y = Math.floor(top); y < piece.baseTileY; y++) blocked.add(`${x},${y}`);
+    }
+  }
+  // Solid scenery with no cutout placement: the central garden's kerb is a 3D
+  // GLB, and `X` flower tiles are decorative (Tiles.ts), so nothing blocked the
+  // planting and the courier could stand on the ring. Its measured outer face
+  // is r 3.0 around the bed centre (design/assets/clover-village-3d-manifest.json),
+  // and the composition record calls the whole bed unwalkable, so every tile
+  // whose centre falls inside that disc is blocked.
+  if (zoneId === "zone-clover-village") {
+    const { x: cx, z: cz, radius } = CLOVER_GARDEN_BED;
+    for (let x = Math.floor(cx - radius); x <= Math.ceil(cx + radius); x += 1) {
+      for (let y = Math.floor(cz - radius); y <= Math.ceil(cz + radius); y += 1) {
+        if (Math.hypot(x + 0.5 - cx, y + 0.5 - cz) <= radius) blocked.add(`${x},${y}`);
+      }
     }
   }
   cache.set(zoneId, blocked);

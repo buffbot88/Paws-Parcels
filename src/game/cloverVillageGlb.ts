@@ -42,6 +42,19 @@ export interface CloverGlbPlacement {
 /** Garden centre shared by the kerb, planting and statue, in world units. */
 export const CLOVER_GARDEN_BED = { x: 37.5, z: 27.7, radius: 3.0 } as const;
 
+/** The bench model; any GLB using it supersedes a bench cutout on the same spot. */
+const BENCH_MODEL = "/experimental/bench_clover.glb";
+
+/**
+ * Yaw that turns a bench's seat toward the statue.
+ *
+ * The ring pair already follows this rule (its yaw is the bearing from the bed),
+ * so a plaza-edge bench faces the garden instead of the road.
+ */
+function facingTheBed(x: number, z: number): number {
+  return Math.atan2(x - CLOVER_GARDEN_BED.x, z - CLOVER_GARDEN_BED.z);
+}
+
 const BENCH_BEARING = Math.PI / 4;
 const BENCH_RADIUS = 3.85;
 /** Lamp stands just behind the bench back, on the same bearing. */
@@ -153,7 +166,7 @@ export const CLOVER_VILLAGE_GLB_PLACEMENTS: readonly CloverGlbPlacement[] = [
   },
   {
     id: "bench-south-east",
-    model: "/experimental/bench_clover.glb",
+    model: BENCH_MODEL,
     x: SE_BENCH.x,
     z: SE_BENCH.z,
     scale: 1,
@@ -162,11 +175,32 @@ export const CLOVER_VILLAGE_GLB_PLACEMENTS: readonly CloverGlbPlacement[] = [
   },
   {
     id: "bench-south-west",
-    model: "/experimental/bench_clover.glb",
+    model: BENCH_MODEL,
     x: NW_BENCH.x,
     z: NW_BENCH.z,
     scale: 1,
     yaw: NW_BENCH.yaw,
+    kind: "furnishing",
+  },
+  {
+    id: "bench-plaza-west",
+    model: BENCH_MODEL,
+    // The plaza's south-edge pair, promoted from 2D cutouts to the ring's model.
+    // Each stands exactly on its cutout's base line: the cutout keeps supplying
+    // collision, the model supplies the art (`isReplacedByCloverGlb`).
+    x: 32.2,
+    z: 33.6,
+    scale: 1,
+    yaw: facingTheBed(32.2, 33.6),
+    kind: "furnishing",
+  },
+  {
+    id: "bench-plaza-east",
+    model: BENCH_MODEL,
+    x: 40.2,
+    z: 33.4,
+    scale: 1,
+    yaw: facingTheBed(40.2, 33.4),
     kind: "furnishing",
   },
   {
@@ -208,9 +242,12 @@ export const CLOVER_VILLAGE_GLB_PLACEMENTS: readonly CloverGlbPlacement[] = [
   {
     id: "mailbox",
     model: "/experimental/clover_mailbox.glb",
-    // The authored mailbox is 1.66 units tall; the 2D prop is 1.1 tiles.
-    x: 33.5,
-    z: 30.5,
+    // The authored mailbox is 1.66 units tall; the 2D prop is 1.1 tiles. It
+    // stands on the Post Office's west shoulder, against the wall: postal
+    // dressing is frontage (composition §7.6), and out on the plaza its
+    // footprint shut the garden's west approach.
+    x: 32.3,
+    z: 22.9,
     scale: 1.1 / 1.66,
     yaw: Math.PI,
     kind: "prop",
@@ -243,12 +280,14 @@ const REPLACED_TEXTURES: ReadonlySet<string> = new Set([
   CloverVillageTextureKeys.flowerFront,
 ]);
 
-/** The two authored square benches the GLB benches replace. */
-const REPLACED_BENCHES = [
-  { x: 34.6, z: 27.9 },
-  { x: 40.2, z: 33.4 },
-] as const;
-/** The four old plaza lamps around the square; route lamps stay. */
+/**
+ * The four old plaza lamps around the square; route lamps stay.
+ *
+ * The plaza lamp cutouts are gone from the placements, so this only guards a
+ * future re-add: it suppresses *art*, never collision (`propCollision.ts` reads
+ * the placements directly). That mismatch is what left four invisible lamp walls
+ * across the spawn row and the apron row until the cutouts were deleted.
+ */
 const REPLACE_LAMP_RADIUS = 9;
 
 /**
@@ -267,9 +306,16 @@ export function isReplacedByCloverGlb(piece: {
     piece.tileX - CLOVER_GARDEN_BED.x,
     piece.baseTileY - CLOVER_GARDEN_BED.z,
   );
+  // A bench cutout is superseded only once a bench GLB stands on the same spot:
+  // the model draws and the cutout keeps supplying the collision. Deriving this
+  // from the placements instead of a hand-kept list is what keeps art and blocking
+  // together — the old list silently hid the east square bench while its contact
+  // strip still blocked x39-40 at rows 32-33.
   if (piece.texture === CloverVillageTextureKeys.bench) {
-    return REPLACED_BENCHES.some(
-      (bench) => Math.hypot(piece.tileX - bench.x, piece.baseTileY - bench.z) < 0.75,
+    return CLOVER_VILLAGE_GLB_PLACEMENTS.some(
+      (placement) =>
+        placement.model === BENCH_MODEL &&
+        Math.hypot(piece.tileX - placement.x, piece.baseTileY - placement.z) < 0.75,
     );
   }
   if (piece.texture === CloverVillageTextureKeys.lampPost) {

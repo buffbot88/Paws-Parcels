@@ -122,21 +122,11 @@
    "id": "object-crafting-station",
    "kind": "crafting-station",
    "label": "Village Crafting Station",
-   "x": 36,
-   "y": 24,
+   "x": 35,
+   "y": 23,
    "lines": [
     "A sturdy workbench of oak and brass, kept tidy beside the post office counter.",
     "Den hide, sinew and amber wait in labelled drawers. Bring the materials and the station does the rest."
-   ]
-  },
-  {
-   "id": "object-quest-board",
-   "kind": "quest-board",
-   "label": "Quest Board",
-   "x": 41,
-   "y": 30,
-   "lines": [
-    "A corkboard of quest cards stands at the edge of Courier Square — check back often."
    ]
   },
   {
@@ -151,11 +141,21 @@
    ]
   },
   {
+   "id": "object-quest-board",
+   "kind": "quest-board",
+   "label": "Quest Board",
+   "x": 41,
+   "y": 30,
+   "lines": [
+    "A corkboard of quest cards stands at the edge of Courier Square — check back often."
+   ]
+  },
+  {
    "id": "object-mailbox",
    "kind": "mailbox",
    "label": "Mailbox",
-   "x": 33,
-   "y": 30,
+   "x": 32,
+   "y": 23,
    "lines": [
     "Your little green mailbox. It's empty right now — nothing to claim yet."
    ]

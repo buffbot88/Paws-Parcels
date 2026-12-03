@@ -13,6 +13,10 @@
  *  - view=wide    review-only: fill the browser with a 16:9 village overview
  *                 showing the square and all three authored shop frontages.
  *  - annotate=1   review-only: overlay the GLB / dressing ownership callouts.
+ *  - rebuild=1    review-only A/B: stand the research shop rebuilt from its
+ *                 saved recipe with the updated Ultima3D beside the shipped
+ *                 GLB, so the re-baked atlas is judged in the same light.
+ *                 The rebuilt model comes from `tmp/` (gitignored, dev-only).
  *  - garden=1     review-only: park the Ultima3D kerb ring, the
  *                 `garden_bed_planting` GLB (soil, clover, dense planting) and the
  *                 `courier_statue` GLB at the central bed (GARDEN_BED), so the
@@ -35,8 +39,10 @@ import {
 } from "./prototype/gardenStage.ts";
 import {
   CLOVER_CONTEXT_BUILDINGS,
+  buildingPlacement,
   type ContextBuilding,
 } from "./prototype/villageContext.ts";
+import { labelSprite } from "./prototype/plazaStage.ts";
 
 const params = new URLSearchParams(window.location.search);
 const showLabels = params.get("labels") !== "0";
@@ -57,6 +63,22 @@ const treeTest = treeVariant === "1" || treeVariant === "2" || treeVariant === "
 const gardenTest = params.get("garden") === "1";
 /** Review-only wide framing for judging the village as a connected environment. */
 const wideView = params.get("view") === "wide";
+/**
+ * Review-only A/B of one asset rebuilt from its saved recipe: `tmp/u3d-rebuild.mjs`
+ * writes the export, and `tmp/` is gitignored, so the dev server serves it and
+ * no build step ever copies it into `dist`.
+ */
+const rebuildCompare = params.get("rebuild") === "1";
+const REBUILT_SHOP_MODEL = "/tmp/review/research_shop_v1_rebuild.glb";
+/** Gap between the shipped shop's origin and its twin's, in tiles. */
+const REBUILT_SHOP_OFFSET = 7;
+/** Midpoint of the shipped shop and its twin: the framing that shows both. */
+const REBUILD_FOCUS = (() => {
+  const shipped = CLOVER_CONTEXT_BUILDINGS.find((b) => b.id === "research-shop");
+  if (shipped === undefined) return null;
+  const spot = buildingPlacement(shipped);
+  return { x: spot.x + REBUILT_SHOP_OFFSET / 2, z: spot.z };
+})();
 /** Bed centre, shared with the dressing layer: tile (37, 27.2) -> tile + 0.5. */
 const GARDEN_CENTRE = { x: GARDEN_BED.x, z: GARDEN_BED.z };
 
@@ -85,6 +107,10 @@ const camera = new THREE.PerspectiveCamera(
   CAMERA_3D.nearTiles,
   CAMERA_3D.farTiles,
 );
+
+// Review-only A/B: drop the dev banner so the tags on both shops are legible in
+// the capture.
+if (rebuildCompare) document.querySelector(".prototype-note")?.remove();
 
 // Review-only wide mode: fill the browser with the 16:9 stage and drop the
 // dev banner, so the capture is the village rather than the page chrome.
@@ -115,11 +141,26 @@ async function boot(): Promise<void> {
   } catch (error) {
     console.warn("[garden-prototype] post office v4 GLB unavailable", error);
   }
-  let villageTree: THREE.Object3D | null = null;
+  let parcelStack: THREE.Object3D | null = null;
   try {
-    const gltf = await new GLTFLoader().loadAsync("/experimental/village_tree_v3.glb");
-    villageTree = gltf.scene;
-    console.info("[garden-prototype] village canopy GLB loaded (map-derived forest)");
+    const gltf = await new GLTFLoader().loadAsync("/experimental/parcel_stack_v1.glb");
+    parcelStack = gltf.scene;
+    console.info("[garden-prototype] parcel stack GLB loaded (porch dressing)");
+  } catch (error) {
+    console.warn("[garden-prototype] parcel stack GLB unavailable", error);
+  }
+  let postBox: THREE.Object3D | null = null;
+  try {
+    const gltf = await new GLTFLoader().loadAsync("/experimental/post_box_v1.glb");
+    postBox = gltf.scene;
+    console.info("[garden-prototype] post box GLB loaded (frontage dressing)");
+  } catch (error) {
+    console.warn("[garden-prototype] post box GLB unavailable", error);
+  }
+  let villageTree: THREE.Object3D | null = null;
+  try {      const gltf = await new GLTFLoader().loadAsync("/experimental/clover_palm_v1.glb");
+      villageTree = gltf.scene;
+      console.info("[garden-prototype] village palm GLB loaded (map-derived forest)");
   } catch (error) {
     console.warn("[garden-prototype] village canopy GLB unavailable", error);
   }
@@ -169,6 +210,16 @@ async function boot(): Promise<void> {
       }
     }),
   );
+  let rebuiltShop: THREE.Object3D | null = null;
+  if (rebuildCompare) {
+    try {
+      const gltf = await new GLTFLoader().loadAsync(REBUILT_SHOP_MODEL);
+      rebuiltShop = gltf.scene;
+      console.info("[garden-prototype] rebuilt research shop GLB loaded (A/B review)");
+    } catch (error) {
+      console.warn("[garden-prototype] rebuilt research shop GLB unavailable", error);
+    }
+  }
   let garden: THREE.Object3D | null = null;
   if (gardenTest) {
     try {
@@ -200,12 +251,39 @@ async function boot(): Promise<void> {
     }
   }
   const stage = buildGardenStage(mailbox, postOffice, authoredShops, {
-    tree: villageTree,
+    // The A/B is judged on the buildings: the map-derived canopy crowds both
+    // frontages and hides the thing under review, so this mode stands clear.
+    tree: rebuildCompare ? null : villageTree,
     bench,
     lantern,
-  });
+  }, { parcelStack, postBox });
   stage.setLabelsVisible(showLabels);
   scene.add(stage.group);
+  if (rebuildCompare && rebuiltShop !== null) {
+    // Same recipe, same placement rule, same light: the shipped GLB stands on
+    // its verified footprint and the rebuilt export stands a few tiles east of
+    // it, tagged so a capture cannot be misread. No map or shipment change.
+    const shipped = CLOVER_CONTEXT_BUILDINGS.find((b) => b.id === "research-shop");
+    if (shipped !== undefined) {
+      const spot = buildingPlacement(shipped);
+      const twin = rebuiltShop;
+      twin.position.set(spot.x + REBUILT_SHOP_OFFSET, 0, spot.z);
+      twin.rotation.y = spot.yaw;
+      twin.scale.setScalar(spot.scale);
+      twin.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      scene.add(twin);
+      const bounds = new THREE.Box3().setFromObject(twin);
+      const label = labelSprite("REBUILT — ULTIMA3D 18df2bf", 0.5);
+      label.position.set(spot.x + REBUILT_SHOP_OFFSET, bounds.max.y + 0.55, spot.z);
+      label.visible = showLabels;
+      scene.add(label);
+    }
+  }
   if (tree !== null) {
     // Radially composed, so no facing turn: stands on the meadow east of the
     // Post Office, clear of the dressed beds.
@@ -290,9 +368,11 @@ async function boot(): Promise<void> {
   const focus =
     focusParam.length === 2 && focusParam.every((n) => Number.isFinite(n))
       ? { x: focusParam[0] as number, z: focusParam[1] as number }
-      : garden !== null
-        ? GARDEN_CENTRE
-        : stage.focus;
+      : rebuildCompare && REBUILD_FOCUS !== null
+        ? REBUILD_FOCUS
+        : garden !== null
+          ? GARDEN_CENTRE
+          : stage.focus;
   if (wideView) {
     // Fixed review camera: high enough to read the Post Office, the square,
     // all three context frontages and the road beyond the south gate.

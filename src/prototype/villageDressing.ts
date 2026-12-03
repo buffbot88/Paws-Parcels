@@ -29,9 +29,13 @@ const TREE_CODES: ReadonlySet<string> = new Set(["G", "B", "X", "T"]);
 /** World-space centre of Courier Square, used only for distance bands. */
 const PLAZA = { x: 37.5, z: 28.5 } as const;
 
-/** Height and width of `village_tree_v3.glb`, in tiles at scale 1. */
-const TREE_HEIGHT_TILES = 9.072;
-const TREE_WIDTH_TILES = 6.268;
+/**
+ * Height and width the forest plan reserves per tree, in tiles. The palm model
+ * is 8.22 x 4.28; the plan keeps the old canopy's width so the line stays a
+ * tree line rather than a plantation of touching crowns.
+ */
+const TREE_HEIGHT_TILES = 8.22;
+const TREE_WIDTH_TILES = 6.0;
 
 export interface TreeDressing {
   /** Trunk anchor, world space. */

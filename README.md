@@ -244,7 +244,9 @@ It uses the same `npm run release:smoke` entry headers check documented above.
 
 What CI does **not** cover: the Playwright browser suites (`npm run e2e`, needed browsers are not
 installed in the job), the live staging smoke check when no staging origin is configured, and the
-Ultima3D asset builders, which are validated in their own repository before a GLB lands here.
+Ultima3D asset builders, which are validated in their own repository
+([buffbot88/Ultima3D](https://github.com/buffbot88/Ultima3D) — the project's only 3D asset pipeline,
+driven through its loopback daemon on `127.0.0.1:8791`) before a GLB lands here.
 Anything requiring visual judgement, live input or gameplay feel is `REQUIRES BROWSER VERIFICATION`.
 
 ## Admin Control Panel

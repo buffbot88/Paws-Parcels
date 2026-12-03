@@ -832,6 +832,186 @@
         "placement": "GARDEN_LANTERNS in src/prototype/gardenStage.ts: 4 instances - 0.85 behind each bench back, plus the porch pair at (35.55, 23.05) and (39.45, 23.05); each still owns a warm point light",
         "status": "placed in the prototype only; shipped map, collision and dressing untouched"
       }
+    },
+    {
+      "id": "clover-palm-v1",
+      "status": "provisional-hero",
+      "approval": {
+        "technical": "approved",
+        "visual": "owner-directed species change to palms; silhouette, density and re-baked atlas reviewed in prototype-garden.html on 2026-11-08 — further art polish stays REQUIRES BROWSER VERIFICATION"
+      },
+      "artDirection": "Tropical palm for the Clover Village tree line: slender leaning trunk with ring bands, green crownshaft, an eight-frond outer fan over five mid fronds and a short dry-frond skirt and three coconuts at the crown, no footing disc. Replaces the broadleaf canopy as the village tree species by owner direction (2026-11-08).",
+      "paletteNote": "Second palette pass (2026-11-08) resamples the decor art tree_1/tree_2 in display sRGB via `color_srgb`: deep frond green [42, 92, 40], warmer crown [74, 108, 50], trunk [86, 58, 44] with [108, 76, 58] ring highlights. The first pass used linear `color` values and rendered far paler than the reference.",
+      "recipe": {
+        "path": "design/assets/recipes/clover_palm_v1.recipe.json",
+        "nodeCount": 48,
+        "palette": [
+            "palm_bark",
+          "palm_bark_light",
+          "palm_crownshaft",
+          "palm_leaf",
+          "palm_leaf_light",
+          "palm_frond_dry",
+          "coconut"
+        ]
+      },
+      "export": {
+        "glb": "public/experimental/clover_palm_v1.glb",
+        "glbBytes": 1292064,
+        "bakedTextures": [
+          "clover_palm_v1_albedo.png",
+          "clover_palm_v1_normal.png",
+          "clover_palm_v1_roughness.png"
+        ],
+        "collisionGlb": "clover_palm_v1_collision.glb (Ultima3D output/export/)",
+        "rootTransform": "translation [0, 0.07, 0] only (ground-snap lift, no rotation)"
+      },
+      "measuredGlbBounds": {
+        "width": 4.28,
+        "depth": 4.21,
+        "height": 8.22
+      },
+      "footprintTiles": "instanced by the map-derived forest plan; foliage dims in src/prototype/villageDressing.ts are 8.22 tall x 4.28 wide. No map, collision or placement-table change.",
+      "geometry": {
+        "triangles": 3672,
+        "materials": 1,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 8000,
+        "triangles": 3672,
+        "detail": "7 base checks pass; 0 doubles, 0 zero-area faces, 0 non-manifold edges"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0",
+          "prototype-garden.html?view=wide&labels=0"
+        ],
+        "placement": "addTrees() in src/prototype/plazaStage.ts instances every mesh part of the model at the forest plan tiles",
+        "status": "prototype only; the shipped 3D world still draws foliage from the authored cutout tiles"
+      }
+    },
+    {
+      "id": "parcel-stack-v1",
+      "status": "provisional-prop",
+      "approval": {
+        "technical": "approved",
+        "visual": "REQUIRES BROWSER VERIFICATION — reviewed in Ultima3D renders and in the porch at gameplay scale, not yet on a walk"
+      },
+      "artDirection": "Outbound post at the Post Office door: a timber skid carrying a planked crate, a smaller turned crate, kraft parcels tied with twine (label and red stamp), a hooped barrel and a tied canvas mail sack. Warm mid-browns sampled from the village decor art, not the shop stucco palette.",
+      "recipe": {
+        "path": "design/assets/recipes/parcel_stack_v1.recipe.json",
+        "nodeCount": 34,
+        "palette": [
+          "crate_wood",
+          "crate_wood_light",
+          "crate_batten",
+          "barrel_wood",
+          "iron",
+          "canvas_sack",
+          "kraft_parcel",
+          "twine",
+          "label_cream",
+          "stamp_red"
+        ]
+      },
+      "export": {
+        "glb": "public/experimental/parcel_stack_v1.glb",
+        "glbBytes": 1276980,
+        "bakedTextures": [
+          "parcel_stack_v1_albedo.png",
+          "parcel_stack_v1_normal.png",
+          "parcel_stack_v1_roughness.png"
+        ],
+        "collisionGlb": "parcel_stack_v1_collision.glb (Ultima3D output/export/)",
+        "rootTransform": "translation [0,0.05,0] only (pallet at origin, ground-snap lift, no rotation)"
+      },
+      "measuredGlbBounds": {
+        "width": 2.05,
+        "depth": 1.3,
+        "height": 1.64
+      },
+      "footprintTiles": "checklist #10: replaces makeParcels() at the Post Office porch in src/prototype/gardenStage.ts, placed at (39.3, 23.35) yaw -0.25 — nudged east of the procedural spot so the skid clears the porch planter. Measured 2.05 x 1.64 x 1.30 tiles; collision is unchanged (the procedural prop carried none)",
+      "geometry": {
+        "triangles": 5608,
+        "materials": 1,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 8000,
+        "triangles": 5608,
+        "detail": "7 base checks pass; 0 doubles, 0 zero-area faces, 0 non-manifold edges"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0&pull=1.0&focus=39.3,23.1"
+        ],
+        "placement": "buildGardenStage() postalProps.parcelStack, porch spot east of the door",
+        "status": "prototype only; the shipped world still draws its own postal dressing"
+      }
+    },
+    {
+      "id": "post-box-v1",
+      "status": "provisional-prop",
+      "approval": {
+        "technical": "approved",
+        "visual": "REQUIRES BROWSER VERIFICATION — judged in Ultima3D renders and at frontage scale, not on a walk"
+      },
+      "artDirection": "Enamelled pillar post box for the Post Office frontage: tapered enamel shell, domed cap with finial, cream pinstripes, iron letter slot under a hood, cream collection plate, clover door stamp, stone plinth. The enamel red matches the Post Office door surround rather than a modern pillar-box scarlet.",
+      "recipe": {
+        "path": "design/assets/recipes/post_box_v1.recipe.json",
+        "nodeCount": 20,
+        "palette": [
+          "post_box_enamel",
+          "post_box_enamel_dark",
+          "post_box_pinstripe",
+          "post_box_iron",
+          "post_box_plinth"
+        ]
+      },
+      "export": {
+        "glb": "public/experimental/post_box_v1.glb",
+        "glbBytes": 1299920,
+        "bakedTextures": [
+          "post_box_v1_albedo.png",
+          "post_box_v1_normal.png",
+          "post_box_v1_roughness.png"
+        ],
+        "collisionGlb": "post_box_v1_collision.glb (Ultima3D output/export/)",
+        "rootTransform": "translation [0,0.05,0] only (plinth at origin, ground-snap lift, no rotation)"
+      },
+      "measuredGlbBounds": {
+        "width": 0.6,
+        "depth": 0.61,
+        "height": 1.45
+      },
+      "footprintTiles": "frontage paving east of the Post Office steps in src/prototype/gardenStage.ts at (40.35, 24.35) yaw -0.35, slot turned toward the path throat; collision unchanged (prototype has none)",
+      "geometry": {
+        "triangles": 6080,
+        "materials": 1,
+        "primitives": 1,
+        "drawCallsPerInstance": 1,
+        "textures": "one shared 1024px albedo/normal/roughness atlas"
+      },
+      "validation": {
+        "status": "pass",
+        "budget": 8000,
+        "triangles": 6080,
+        "detail": "7 base checks pass; 0 doubles, 0 zero-area faces, 0 non-manifold edges"
+      },
+      "inGameReview": {
+        "params": [
+          "prototype-garden.html?labels=0&pull=1.1&focus=40.2,24.4"
+        ],
+        "placement": "buildGardenStage() postalProps.postBox",
+        "status": "prototype only; the shipped world still draws its own frontage dressing"
+      }
     }
   ],
   "conventions": "design/assets/ultima3d-recipe-conventions.md",

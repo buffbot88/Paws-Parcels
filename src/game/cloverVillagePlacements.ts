@@ -160,7 +160,10 @@ export const SET_PIECES: CloverVillageSetPieceDefinition[] = [
   { texture: CloverVillageTextureKeys.parcels, tileX: 39.3, baseTileY: 23, scale: 0.2501, depthOffset: 0.02 },
   // Courier Square's central flower bed (reference look): a ring of the
   // florist's flower art around the tilemap's X-flower cluster at (36-38, 27-28).
-  { texture: CloverVillageTextureKeys.flowerFront, tileX: 37, baseTileY: 26.4, scale: 0.25 },
+  // North arc of the same closed ring, seated on the bed's own north row. It
+  // used to sit at 26.4, which drew the tall stall sprite across the apron at
+  // (37,24) and hid Pip's legs; the six pieces stay, the ring stays closed.
+  { texture: CloverVillageTextureKeys.flowerFront, tileX: 37, baseTileY: 27.2, scale: 0.25 },
   { texture: CloverVillageTextureKeys.flowerFront, tileX: 35.9, baseTileY: 27.5, scale: 0.25 },
   { texture: CloverVillageTextureKeys.flowerFront, tileX: 38.1, baseTileY: 27.5, scale: 0.25 },
   { texture: CloverVillageTextureKeys.flowerFront, tileX: 37, baseTileY: 28.6, scale: 0.25 },
@@ -195,31 +198,52 @@ export const SET_PIECES: CloverVillageSetPieceDefinition[] = [
   { texture: CloverVillageTextureKeys.clothesline, tileX: 58.8, baseTileY: 49.3, scale: 0.2499, depthOffset: 0.02, flipX: true },
 
   // --- 2. Courier Square (plaza at 37,28 r7.6; spawn 37,31 stays clear) ----
-  { texture: CloverVillageTextureKeys.bench, tileX: 34.6, baseTileY: 27.9, scale: 0.2499 },
+  // West bench: set back on the square's south-west paving so the walk up the
+  // garden's west side stays open (it used to seal row 27 at x33-35).
+  { texture: CloverVillageTextureKeys.bench, tileX: 32.2, baseTileY: 33.6, scale: 0.2499 },
   { texture: CloverVillageTextureKeys.bench, tileX: 40.2, baseTileY: 33.4, scale: 0.2272 },
   { texture: CloverVillageTextureKeys.bench, tileX: 44.6, baseTileY: 48.6, scale: 0.2272 },
   { texture: CloverVillageTextureKeys.bench, tileX: 34.8, baseTileY: 49.6, scale: 0.2272 },
   { texture: CloverVillageTextureKeys.courierBanner, tileX: 30.4, baseTileY: 30.4, scale: 0.2308 },
-  // Mailbox (object-mailbox at 33,30) — new CloverValley mailbox cutout.
-  { texture: CloverVillageTextureKeys.mailbox, tileX: 33.4, baseTileY: 31, scale: 0.2499 },
+  // Mailbox (object-mailbox at 32,23) — new CloverValley mailbox cutout, set on
+  // the Post Office's west shoulder beside the porch. Postal dressing belongs to
+  // the frontage (central composition §7.6), and on the plaza its contact strip
+  // sealed the garden's west lane at row 30, leaving the east lane as the only
+  // way to Pip. Its base line matches the GLB in `cloverVillageGlb.ts`, so the
+  // art the 3D path draws and the tiles that block are the same object.
+  { texture: CloverVillageTextureKeys.mailbox, tileX: 32.3, baseTileY: 22.9, scale: 0.2499 },
   // Quest Board (object-quest-board at 41,30) — decor_9 notice board.
-  { texture: CloverVillageTextureKeys.questBoard, tileX: 41.6, baseTileY: 30.2, scale: 0.34 },
-  // Crafting station (object-crafting-station at 36,24) — a sturdy bench
-  // tucked beside the Post Office counter, reusing authored bench art.
-  { texture: CloverVillageTextureKeys.bench, tileX: 35.4, baseTileY: 24.9, scale: 0.24 },
+  // Quest board: still beside its (41,30) marker, but stepped east and south so
+  // the garden's east approach (x40-41) is not pinched at rows 29-30.
+  { texture: CloverVillageTextureKeys.questBoard, tileX: 42.9, baseTileY: 31.1, scale: 0.34 },
+  // Crafting station (object-crafting-station at 35,23) — a sturdy bench set
+  // against the porch wall beside the counter, reusing authored bench art. Its
+  // base sits on the building line: on the apron it blocked row 24 at x34-36,
+  // cutting the door approach off from both sides. Its marker stands on the
+  // frontage in front of the bench, not on Pip's west approach at (36,24).
+  { texture: CloverVillageTextureKeys.bench, tileX: 35.2, baseTileY: 22.9, scale: 0.24 },
   // Lost-item clutter from the quest-items sheet: Pip's letter opener dropped
   // by the Post Office counter, Moss's polished pebble on the cottage lawns.
   { texture: CloverVillageTextureKeys.questItems, frame: "letterOpener", tileX: 42.9, baseTileY: 22.9, scale: 1.08 },
   { texture: CloverVillageTextureKeys.questItems, frame: "polishedPebble", tileX: 16.2, baseTileY: 48.4, scale: 1.2, flipX: true },
   { texture: CloverVillageTextureKeys.questItemsAlt, tileX: 67.2, baseTileY: 59.6, scale: 0.2501 },
-  { texture: CloverVillageTextureKeys.lampPost, tileX: 30.6, baseTileY: 25.2, scale: 0.2354 },
-  { texture: CloverVillageTextureKeys.lampPost, tileX: 43.4, baseTileY: 25.2, scale: 0.2354 },
-  { texture: CloverVillageTextureKeys.lampPost, tileX: 30.6, baseTileY: 32.4, scale: 0.2354 },
-  { texture: CloverVillageTextureKeys.lampPost, tileX: 43.4, baseTileY: 32.4, scale: 0.2354 },
+  // The square's four lamp cutouts used to stand here (30.6/43.4 by 25.2/32.4).
+  // The approved lantern set is the GLB ring's two bench lanterns plus the porch
+  // pair, so `isReplacedByCloverGlb` already stopped drawing those cutouts — but
+  // their contact strips kept blocking, leaving invisible walls across the plaza's
+  // outer ends (x29-31 and x42-44 on rows 24-25 and 31-32, i.e. straight across
+  // the spawn row and the apron row). They are removed rather than hidden.
+
   { texture: CloverVillageTextureKeys.greenery, tileX: 31.2, baseTileY: 28.6, scale: 0.52 },
   { texture: CloverVillageTextureKeys.greeneryAlt, tileX: 42.8, baseTileY: 28.2, scale: 0.7 },
-  { texture: CloverVillageTextureKeys.stones, tileX: 40.9, baseTileY: 26.2, scale: 0.85, depthOffset: 0.01 },
-  { texture: CloverVillageTextureKeys.stonesAlt, tileX: 32.2, baseTileY: 33.8, scale: 0.8, depthOffset: 0.01 },
+  // Stone scatter moved off the east throat (it used to block x40-41 at rows
+  // 25-26) onto the picnic lawn.
+  { texture: CloverVillageTextureKeys.stones, tileX: 44.9, baseTileY: 36.8, scale: 0.85, depthOffset: 0.01 },
+  // This boulder used to stand 0.2 tiles in front of the south-west bench: it was
+  // authored against the 1.41-tile flat cutout, and the ring's 2.2-tile model now
+  // runs its face straight across the seat. The stone yields to the furniture and
+  // sits on the verge west of the paving edge instead.
+  { texture: CloverVillageTextureKeys.stonesAlt, tileX: 30.3, baseTileY: 34.3, scale: 0.8, depthOffset: 0.01 },
 
   // --- 3. Routes: lantern-lined roads + banner moments ---------------------
   // North road (x37-38, y3-21) + welcome moment at the forest edge.
@@ -330,7 +354,7 @@ export const SET_PIECES: CloverVillageSetPieceDefinition[] = [
   { texture: CloverVillageTextureKeys.greeneryThird, tileX: 41.5, baseTileY: 64.5, scale: 0.8 },
   { texture: CloverVillageTextureKeys.greenery, tileX: 33.5, baseTileY: 66.5, scale: 0.45 },
   { texture: CloverVillageTextureKeys.stones, tileX: 36.2, baseTileY: 21.4, scale: 0.85, depthOffset: 0.01 },
-  { texture: CloverVillageTextureKeys.stonesAlt, tileX: 39.8, baseTileY: 27.4, scale: 0.7, depthOffset: 0.01 },
+  { texture: CloverVillageTextureKeys.stonesAlt, tileX: 36.2, baseTileY: 33.2, scale: 0.7, depthOffset: 0.01 },
   { texture: CloverVillageTextureKeys.stonesThird, tileX: 34.2, baseTileY: 43.5, scale: 0.7, depthOffset: 0.01 },
   { texture: CloverVillageTextureKeys.stones, tileX: 40.2, baseTileY: 55.5, scale: 0.85, depthOffset: 0.01 },
   { texture: CloverVillageTextureKeys.stonesAlt, tileX: 35.8, baseTileY: 64.5, scale: 0.75, depthOffset: 0.01 },

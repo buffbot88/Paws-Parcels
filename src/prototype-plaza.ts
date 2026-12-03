@@ -78,7 +78,7 @@ async function boot(): Promise<void> {
   let bench: THREE.Object3D | null = null;
   let lantern: THREE.Object3D | null = null;
   try {
-    const gltf = await new GLTFLoader().loadAsync("/experimental/village_tree_v3.glb");
+    const gltf = await new GLTFLoader().loadAsync("/experimental/clover_palm_v1.glb");
     villageTree = gltf.scene;
   } catch (error) {
     console.warn("[plaza-prototype] village canopy GLB unavailable", error);

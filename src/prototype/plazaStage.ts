@@ -26,7 +26,7 @@ function tileCentre(x: number, y: number): { x: number; z: number } {
   return { x: x + 0.5, z: y + 0.5 };
 }
 
-function labelSprite(text: string, scale = 1): THREE.Sprite {
+export function labelSprite(text: string, scale = 1): THREE.Sprite {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 96;
@@ -104,20 +104,15 @@ export interface VillageModels {
   readonly lantern: THREE.Object3D | null;
 }
 
-/** The first mesh in a loaded GLB, with its authored root transform applied. */
-function firstMesh(object: THREE.Object3D): THREE.Mesh | null {
-  let found: THREE.Mesh | null = null;
-  object.updateMatrixWorld(true);
-  object.traverse((child) => {
-    if (found === null && (child as THREE.Mesh).isMesh) found = child as THREE.Mesh;
-  });
-  return found;
-}
-
 /**
  * The forest is ~460 authored canopies. One InstancedMesh per distance band
  * keeps the whole tree line at two draw calls; only the near band casts
  * shadows, which is where the player camera can actually see them.
+ */
+/**
+ * One InstancedMesh per model part per distance band: the palm is many parts
+ * (trunk, rings, crownshaft, every frond), and instancing only its first mesh
+ * would drop the rest. Near band casts shadows; the far band does not.
  */
 function addTrees(
   group: THREE.Group,
@@ -125,37 +120,48 @@ function addTrees(
   plan: VillageDressingPlan,
   plazaC: { x: number; z: number },
 ): void {
-  const mesh = firstMesh(tree);
-  if (mesh === null) return;
-  const geometry = mesh.geometry;
-  const material = mesh.material as THREE.Material;
-  const base = mesh.matrixWorld.clone();
+  tree.updateMatrixWorld(true);
+  const parts: Array<{
+    geometry: THREE.BufferGeometry;
+    material: THREE.Material | THREE.Material[];
+    base: THREE.Matrix4;
+  }> = [];
+  tree.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    parts.push({ geometry: mesh.geometry, material: mesh.material, base: mesh.matrixWorld.clone() });
+  });
+  if (parts.length === 0) return;
+
   const near = plan.trees.filter(
     (piece) => Math.hypot(piece.x - plazaC.x, piece.z - plazaC.z) <= 28,
   );
   const far = plan.trees.filter((piece) => !near.includes(piece));
+  const matrix = new THREE.Matrix4();
+  const local = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
 
   const addBand = (pieces: typeof plan.trees, castShadow: boolean): void => {
     if (pieces.length === 0) return;
-    const instanced = new THREE.InstancedMesh(geometry, material, pieces.length);
-    const matrix = new THREE.Matrix4();
-    const local = new THREE.Matrix4();
-    const position = new THREE.Vector3();
-    const rotation = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
-    for (const [index, piece] of pieces.entries()) {
-      position.set(piece.x, 0, piece.z);
-      rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), piece.yaw);
-      scale.setScalar(piece.scale);
-      local.compose(position, rotation, scale);
-      matrix.multiplyMatrices(local, base);
-      instanced.setMatrixAt(index, matrix);
+    for (const part of parts) {
+      const instanced = new THREE.InstancedMesh(part.geometry, part.material, pieces.length);
+      for (const [index, piece] of pieces.entries()) {
+        position.set(piece.x, 0, piece.z);
+        rotation.setFromAxisAngle(up, piece.yaw);
+        scale.setScalar(piece.scale);
+        local.compose(position, rotation, scale);
+        matrix.multiplyMatrices(local, part.base);
+        instanced.setMatrixAt(index, matrix);
+      }
+      instanced.instanceMatrix.needsUpdate = true;
+      instanced.castShadow = castShadow;
+      instanced.receiveShadow = true;
+      instanced.computeBoundingSphere();
+      group.add(instanced);
     }
-    instanced.instanceMatrix.needsUpdate = true;
-    instanced.castShadow = castShadow;
-    instanced.receiveShadow = true;
-    instanced.computeBoundingSphere();
-    group.add(instanced);
   };
 
   addBand(near, true);

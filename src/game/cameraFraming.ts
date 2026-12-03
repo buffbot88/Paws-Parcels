@@ -35,8 +35,18 @@
  * Whether the result *feels* right — how far below centre the courier should sit,
  * and whether the look-ahead reads as anticipation or as lag — is
  * `REQUIRES BROWSER VERIFICATION`. The defaults below are deliberately
- * small: at 960×540 they are ~49 screen px of bias (9% of the viewport) and at
+ * small: at 960×540 they are ~97 screen px of bias (18% of the viewport) and at
  * most ~0.6 tiles of lead.
+ *
+ * The bias was raised from 9% for the Post Office frontage: on the Courier
+ * Square approach the extra ~0.9 tiles of ground north of the courier is the
+ * difference between the porch appearing as you cross the plaza and appearing
+ * only once you are already on the apron. The 3D renderer's vertical span is
+ * 10.2 tiles, so 18% buys a top edge 6.9 tiles ahead while walking (bias plus
+ * the north look-ahead) instead of 6.0 — still well short of the ~9.5 tiles
+ * from spawn to the building's front row, which no sane bias can reach without
+ * dropping the courier to the bottom of the frame. Character scale is
+ * untouched: this is a follow offset, not a zoom.
  */
 
 /** A camera framing rule set. */
@@ -60,7 +70,7 @@ export interface CameraFraming {
  * zones must not have the world shift under them.
  */
 export const CAMERA_FRAMING: CameraFraming = {
-  verticalBias: 0.09,
+  verticalBias: 0.18,
   lookAheadTiles: 0.6,
   lookAheadEasePerSecond: 4.5,
 };

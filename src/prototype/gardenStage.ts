@@ -817,6 +817,7 @@ export function buildGardenStage(
   postOffice: THREE.Object3D | null,
   authoredShops: Partial<Record<ContextBuilding["id"], THREE.Object3D>> = {},
   villageModels: Partial<VillageModels> = {},
+  postalProps: { parcelStack?: THREE.Object3D | null; postBox?: THREE.Object3D | null } = {},
 ): PlazaStage {
   // The dressing layer owns the threshold, so the porch mailbox copy stands down.
   const base = buildPlazaStage(
@@ -896,10 +897,43 @@ export function buildGardenStage(
   crates.position.set(35.35, 0, 23.15);
   crates.rotation.y = 0.4;
   group.add(crates);
-  const parcels = makeParcels(rand);
-  parcels.position.set(38.95, 0, 23.18);
-  parcels.rotation.y = -0.25;
-  group.add(parcels);
+  if (postalProps.parcelStack) {
+    // The authored parcel-stack GLB replaces the procedural cubes and sacks it
+    // was standing in for; it lands on the same porch spot at the same yaw.
+    const stack = postalProps.parcelStack;
+    // Nudged off the procedural spot so the skid clears the porch planter bush.
+    stack.position.set(39.3, 0, 23.35);
+    stack.rotation.y = -0.25;
+    stack.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    group.add(stack);
+  } else {
+    const parcels = makeParcels(rand);
+    parcels.position.set(38.95, 0, 23.18);
+    parcels.rotation.y = -0.25;
+    group.add(parcels);
+  }
+
+  if (postalProps.postBox) {
+    // The enamel pillar box stands on the paving east of the steps, slot turned
+    // toward the path throat so it reads from the walk rather than the wall.
+    // Stood off the parcel stack so the sack does not read as part of it, with
+    // the slot turned to the path throat rather than the shop wall.
+    const box = postalProps.postBox;
+    box.position.set(41.05, 0, 25.15);
+    box.rotation.y = -0.15;
+    box.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    group.add(box);
+  }
 
   // --- Planters: paired at the porch, then stepping down the path -------------
   const planterL = makePlanter(rand, 0.8);

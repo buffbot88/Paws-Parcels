@@ -1,0 +1,461 @@
+{
+  "asset": "post_box_v1",
+  "recipe": {
+    "plinth": {
+      "builder": "cylinder",
+      "radius": 0.3,
+      "depth": 0.1,
+      "vertices": 20,
+      "location": [
+        0,
+        0,
+        0.05
+      ],
+      "material": {
+        "name": "post_box_plinth",
+        "color_srgb": [
+          148,
+          138,
+          124
+        ],
+        "roughness": 0.95
+      }
+    },
+    "body": {
+      "builder": "tapered_cylinder",
+      "r_bottom": 0.245,
+      "r_top": 0.215,
+      "depth": 1.02,
+      "vertices": 20,
+      "location": [
+        0,
+        0,
+        0.61
+      ],
+      "material": {
+        "name": "post_box_enamel",
+        "color_srgb": [
+          170,
+          52,
+          44
+        ],
+        "roughness": 0.42,
+        "metallic": 0.25
+      }
+    },
+    "base_band": {
+      "builder": "torus",
+      "major_radius": 0.248,
+      "minor_radius": 0.022,
+      "location": [
+        0,
+        0,
+        0.16
+      ],
+      "material": {
+        "name": "post_box_enamel_dark",
+        "color_srgb": [
+          112,
+          32,
+          30
+        ],
+        "roughness": 0.5,
+        "metallic": 0.2
+      }
+    },
+    "collar": {
+      "builder": "torus",
+      "major_radius": 0.222,
+      "minor_radius": 0.028,
+      "location": [
+        0,
+        0,
+        1.09
+      ],
+      "material": {
+        "name": "post_box_enamel_dark",
+        "color_srgb": [
+          112,
+          32,
+          30
+        ],
+        "roughness": 0.5,
+        "metallic": 0.2
+      }
+    },
+    "pinstripe": {
+      "builder": "torus",
+      "major_radius": 0.219,
+      "minor_radius": 0.008,
+      "location": [
+        0,
+        0,
+        1
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "cap": {
+      "builder": "lathe",
+      "profile2d": [
+        [
+          0.245,
+          0
+        ],
+        [
+          0.238,
+          0.035
+        ],
+        [
+          0.222,
+          0.075
+        ],
+        [
+          0.19,
+          0.13
+        ],
+        [
+          0.14,
+          0.19
+        ],
+        [
+          0.07,
+          0.235
+        ],
+        [
+          0.02,
+          0.252
+        ]
+      ],
+      "segments": 20,
+      "location": [
+        0,
+        0,
+        1.12
+      ],
+      "material": {
+        "name": "post_box_enamel_dark",
+        "color_srgb": [
+          112,
+          32,
+          30
+        ],
+        "roughness": 0.5,
+        "metallic": 0.2
+      }
+    },
+    "cap_rim": {
+      "builder": "torus",
+      "major_radius": 0.245,
+      "minor_radius": 0.016,
+      "location": [
+        0,
+        0,
+        1.1320000000000001
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "finial": {
+      "builder": "sphere",
+      "radius": 0.052,
+      "segments": 14,
+      "location": [
+        0,
+        0,
+        1.4000000000000001
+      ],
+      "material": {
+        "name": "post_box_enamel_dark",
+        "color_srgb": [
+          112,
+          32,
+          30
+        ],
+        "roughness": 0.5,
+        "metallic": 0.2
+      }
+    },
+    "slot_hood": {
+      "builder": "box",
+      "size": [
+        0.27,
+        0.08,
+        0.032
+      ],
+      "rotation": [
+        -0.14,
+        0,
+        0
+      ],
+      "location": [
+        0,
+        -0.26488235294117646,
+        0.94
+      ],
+      "material": {
+        "name": "post_box_enamel_dark",
+        "color_srgb": [
+          112,
+          32,
+          30
+        ],
+        "roughness": 0.5,
+        "metallic": 0.2
+      }
+    },
+    "slot": {
+      "builder": "box",
+      "size": [
+        0.24,
+        0.022,
+        0.034
+      ],
+      "location": [
+        0,
+        -0.23876470588235296,
+        0.89
+      ],
+      "material": {
+        "name": "post_box_iron",
+        "color_srgb": [
+          58,
+          56,
+          54
+        ],
+        "roughness": 0.45,
+        "metallic": 0.7
+      }
+    },
+    "notice_plate": {
+      "builder": "rounded_box",
+      "size": [
+        0.14,
+        0.02,
+        0.09
+      ],
+      "radius": 0.012,
+      "segments": 2,
+      "location": [
+        0,
+        -0.23958823529411766,
+        0.76
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "door_panel": {
+      "builder": "rounded_box",
+      "size": [
+        0.26,
+        0.024,
+        0.4
+      ],
+      "radius": 0.02,
+      "segments": 2,
+      "location": [
+        0,
+        -0.25276470588235295,
+        0.38
+      ],
+      "material": {
+        "name": "post_box_enamel_dark",
+        "color_srgb": [
+          112,
+          32,
+          30
+        ],
+        "roughness": 0.5,
+        "metallic": 0.2
+      }
+    },
+    "door_clover_leaf_0": {
+      "builder": "sphere",
+      "radius": 0.036,
+      "segments": 10,
+      "location": [
+        0,
+        -0.27376470588235297,
+        0.425
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "door_clover_leaf_1": {
+      "builder": "sphere",
+      "radius": 0.036,
+      "segments": 10,
+      "location": [
+        0.038,
+        -0.27376470588235297,
+        0.388
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "door_clover_leaf_2": {
+      "builder": "sphere",
+      "radius": 0.036,
+      "segments": 10,
+      "location": [
+        0,
+        -0.27376470588235297,
+        0.335
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "door_clover_leaf_3": {
+      "builder": "sphere",
+      "radius": 0.036,
+      "segments": 10,
+      "location": [
+        -0.038,
+        -0.27376470588235297,
+        0.388
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "clover_stem": {
+      "builder": "box",
+      "size": [
+        0.016,
+        0.014,
+        0.05
+      ],
+      "location": [
+        0,
+        -0.26576470588235296,
+        0.33499999999999996
+      ],
+      "material": {
+        "name": "post_box_pinstripe",
+        "color_srgb": [
+          232,
+          220,
+          190
+        ],
+        "roughness": 0.5
+      }
+    },
+    "handle": {
+      "builder": "box",
+      "size": [
+        0.035,
+        0.03,
+        0.07
+      ],
+      "location": [
+        0.105,
+        -0.27176470588235296,
+        0.38
+      ],
+      "material": {
+        "name": "post_box_iron",
+        "color_srgb": [
+          58,
+          56,
+          54
+        ],
+        "roughness": 0.45,
+        "metallic": 0.7
+      }
+    },
+    "hinge_top": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.09
+      ],
+      "location": [
+        -0.115,
+        -0.2600588235294118,
+        0.54
+      ],
+      "material": {
+        "name": "post_box_iron",
+        "color_srgb": [
+          58,
+          56,
+          54
+        ],
+        "roughness": 0.45,
+        "metallic": 0.7
+      }
+    },
+    "hinge_low": {
+      "builder": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.09
+      ],
+      "location": [
+        -0.115,
+        -0.2691764705882353,
+        0.23
+      ],
+      "material": {
+        "name": "post_box_iron",
+        "color_srgb": [
+          58,
+          56,
+          54
+        ],
+        "roughness": 0.45,
+        "metallic": 0.7
+      }
+    }
+  }
+}
