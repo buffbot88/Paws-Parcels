@@ -577,7 +577,8 @@ export async function screenshotTo(
   subdirectory: string,
   name: string,
 ): Promise<string> {
-  const dir = resolve(PROJECT_ROOT, "artifacts", subdirectory);
+  const root = process.env.PAWS_E2E_ARTIFACT_DIR ?? resolve(PROJECT_ROOT, "artifacts");
+  const dir = resolve(root, subdirectory);
   mkdirSync(dir, { recursive: true });
   const path = resolve(dir, name);
   await page.screenshot({ path, fullPage: false });

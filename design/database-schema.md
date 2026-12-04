@@ -249,5 +249,6 @@ characters 1─N audit_economy_events
   committed). `.env.example` documents names only, no values.
 - **Runtime files:** SQLite databases are created outside Git at the configured runtime
   path (the example uses `persist/paws-and-parcels.sqlite`). Never commit production
-  account data or use Git as a live database backup. Restore procedures belong to the
-  deployment environment; `audit_economy_events` is retained per retention policy.
+  account data or use Git as a live database backup. Backup and restore commands,
+  and the requirement to stop the server before a restore, are in [`backups.md`](backups.md).
+  `audit_economy_events` is retained per retention policy.

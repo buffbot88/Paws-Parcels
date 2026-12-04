@@ -163,6 +163,12 @@ export interface GameServerDeps {
   tilesPerSecond?: number;
   /** Override the derived move interval (tests only). */
   minMoveIntervalMs?: number;
+  /** Launch gate. Omitted in tests so synthetic zones stay joinable. */
+  zoneOpen?: (zoneId: string) => boolean;
+  /** Promote a created dungeon run to active when its owner joins. */
+  claimDungeonRun?: (characterId: number, runId: number) => boolean;
+  /** Fail created runs that were never joined. */
+  expireUnjoinedRuns?: () => void;
   /** Min ms between periodic position writes per player (tests only). */
   persistIntervalMs?: number;
 }
@@ -203,6 +209,7 @@ export class GameServer {
   /** Instance zone id → run + when it first became empty (idle cleanup). */
   private instanceIdle = new Map<string, { runId: number; emptySince: number }>();
   private instanceIdleMs: number;
+  private lastUnjoinedSweepAt = 0;
 
   constructor(private deps: GameServerDeps) {
     this.tickMs = deps.tickMs ?? DEFAULT_TICK_MS;
@@ -267,10 +274,29 @@ export class GameServer {
     return counts;
   }
 
-  /**
-   * Admin kick: close every live session bound to the character. Returns the
-   * number of sockets closed; the zone broadcast happens via the close event.
-   */
+  /** Logout: close every live socket for the account and drop those couriers from their zones. */
+  disconnectAccount(accountId: number): number {
+    const characterIds = new Set<number>();
+    let closed = 0;
+    for (const [socket, session] of [...this.sessions]) {
+      if (session.accountId !== accountId) continue;
+      if (session.characterId !== null) characterIds.add(session.characterId);
+      session.authenticated = false;
+      session.characterId = null;
+      session.zoneId = null;
+      this.sessions.delete(socket);
+      socket.close();
+      closed += 1;
+    }
+    for (const characterId of characterIds) {
+      for (const zoneId of this.zones.zoneIds()) {
+        if (this.zones.get(zoneId, characterId) !== null) this.removeFromZone(zoneId, characterId);
+      }
+    }
+    return closed;
+  }
+
+  /** Admin kick: close every live socket for the character and remove them from their zones. */
   disconnectCharacter(characterId: number): number {
     let closed = 0;
     for (const [socket, session] of [...this.sessions]) {
@@ -411,6 +437,10 @@ export class GameServer {
       }
     }
     this.sweepIdleInstances(now);
+    if (now - this.lastUnjoinedSweepAt >= 1000) {
+      this.lastUnjoinedSweepAt = now;
+      this.deps.expireUnjoinedRuns?.();
+    }
   }
 
   /**
@@ -646,6 +676,10 @@ export class GameServer {
       this.sendError(session, "ZONE_NOT_FOUND", `Unknown zone "${zoneId}"`, "join_zone");
       return;
     }
+    if (this.deps.zoneOpen !== undefined && !this.deps.zoneOpen(zoneId)) {
+      this.sendError(session, "ZONE_CLOSED", `Zone "${zoneId}" is closed`, "join_zone");
+      return;
+    }
 
     // Dungeon instances are private: a join is legal only for the run's owner,
     // and the id must be exactly the one bound to their live run. Checked here
@@ -655,6 +689,10 @@ export class GameServer {
       const run = this.deps.getDungeonRun?.(characterId) ?? null;
       if (run === null || run.instanceZoneId !== zoneId) {
         this.sendError(session, "DUNGEON_LOCKED", "That dungeon run is not yours", "join_zone");
+        return;
+      }
+      if (this.deps.claimDungeonRun !== undefined && !this.deps.claimDungeonRun(characterId, instance.runId)) {
+        this.sendError(session, "DUNGEON_NOT_RUNNING", "That dungeon run is no longer open", "join_zone");
         return;
       }
       this.instanceIdle.set(zoneId, { runId: instance.runId, emptySince: 0 });
@@ -682,6 +720,9 @@ export class GameServer {
       if (instance !== null && instance.runId !== null) {
         // Dungeon entry is authorised by the ownership check above, not by a map
         // transition; every run starts at the template's spawn tile.
+        pos = { ...zone.spawn };
+      } else if (this.deps.zoneOpen !== undefined && !this.deps.zoneOpen(origin.zoneId)) {
+        // A courier saved in a closed zone must still be able to reach town.
         pos = { ...zone.spawn };
       } else {
         const current = this.deps.getZoneData(origin.zoneId);

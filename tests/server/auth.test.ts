@@ -65,6 +65,12 @@ vi.mock("../../server/src/models/Account.ts", () => ({
   }),
 }));
 
+vi.mock("../../server/src/auth/sessionRevocation.ts", () => ({
+  isSessionRevoked: () => false,
+  revokeSession: () => {},
+  purgeExpiredRevocations: () => {},
+}));
+
 vi.mock("../../server/src/models/Character.ts", () => ({
   getCharactersByAccountId: vi.fn(),
   toPublicCharacter: (c: Record<string, unknown>) => ({
@@ -689,10 +695,11 @@ describe("meHandler", () => {
 // ===== logoutHandler =====
 
 describe("logoutHandler", () => {
-  it("responds 200 { ok: true } — JWT is stateless, client deletes it from localStorage", async () => {
+  it("returns 401 when no session is presented", async () => {
     const res = makeRes();
     await logoutHandler(makeReq({ method: "POST" }), res);
-    expect(res._status).toBe(200);
+    expect(res._status).toBe(401);
+    expect(res._body).toMatchObject({ error: "UNAUTHORIZED" });
   });
 });
 

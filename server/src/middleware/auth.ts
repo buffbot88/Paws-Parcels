@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extractBearerToken, verifyAccessToken } from "../auth/index.ts";
+import { isSessionRevoked } from "../auth/sessionRevocation.ts";
 import { readSessionCookie } from "../auth/sessionCookie.ts";
 import { getAccountByAshatId, type AccountRow } from "../models/Account.ts";
 import { adminTierForRole, tierSatisfies } from "../models/Admin.ts";
@@ -50,6 +51,10 @@ export async function requireAccount(
   const payload = await verifyAccessToken(token);
   if (payload === null) {
     errorResponse(res, 401, "INVALID_TOKEN", "JWT verification failed");
+    return null;
+  }
+  if (payload.jti === null || isSessionRevoked(payload.jti)) {
+    errorResponse(res, 401, "SESSION_REVOKED", "This session is no longer valid — sign in again");
     return null;
   }
   const account = await getAccountByAshatId(payload.ashatUserId);

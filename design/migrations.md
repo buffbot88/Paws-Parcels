@@ -7,7 +7,7 @@ The repository intentionally contains two distinct historical migrations with a 
 - `005_clover_village_200x200.sql`
 - `005_persistent_courier_state.sql`
 
-Their complete filenames are distinct migration identifiers, so both must remain unchanged. The next migration after `016_item_editor.sql` must use the unique increasing prefix `017`.
+Their complete filenames are distinct migration identifiers, so both must remain unchanged. `017_fix_class_crit_stats.sql` and `018_monster_abilities.sql` are also applied history and must not be renamed or edited. The next migration after `020_revoked_sessions.sql` must use the unique increasing prefix `021`.
 
 ## Checksums
 

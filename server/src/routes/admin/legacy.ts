@@ -612,7 +612,7 @@ export async function adminGrantItemHandler(
     errorResponse(res, 409, "ITEM_ARCHIVED", `"${String(def.name ?? itemKey)}" is archived — restore it in the Item Editor first`);
     return;
   }
-  await grantInventoryItems(characterId, [{ itemKey, quantity }]);
+  await grantInventoryItems(characterId, [{ itemKey, quantity }], `admin_grant:${reason}`);
   writeAuditLog(actor, {
     action: "item_granted",
     category: "economy",

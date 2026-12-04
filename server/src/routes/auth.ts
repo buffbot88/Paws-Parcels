@@ -5,6 +5,8 @@ import {
   generateAccessToken,
   verifyRefreshableToken,
 } from "../auth/index.ts";
+import { disconnectAccountSessions } from "../auth/liveSessions.ts";
+import { isSessionRevoked, revokeSession } from "../auth/sessionRevocation.ts";
 import {
   clearSessionCookie,
   readSessionCookie,
@@ -231,11 +233,11 @@ export async function refreshHandler(
   }
 
   const verified = await verifyRefreshableToken(token);
-  if (verified === null) {
+  if (verified === null || verified.jti === null || isSessionRevoked(verified.jti)) {
     errorResponse(
       res,
       401,
-      "INVALID_TOKEN",
+      verified === null ? "INVALID_TOKEN" : "SESSION_REVOKED",
       "Session token cannot be refreshed — sign in again",
     );
     return;
@@ -279,6 +281,7 @@ export async function refreshHandler(
     verified.sessionStartedAt,
   );
 
+  revokeSession(verified.jti, account.id, verified.expiresAt);
   logger.info("Renewed session token", {
     accountId: account.id,
     ashatUserId: verified.ashatUserId,
@@ -296,15 +299,25 @@ export async function refreshHandler(
 
 /**
  * POST /api/auth/logout
- * JWT is stateless and expires after the configured session TTL — the actual logout
- * is on the client (delete from localStorage). This endpoint exists so
- * the client can call it for symmetry, and so Phase 4 has a place to
- * add a token blacklist or refresh-token revocation.
+ * Revokes the presented session id and closes live sockets for the account.
+ * The client still deletes its copy; a copied token no longer passes verification.
  */
 export async function logoutHandler(
-  _req: IncomingMessage,
+  req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
+  const account = await requireAccount(req, res);
+  if (account === null) return;
+  const token =
+    extractBearerToken(typeof req.headers["authorization"] === "string" ? req.headers["authorization"] : undefined) ??
+    readSessionCookie(req.headers.cookie);
+  if (token !== null) {
+    const verified = await verifyRefreshableToken(token);
+    if (verified?.jti !== null && verified?.jti !== undefined) {
+      revokeSession(verified.jti, account.id, verified.expiresAt);
+    }
+  }
+  disconnectAccountSessions(account.id);
   res.setHeader("Set-Cookie", clearSessionCookie());
   jsonResponse(res, 200, { ok: true });
 }

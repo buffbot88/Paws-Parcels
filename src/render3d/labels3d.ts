@@ -21,6 +21,25 @@ export const TAG_LIFT_TILES = 0.004;
 /** 3D tags draw smaller than their canvas: the 3/4 camera magnifies width, so full-size plates bury the figures. */
 export const TAG_SCALE_3D = 0.6;
 
+/** Existing cue sizes, in source pixels, shared with Pip's stack placement. */
+export const NAME_TAG_MARGIN_PX = 6;
+export const PIP_MARKER_GAP_PX = 4;
+export const PIP_MARKER_BOB_PX = 2;
+export const BADGE_PX = 22;
+
+/** Pip's badge sits above the highest point of the marker's animation. */
+export function pipBadgeHeightTiles(
+  nameBottomTiles: number,
+  namePx: number,
+  markerPx: number,
+  touch: boolean,
+  tilePx: number,
+): number {
+  const topPx = (namePx + markerPx) * TAG_SCALE_3D +
+    (markerPx > 0 ? PIP_MARKER_GAP_PX + PIP_MARKER_BOB_PX : 0);
+  return nameBottomTiles + (topPx + 5 + BADGE_PX * (touch ? 1 : 0.5)) / tilePx;
+}
+
 /** The monster health bar, in the sprite renderer's own pixels. */
 export const MONSTER_HP_BAR = {
   /** Track width, matching `Monster`'s 36px rectangle. */

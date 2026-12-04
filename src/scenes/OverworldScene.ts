@@ -99,6 +99,7 @@ import type { CloverVillageGlb } from "../render3d/cloverVillageGlb.ts";
 import { isReplacedByCloverGlb } from "../game/cloverVillageGlb.ts";
 import type { Object3D } from "three";
 import { entityBillboards } from "../render3d/entityView.ts";
+import { BADGE_PX, NAME_TAG_MARGIN_PX, pipBadgeHeightTiles } from "../render3d/labels3d.ts";
 import { readRendererMode, type RendererMode } from "../render3d/rendererMode.ts";
 
 export interface OverworldSceneData {
@@ -125,7 +126,7 @@ const ATTACK_TARGET_RANGE = 6;
  * and the plaza around it, and it followed the *player* rather than the NPC, so
  * it read as a banner floating in the middle of the world.
  */
-const PROMPT_BADGE_HEIGHT_PX = 22;
+const PROMPT_BADGE_HEIGHT_PX = BADGE_PX;
 /** Clearance between the badge and whatever art is already drawn there. */
 const PROMPT_BADGE_GAP_PX = 6;
 /** Half the widest badge ("Tap" on touch is 40px). */
@@ -730,11 +731,15 @@ export class OverworldScene extends Phaser.Scene {
   private updateNameTags(): void {
     const pointer = this.input.activePointer;
     const hover = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-    const near = (x: number, y: number): boolean =>
-      Math.hypot(x - this.player.x, y - this.player.y) <= NAME_NEAR_PX ||
+    const near = (x: number, y: number, radius = NAME_NEAR_PX): boolean =>
+      Math.hypot(x - this.player.x, y - this.player.y) <= radius ||
       Math.hypot(x - hover.x, y - hover.y) <= NAME_HOVER_PX;
     for (const object of this.children.list) {
-      if (object instanceof NPC) object.showName(object.visible && near(object.x, object.y));
+      if (object instanceof NPC) {
+        // Pip is the first delivery stop, so label him at both plaza approach views.
+        const radius = NAME_NEAR_PX + (object.definition.id === "npc-pip" ? TILE_SIZE : 0);
+        object.showName(object.visible && near(object.x, object.y, radius));
+      }
       else if (object instanceof RemotePlayer || object instanceof Monster) object.showName(near(object.x, object.y));
     }
   }
@@ -1285,6 +1290,19 @@ export class OverworldScene extends Phaser.Scene {
     // Sorted with the world at the target's own Y (the same band its name tag
     // uses) rather than pinned on top of everything: a foreground set piece the
     // NPC is standing behind should hide the badge with them.
+    if (focused.kind === "npc" && focused.npcId === "npc-pip") {
+      const pip = this.visualNpcs.find((npc) => npc.definition.id === focused.npcId);
+      if (pip !== undefined) {
+        const { namePx, markerPx, topY } = pip.pipCueMetrics();
+        const nameBottom = villagerSizing(pip.definition.look?.body ?? null).tiles + NAME_TAG_MARGIN_PX / TILE_SIZE;
+        this.prompt.setPosition(focused.x, promptOffsetAbove(topY, 0));
+        this.badge3d = {
+          x: focused.x / TILE_SIZE,
+          y: pipBadgeHeightTiles(nameBottom, namePx, markerPx, this.sys.game.device.input.touch, TILE_SIZE),
+          z: focused.y / TILE_SIZE,
+        };
+      }
+    }
     this.prompt.setDepth(worldDepth(focused.y, DEPTH_OFFSET.overlay));
     this.prompt.setVisible(true);
     if (moved) this.popPromptIn();

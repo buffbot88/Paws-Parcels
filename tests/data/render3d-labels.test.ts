@@ -12,8 +12,12 @@ import {
   MONSTER_HP_BAR,
   TAG_LIFT_TILES,
   TAG_SCALE_3D,
+  BADGE_PX,
+  PIP_MARKER_BOB_PX,
+  PIP_MARKER_GAP_PX,
   hpBarRects,
   labelRect,
+  pipBadgeHeightTiles,
   type TagAnchor,
 } from "../../src/render3d/labels3d.ts";
 
@@ -43,6 +47,25 @@ describe("3D name tags", () => {
     const longer = labelRect(anchor, 120, 24);
     expect(longer.width).toBeGreaterThan(rect.width);
     expect(longer.height).toBeCloseTo(rect.height, 6);
+  });
+});
+
+describe("Pip's focused badge", () => {
+  it.each([false, true])("clears the top of Pip's marker at peak bob (touch: %s)", (touch) => {
+    const name = labelRect(anchor, 46, 26);
+    const marker = labelRect({
+      ...anchor,
+      tagAboveFeetTiles: name.y + name.height / 2 + (PIP_MARKER_GAP_PX + PIP_MARKER_BOB_PX) / TILE,
+    }, 26, 34);
+    const badgeBottom = pipBadgeHeightTiles(anchor.tagAboveFeetTiles, 26, 34, touch, TILE) -
+      BADGE_PX * (touch ? 1 : 0.5) / TILE;
+    expect(badgeBottom - (marker.y + marker.height / 2)).toBeCloseTo(5 / TILE, 6);
+  });
+
+  it("sits just above the name when no marker is visible", () => {
+    const name = labelRect(anchor, 46, 26);
+    const badgeBottom = pipBadgeHeightTiles(anchor.tagAboveFeetTiles, 26, 0, false, TILE) - BADGE_PX / (2 * TILE);
+    expect(badgeBottom - (name.y + name.height / 2)).toBeCloseTo(5 / TILE, 6);
   });
 });
 

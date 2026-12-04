@@ -14,6 +14,7 @@ import {
 } from "../game/entitySizing.ts";
 import { getSettings } from "../ui/settings.ts";
 import type { NpcQuestMarker } from "../ui/hud/questMarkers.ts";
+import { PIP_MARKER_BOB_PX, PIP_MARKER_GAP_PX } from "../render3d/labels3d.ts";
 
 /** Glyph and colours per quest marker; "stop" is deliberately quieter. */
 const MARKER_STYLE: Record<NpcQuestMarker, { text: string; color: string; stroke: string; fontSize: string; alpha: number }> = {
@@ -94,18 +95,20 @@ export class NPC extends Phaser.Physics.Arcade.Sprite {
       )
       .setDepth(worldDepth(y, DEPTH_OFFSET.contactShadow));
 
+    const pip = definition.id === "npc-pip";
     this.nameTag = scene.add
       .text(x, y + entityNameTagOffsetPx(sizing), definition.name, {
         fontFamily: "Georgia, serif",
-        fontSize: "12px",
+        fontSize: pip ? "16px" : "12px",
+        ...(pip ? { fontStyle: "bold", backgroundColor: "#243829" } : {}),
         color: "#fff8e8",
         padding: { x: 3, y: 2 },
         stroke: "#1d2c20",
         strokeThickness: 4,
       })
       .setOrigin(0.5)
-      .setAlpha(0.88)
-      .setShadow(0, 2, "#172219", 3, true, true)
+      .setAlpha(pip ? 1 : 0.88)
+      .setShadow(0, 2, "#172219", pip ? 0 : 3, !pip, !pip)
       .setDepth(worldDepth(y, DEPTH_OFFSET.overlay));
 
     this.questMarker = scene.add
@@ -136,6 +139,14 @@ export class NPC extends Phaser.Physics.Arcade.Sprite {
     this.nameTag.setVisible(visible);
   }
 
+  /** Visual-only clearance for the interaction badge above Pip's text stack. */
+  pipCueMetrics(): { namePx: number; markerPx: number; topY: number } {
+    const namePx = this.nameTag.height;
+    const markerPx = this.questMarker.visible ? this.questMarker.height : 0;
+    const markerClearance = markerPx > 0 ? PIP_MARKER_GAP_PX + PIP_MARKER_BOB_PX + markerPx : 0;
+    return { namePx, markerPx, topY: this.nameTagY - this.bobY - namePx / 2 - markerClearance };
+  }
+
   setQuestMarker(kind: NpcQuestMarker | null): void {
     if (kind === this.markerKind) return;
     this.markerKind = kind;
@@ -144,11 +155,12 @@ export class NPC extends Phaser.Physics.Arcade.Sprite {
       return;
     }
     const style = MARKER_STYLE[kind];
+    const pip = this.definition.id === "npc-pip";
     this.questMarker
       .setText(style.text)
-      .setFontSize(style.fontSize)
+      .setFontSize(pip ? `${parseInt(style.fontSize, 10) + 4}px` : style.fontSize)
       .setColor(style.color)
-      .setStroke(style.stroke, 4)
+      .setStroke(style.stroke, pip ? 6 : 4)
       .setAlpha(style.alpha)
       .setVisible(true);
   }
@@ -163,8 +175,10 @@ export class NPC extends Phaser.Physics.Arcade.Sprite {
     this.nameTag.setDepth(worldDepth(this.y, DEPTH_OFFSET.overlay));
     this.shadow.setDepth(worldDepth(this.y, DEPTH_OFFSET.contactShadow));
     if (this.markerKind !== null) {
-      this.markerBobY = getSettings().reducedMotion ? 0 : 2 * Math.sin(time / 320);
-      this.questMarker.y = this.nameTag.y - (this.nameTag.height + this.questMarker.height) / 2 - MARKER_GAP_PX - this.markerBobY;
+      const pip = this.definition.id === "npc-pip";
+      this.markerBobY = getSettings().reducedMotion ? 0 : (pip ? PIP_MARKER_BOB_PX : 2) * Math.sin(time / 320);
+      const gap = pip ? PIP_MARKER_GAP_PX : MARKER_GAP_PX;
+      this.questMarker.y = this.nameTag.y - (this.nameTag.height + this.questMarker.height) / 2 - gap - this.markerBobY;
       this.questMarker.setDepth(worldDepth(this.y, DEPTH_OFFSET.overlay));
     }
   }

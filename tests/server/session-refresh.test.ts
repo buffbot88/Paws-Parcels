@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
 import { decodeJwt, SignJWT } from "jose";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -51,6 +52,12 @@ vi.mock("../../server/src/config/index.ts", () => ({
     maxTokensNpc: 160,
     npcTalkMinIntervalMs: 6_000,
   },
+}));
+
+vi.mock("../../server/src/auth/sessionRevocation.ts", () => ({
+  isSessionRevoked: () => false,
+  revokeSession: () => {},
+  purgeExpiredRevocations: () => {},
 }));
 
 vi.mock("../../server/src/models/Account.ts", () => ({
@@ -121,6 +128,7 @@ async function signToken(opts: {
     ...(opts.sessionStartedAt !== undefined ? { sst: opts.sessionStartedAt } : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(randomUUID())
     .setIssuedAt(nowSeconds())
     .setExpirationTime(nowSeconds() + opts.expiresInSeconds)
     .sign(new TextEncoder().encode(JWT_SECRET));

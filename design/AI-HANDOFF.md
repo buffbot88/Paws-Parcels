@@ -45,7 +45,7 @@ The current codebase includes:
 
 These are not claims that the game is finished:
 
-- Dungeons and crafting are planned Phase 6 systems, not an implemented playable loop.
+- Dungeon runs and crafting exist on the server and are covered by tests. They are not a playable client loop: the launch gate refuses Happy Valley and Den instance joins, and the official client does not load those maps.
 - Phase 5 is complete (2026-11-07): inventory, six gear slots, equip/unequip/move with audit events, and parcel-condition wear with navigation-aware routes are implemented and tested. Weather is **descoped** from Phase 5 to the Phase 7 slate — designed only (`design/weather.md`, proposed) and it must not be described as built.
 - Daily/repeatable quests are not implemented (`daily` is ignored), only one quest can be active at a time, and all quest givers live in Clover Village.
 - The local map panel is intentionally conservative: waypoint selection and interactive pan/zoom are not complete. Its unfinished controls are marked as coming soon rather than presented as working.
@@ -90,7 +90,7 @@ Do not replace or casually rewrite:
 - deterministic fallbacks for the optional AI systems;
 - the current Vite/Phaser/Node/SQLite technology choices.
 
-Historical migrations are immutable. The repository currently contains two distinct `005_` migration filenames; both are part of the applied history. New migrations continue with unique increasing prefixes, beginning after `016` with `017`.
+Historical migrations are immutable. The repository contains two distinct `005_` migration filenames; both stay in the applied history. `017_fix_class_crit_stats.sql` and `018_monster_abilities.sql` are applied as well. Later migrations are `019_dungeon_run_created_at.sql` and `020_revoked_sessions.sql`. The next new migration uses the unique prefix `021`.
 
 ## Safe next areas for visual/game-capable iteration
 

@@ -33,7 +33,6 @@ import {
   grantExperience,
   grantInventoryItems,
   grantStamps,
-  getCharacterProfile,
 } from "./models/Character.ts";
 import {
   getQuestState,
@@ -49,17 +48,20 @@ import { getInventoryState, moveInventoryItem, equipItem, unequipItem } from "./
 import { craftRecipe, getCraftingState, upgradeGear } from "./models/Crafting.ts";
 import {
   activeRunForCharacter,
+  beginDungeonEntry,
   completeRun,
-  createRun,
   destroyRun,
   enterRun,
   failRun,
+  failRunsWithoutLivePresence,
+  failUnjoinedRuns,
   getRun,
   instanceZoneIdOf,
 } from "./models/Dungeon.ts";
-import { checkDungeonGate, dungeonTemplateForEntrance } from "./models/DungeonEntrance.ts";
 import { createAdminRuntime } from "./ws/adminRuntime.ts";
 import { setAdminRuntime } from "./routes/admin.ts";
+import { isZoneOpenAtLaunch } from "./ws/launchBoundary.ts";
+import { bindLiveSessionDisconnect } from "./auth/liveSessions.ts";
 
 async function main(): Promise<void> {
 
@@ -176,34 +178,16 @@ async function main(): Promise<void> {
       };
     },
     getZoneData: loadZoneData,
+    zoneOpen: isZoneOpenAtLaunch,
     getDungeonRun: (characterId) => {
       const run = activeRunForCharacter(characterId);
       return run === null ? null : { runId: run.id, instanceZoneId: instanceZoneIdOf(run) };
     },
-    enterDungeon: async (characterId, entranceId) => {
-      const templateKey = dungeonTemplateForEntrance(entranceId);
-      if (templateKey === null) return { ok: false, reason: "DUNGEON_ENTRANCE_UNKNOWN" };
-      const profile = await getCharacterProfile(characterId);
-      if (profile === null) return { ok: false, reason: "CHARACTER_NOT_FOUND" };
-      const gate = checkDungeonGate(Number(profile.character.level), String(profile.character.courierRank));
-      if (gate !== null) return { ok: false, reason: gate };
-      // An unfinished run is resumed rather than duplicated: stepping back out
-      // and in again keeps the same instance until it is completed or swept.
-      let run = activeRunForCharacter(characterId);
-      if (run === null) {
-        const created = createRun(characterId, templateKey);
-        if (!created.ok) return { ok: false, reason: created.reason };
-        run = created.run;
-      }
-      const entered = enterRun(characterId, run.id);
-      if (!entered.ok) return { ok: false, reason: entered.reason };
-      return {
-        ok: true,
-        runId: entered.run.id,
-        instanceZoneId: entered.instanceZoneId,
-        templateKey: entered.run.templateKey,
-      };
+    claimDungeonRun: (characterId, runId) => enterRun(characterId, runId).ok,
+    expireUnjoinedRuns: () => {
+      failUnjoinedRuns();
     },
+    enterDungeon: (characterId, entranceId) => beginDungeonEntry(characterId, entranceId),
     finishDungeonRun: async (runId, killerId, defKey) => {
       // Only the Den's boss closes the run; other kills return null so the
       // server never sends a completion for a sentinel.
@@ -214,7 +198,7 @@ async function main(): Promise<void> {
       if (!completed.ok) return null;
       const stampsGranted = 8;
       const xp = 120;
-      const stamps = grantStamps(killerId, stampsGranted) ?? 0;
+      const stamps = grantStamps(killerId, stampsGranted, `dungeon_boss:${defKey}`) ?? 0;
       const progression = await grantExperience(killerId, xp);
       return { runId, stamps, stampsGranted, xp, progression };
     },
@@ -256,6 +240,11 @@ async function main(): Promise<void> {
     unequipItem,
     monsterBrain,
   });
+
+  bindLiveSessionDisconnect((accountId) => {
+    gameServer.disconnectAccount(accountId);
+  });
+  failRunsWithoutLivePresence();
 
   const router = createRouter({ npcBrain: gameBrain, onlineCount: () => gameServer.onlineCount() });
 

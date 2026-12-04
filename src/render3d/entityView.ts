@@ -22,7 +22,7 @@ import { Player } from "../entities/Player.ts";
 import { RemotePlayer } from "../entities/RemotePlayer.ts";
 import { TILE_SIZE } from "../game/GameConfig.ts";
 import type { EntityBillboard, EntityTag, FigureSource } from "./characters3d.ts";
-import { MONSTER_HP_BAR, TAG_SCALE_3D } from "./labels3d.ts";
+import { MONSTER_HP_BAR, NAME_TAG_MARGIN_PX, PIP_MARKER_GAP_PX, TAG_SCALE_3D } from "./labels3d.ts";
 import { readCastMode, type CastMode } from "./rendererMode.ts";
 import { figureFacingRadians } from "../game/characterFigure.ts";
 import type { AvatarBody, AvatarColors } from "../game/appearance.ts";
@@ -47,9 +47,6 @@ interface TagCarrier {
 
 /** Gap between a name tag's top edge and a quest marker, matching NPC.ts. */
 const MARKER_GAP_PX = 2;
-
-/** Clearance a name tag keeps above the figure's head, as the entities author it. */
-const NAME_TAG_MARGIN_PX = 6;
 
 interface View {
   /** The object carrying the world position: the sprite, or the container. */
@@ -144,7 +141,8 @@ function markerOf(
   const marker = text?.visible === true ? textTag(text) : null;
   if (marker === null || !(object instanceof NPC)) return { marker: null, markerAboveFeetTiles: tagAboveFeetTiles };
   // Both plates rest on their anchor, so the marker's anchor is the name plate's top edge.
-  const abovePx = (tag?.heightPx ?? 0) * TAG_SCALE_3D + MARKER_GAP_PX + object.markerBobY;
+  const gap = object.definition.id === "npc-pip" ? PIP_MARKER_GAP_PX : MARKER_GAP_PX;
+  const abovePx = (tag?.heightPx ?? 0) * TAG_SCALE_3D + gap + object.markerBobY;
   return { marker, markerAboveFeetTiles: tagAboveFeetTiles + abovePx / tilePx };
 }
 

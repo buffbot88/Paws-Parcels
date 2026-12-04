@@ -9,7 +9,7 @@ vi.mock("../../server/src/config/index.ts", () => ({
 }));
 
 import { runMigrations } from "../../server/src/db/migrate.ts";
-import { closeDb } from "../../server/src/db/connection.ts";
+import { closeDb, getDb } from "../../server/src/db/connection.ts";
 import { syncStaticContent } from "../../server/src/content/staticContent.ts";
 import { findOrCreateAccountByAshatId } from "../../server/src/models/Account.ts";
 import { createCharacter } from "../../server/src/models/Character.ts";
@@ -17,11 +17,14 @@ import { getCharacterClasses } from "../../server/src/models/CharacterClass.ts";
 import {
   abandonRun,
   activeRunForCharacter,
+  beginDungeonEntry,
   completeRun,
   createRun,
   destroyRun,
   enterRun,
   failRun,
+  failRunsWithoutLivePresence,
+  failUnjoinedRuns,
   getRun,
 } from "../../server/src/models/Dungeon.ts";
 import { parseInstanceId } from "../../server/src/ws/instanceId.ts";
@@ -174,5 +177,41 @@ describe("dungeon run lifecycle", () => {
     await makeCharacter("dungeon-missing");
     expect(completeRun(999_999)).toMatchObject({ ok: false, reason: "DUNGEON_NOT_FOUND" });
     expect(enterRun(1, 999_999)).toMatchObject({ ok: false, reason: "DUNGEON_NOT_FOUND" });
+  });
+
+  it("does not open a den run while that zone is closed", async () => {
+    const id = await makeCharacter("dungeon-closed");
+    expect(await beginDungeonEntry(id, "object-dungeon-den")).toMatchObject({ ok: false, reason: "ZONE_CLOSED" });
+    expect(activeRunForCharacter(id)).toBeNull();
+  });
+
+  it("fails a created run that was never joined, and leaves a fresh one", async () => {
+    const id = await makeCharacter("dungeon-unjoined");
+    const stale = createRun(id, DUNGEON);
+    expect(stale.ok).toBe(true);
+    if (!stale.ok) return;
+    getDb().prepare("UPDATE dungeon_runs SET created_at = ? WHERE id = ?").run(
+      new Date(Date.now() - 120_000).toISOString(),
+      stale.run.id,
+    );
+    expect(failUnjoinedRuns()).toBe(1);
+    expect(getRun(stale.run.id)?.state).toBe("failed");
+
+    const fresh = createRun(id, DUNGEON);
+    expect(fresh.ok).toBe(true);
+    if (!fresh.ok) return;
+    expect(failUnjoinedRuns()).toBe(0);
+    expect(getRun(fresh.run.id)?.state).toBe("created");
+  });
+
+  it("fails leftover created and active runs at process start", async () => {
+    const id = await makeCharacter("dungeon-boot");
+    const created = createRun(id, DUNGEON);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(enterRun(id, created.run.id).ok).toBe(true);
+    expect(failRunsWithoutLivePresence()).toBe(1);
+    expect(activeRunForCharacter(id)).toBeNull();
+    expect(getRun(created.run.id)?.state).toBe("failed");
   });
 });

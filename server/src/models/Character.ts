@@ -235,45 +235,60 @@ export async function getCharacterProfile(characterId: number): Promise<Characte
   };
 }
 
-/** Store loot in SQLite, merging stacks and allocating the first free slot; returns what was actually stored. */
-export async function grantInventoryItems(characterId: number, items: { itemKey: string; quantity: number }[]): Promise<{ itemKey: string; quantity: number }[]> {
+/**
+ * Store items in one transaction, merging stacks into free slots.
+ * `reason` is the audit ledger label. Returns only what was actually stored.
+ */
+export async function grantInventoryItems(
+  characterId: number,
+  items: { itemKey: string; quantity: number }[],
+  reason = "monster_loot",
+): Promise<{ itemKey: string; quantity: number }[]> {
   const granted: { itemKey: string; quantity: number }[] = [];
   const db = getDb();
   const inventory = db.prepare("SELECT slot_count FROM inventories WHERE character_id = ?").get(characterId) as SqlRow | undefined;
   if (inventory === undefined) return granted;
   const effectiveSlotCount = getEffectiveSlotCount(characterId);
-  // Archived items (admin panel, spec §25–26) are no longer granted.
   const findDef = db.prepare("SELECT id, max_stack FROM item_definitions WHERE key = ? AND is_deleted = 0 LIMIT 1");
   const findStacks = db.prepare("SELECT id, quantity FROM inventory_items WHERE character_id = ? AND item_definition_id = ? AND quantity < ? ORDER BY id ASC");
   const findSlot = db.prepare("SELECT slot FROM inventory_items WHERE character_id = ? AND slot IS NOT NULL");
   const insert = db.prepare("INSERT INTO inventory_items (character_id, item_definition_id, slot, quantity) VALUES (?, ?, ?, ?)");
-  for (const item of items) {
-    const requested = Math.max(1, Math.floor(item.quantity));
-    let remaining = requested;
-    const def = findDef.get(item.itemKey) as SqlRow | undefined;
-    if (def === undefined) continue;
-    const maxStack = Math.max(1, Number(def.max_stack ?? 1));
-    const stacks = findStacks.all(characterId, Number(def.id), maxStack) as SqlRow[];
-    for (const stack of stacks) {
-      if (remaining <= 0) break;
-      const add = Math.min(remaining, maxStack - Number(stack.quantity));
-      if (add <= 0) continue;
-      db.prepare("UPDATE inventory_items SET quantity = quantity + ? WHERE id = ?").run(add, Number(stack.id));
-      auditInventoryEvent(characterId, "item_grant", Number(stack.id), add, "monster_loot");
-      remaining -= add;
+  db.exec("BEGIN");
+  try {
+    let inventoryFull = false;
+    for (const item of items) {
+      if (inventoryFull) break;
+      const requested = Math.max(1, Math.floor(item.quantity));
+      let remaining = requested;
+      const def = findDef.get(item.itemKey) as SqlRow | undefined;
+      if (def === undefined) continue;
+      const maxStack = Math.max(1, Number(def.max_stack ?? 1));
+      const stacks = findStacks.all(characterId, Number(def.id), maxStack) as SqlRow[];
+      for (const stack of stacks) {
+        if (remaining <= 0) break;
+        const add = Math.min(remaining, maxStack - Number(stack.quantity));
+        if (add <= 0) continue;
+        db.prepare("UPDATE inventory_items SET quantity = quantity + ? WHERE id = ?").run(add, Number(stack.id));
+        auditInventoryEvent(characterId, "item_grant", Number(stack.id), add, reason);
+        remaining -= add;
+      }
+      while (remaining > 0) {
+        const used = new Set(findSlot.all(characterId).map((r) => Number((r as SqlRow).slot)));
+        let slot: number | null = null;
+        for (let candidate = 0; candidate < effectiveSlotCount; candidate++) if (!used.has(candidate)) { slot = candidate; break; }
+        if (slot === null) break;
+        const add = Math.min(remaining, maxStack);
+        const inserted = insert.run(characterId, Number(def.id), slot, add);
+        auditInventoryEvent(characterId, "item_grant", Number(inserted.lastInsertRowid), add, reason);
+        remaining -= add;
+      }
+      if (remaining < requested) granted.push({ itemKey: item.itemKey, quantity: requested - remaining });
+      if (remaining > 0) inventoryFull = true;
     }
-    while (remaining > 0) {
-      const used = new Set(findSlot.all(characterId).map((r) => Number((r as SqlRow).slot)));
-      let slot: number | null = null;
-      for (let candidate = 0; candidate < effectiveSlotCount; candidate++) if (!used.has(candidate)) { slot = candidate; break; }
-      if (slot === null) break;
-      const add = Math.min(remaining, maxStack);
-      const inserted = insert.run(characterId, Number(def.id), slot, add);
-      auditInventoryEvent(characterId, "item_grant", Number(inserted.lastInsertRowid), add, "monster_loot");
-      remaining -= add;
-    }
-    if (remaining < requested) granted.push({ itemKey: item.itemKey, quantity: requested - remaining });
-    if (remaining > 0) return granted;
+    db.exec("COMMIT");
+  } catch (err) {
+    try { db.exec("ROLLBACK"); } catch { /* preserve original failure */ }
+    throw err;
   }
   return granted;
 }
@@ -310,15 +325,32 @@ export async function updateCharacterHp(characterId: number, hp: number, maxHp: 
   getDb().prepare("UPDATE characters SET hp = ?, max_hp = ?, updated_at = ? WHERE id = ?").run(hp, maxHp, new Date().toISOString(), characterId);
 }
 
-/** Add Stamps (dungeon completion); returns the new total, or null for an unknown character. */
-export function grantStamps(characterId: number, amount: number): number | null {
+/**
+ * Add Stamps and write one audit row in the same transaction.
+ * Returns the new total, or null for an unknown character.
+ */
+export function grantStamps(characterId: number, amount: number, reason = "stamp_grant"): number | null {
   const db = getDb();
-  const row = db.prepare("SELECT stamps FROM characters WHERE id = ?").get(characterId) as SqlRow | undefined;
-  if (row === undefined) return null;
-  const next = Math.max(0, Number(row.stamps ?? 0) + Math.max(0, Math.round(amount)));
-  db.prepare("UPDATE characters SET stamps = ?, updated_at = ? WHERE id = ?")
-    .run(next, new Date().toISOString(), characterId);
-  return next;
+  const granted = Math.max(0, Math.round(amount));
+  db.exec("BEGIN");
+  try {
+    const row = db.prepare("SELECT stamps FROM characters WHERE id = ?").get(characterId) as SqlRow | undefined;
+    if (row === undefined) {
+      db.exec("ROLLBACK");
+      return null;
+    }
+    const next = Math.max(0, Number(row.stamps ?? 0) + granted);
+    db.prepare("UPDATE characters SET stamps = ?, updated_at = ? WHERE id = ?")
+      .run(next, new Date().toISOString(), characterId);
+    db.prepare(
+      "INSERT INTO audit_economy_events (character_id, event_type, quantity, balance_after, reason) VALUES (?, 'stamp_grant', ?, ?, ?)",
+    ).run(characterId, granted, next, reason);
+    db.exec("COMMIT");
+    return next;
+  } catch (err) {
+    try { db.exec("ROLLBACK"); } catch { /* preserve original failure */ }
+    throw err;
+  }
 }
 
 /** Add XP and return the post-grant progression (same shape deliveries send), or null for an unknown character. */

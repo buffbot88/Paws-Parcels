@@ -1,5 +1,17 @@
+import { randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { auth as authConfig } from "../config/index.ts";
+
+export interface AccessTokenPayload {
+  accountId: number;
+  ashatUserId: string;
+  username: string;
+  role: string;
+  /** Session id. Null on tokens minted before revocation existed. */
+  jti: string | null;
+  /** Unix seconds this token expires. */
+  expiresAt: number;
+}
 
 /** Generate the server-authoritative session JWT (TTL from auth config). */
 export async function generateAccessToken(
@@ -16,45 +28,40 @@ export async function generateAccessToken(
   if (sessionStartedAt !== undefined) claims.sst = sessionStartedAt;
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(randomUUID())
     .setExpirationTime(`${authConfig.accessTokenTtlSeconds}s`)
     .setIssuedAt()
     .sign(new TextEncoder().encode(authConfig.jwtSecret));
 }
 
 /** Verify and decode an access token. Returns null on failure. */
-export async function verifyAccessToken(
-  token: string,
-): Promise<{
-  accountId: number;
-  ashatUserId: string;
-  username: string;
-  role: string;
-} | null> {
+export async function verifyAccessToken(token: string): Promise<AccessTokenPayload | null> {
   try {
     const { payload } = await jwtVerify(
       token,
       new TextEncoder().encode(authConfig.jwtSecret),
     );
-    return {
-      accountId: Number(payload.accountId),
-      ashatUserId: String(payload.ashatUserId ?? ""),
-      username: String(payload.username ?? ""),
-      role: String(payload.role ?? "Member"),
-    };
+    return tokenPayload(payload);
   } catch {
     return null;
   }
 }
 
-export interface RefreshableTokenPayload {
-  accountId: number;
-  ashatUserId: string;
-  username: string;
-  role: string;
+function tokenPayload(payload: JWTPayload): AccessTokenPayload {
+  const expiresAt = Number(payload.exp ?? 0);
+  return {
+    accountId: Number(payload.accountId),
+    ashatUserId: String(payload.ashatUserId ?? ""),
+    username: String(payload.username ?? ""),
+    role: String(payload.role ?? "Member"),
+    jti: typeof payload.jti === "string" && payload.jti !== "" ? payload.jti : null,
+    expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0,
+  };
+}
+
+export interface RefreshableTokenPayload extends AccessTokenPayload {
   /** Unix seconds the session began; renewal never pushes this forward. */
   sessionStartedAt: number;
-  /** Unix seconds this token expires. */
-  expiresAt: number;
 }
 
 /**
@@ -78,10 +85,7 @@ export async function verifyRefreshableToken(
     if (!Number.isFinite(expiresAt) || expiresAt <= 0) return null;
     if (!Number.isFinite(sessionStartedAt) || sessionStartedAt <= 0) return null;
     return {
-      accountId: Number(payload.accountId),
-      ashatUserId: String(payload.ashatUserId ?? ""),
-      username: String(payload.username ?? ""),
-      role: String(payload.role ?? "Member"),
+      ...tokenPayload(payload),
       sessionStartedAt,
       expiresAt,
     };

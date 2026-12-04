@@ -9,7 +9,10 @@
  */
 import zonesJson from "../../../src/data/zones.json" with { type: "json" };
 import { getDb } from "../db/connection.ts";
+import { isZoneOpenAtLaunch } from "../ws/launchBoundary.ts";
 import { formatInstanceId } from "../ws/instanceId.ts";
+import { checkDungeonGate, dungeonTemplateForEntrance } from "./DungeonEntrance.ts";
+import { getCharacterProfile } from "./Character.ts";
 
 type SqlRow = Record<string, unknown>;
 
@@ -64,9 +67,14 @@ export function createRun(characterId: number, templateKey: string): DungeonResu
 
   const inserted = getDb()
     .prepare(
-      "INSERT INTO dungeon_runs (zone_id, owner_character_id, state, run_meta) VALUES (?, ?, 'created', ?)",
+      "INSERT INTO dungeon_runs (zone_id, owner_character_id, state, run_meta, created_at) VALUES (?, ?, 'created', ?, ?)",
     )
-    .run(Number(zoneRow.id), characterId, JSON.stringify({ encountersCleared: [], bossDefeated: false }));
+    .run(
+      Number(zoneRow.id),
+      characterId,
+      JSON.stringify({ encountersCleared: [], bossDefeated: false }),
+      new Date().toISOString(),
+    );
   const run = getRun(Number(inserted.lastInsertRowid));
   if (run === null) return { ok: false, reason: "DUNGEON_NOT_FOUND" };
   return { ok: true, run, instanceZoneId: instanceZoneIdOf(run) };
@@ -124,6 +132,78 @@ export function destroyRun(runId: number): DungeonResult {
   getDb().prepare("UPDATE dungeon_runs SET state = 'destroyed' WHERE id = ?").run(runId);
   const destroyed = getRun(runId) ?? run;
   return { ok: true, run: destroyed, instanceZoneId: instanceZoneIdOf(destroyed) };
+}
+
+/** How long a created run may wait for join_zone before it is failed. */
+export const UNJOINED_RUN_MAX_AGE_MS = 60_000;
+
+/**
+ * Fail created runs that nobody joined in time.
+ * Active runs are left alone; the idle sweeper owns those.
+ */
+export function failUnjoinedRuns(nowMs = Date.now(), maxAgeMs = UNJOINED_RUN_MAX_AGE_MS): number {
+  const cutoff = new Date(nowMs - maxAgeMs).toISOString();
+  const rows = getDb()
+    .prepare("SELECT id FROM dungeon_runs WHERE state = 'created' AND created_at < ?")
+    .all(cutoff) as SqlRow[];
+  let failed = 0;
+  for (const row of rows) {
+    const result = failRun(Number(row.id));
+    if (result.ok && result.run.state === "failed") failed += 1;
+  }
+  return failed;
+}
+
+/**
+ * Fail every created or active run.
+ * Call this at process start: encounter state is memory-only, so a leftover
+ * row would block the courier after a crash.
+ */
+export function failRunsWithoutLivePresence(): number {
+  const rows = getDb()
+    .prepare("SELECT id FROM dungeon_runs WHERE state IN ('created', 'active')")
+    .all() as SqlRow[];
+  let failed = 0;
+  for (const row of rows) {
+    const result = failRun(Number(row.id));
+    if (result.ok && result.run.state === "failed") failed += 1;
+  }
+  return failed;
+}
+
+export interface DungeonEntryStart {
+  ok: boolean;
+  reason?: string;
+  runId?: number;
+  instanceZoneId?: string;
+  templateKey?: string;
+}
+
+/**
+ * Open a dungeon entrance without marking the run active.
+ * The run stays `created` until join_zone claims it. Closed launch zones
+ * never insert a row.
+ */
+export async function beginDungeonEntry(characterId: number, entranceId: string): Promise<DungeonEntryStart> {
+  const templateKey = dungeonTemplateForEntrance(entranceId);
+  if (templateKey === null) return { ok: false, reason: "DUNGEON_ENTRANCE_UNKNOWN" };
+  if (!isZoneOpenAtLaunch(templateKey)) return { ok: false, reason: "ZONE_CLOSED" };
+  const profile = await getCharacterProfile(characterId);
+  if (profile === null) return { ok: false, reason: "CHARACTER_NOT_FOUND" };
+  const gate = checkDungeonGate(Number(profile.character.level), String(profile.character.courierRank));
+  if (gate !== null) return { ok: false, reason: gate };
+  let run = activeRunForCharacter(characterId);
+  if (run === null) {
+    const created = createRun(characterId, templateKey);
+    if (!created.ok) return { ok: false, reason: created.reason };
+    run = created.run;
+  }
+  return {
+    ok: true,
+    runId: run.id,
+    instanceZoneId: instanceZoneIdOf(run),
+    templateKey: run.templateKey,
+  };
 }
 
 /** Abandon whatever run the character still owns; null when there is none. */

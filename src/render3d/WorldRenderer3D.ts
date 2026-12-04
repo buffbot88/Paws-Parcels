@@ -17,6 +17,7 @@ import { Texture3DCache } from "./texture3d.ts";
 import { buildZone3D, type Zone3D, type Zone3DInput } from "./zone3d.ts";
 import { AmbientParticles, zoneAtmosphere } from "./ambient3d.ts";
 import { WorldEffects3D } from "./effects3d.ts";
+import { BADGE_PX } from "./labels3d.ts";
 import { getSettings, onSettingsChange } from "../ui/settings.ts";
 
 /** The void beyond the map when there is no fog to match. */
@@ -45,7 +46,7 @@ export interface World3DFrame {
 /** Badge art, in pixels of its own canvas square. */
 const BADGE_CANVAS_PX = 48;
 /** The badge's size in world units, matching the 2D badge's 22px. */
-const BADGE_SIZE_TILES = 22 / TILE_SIZE;
+const BADGE_SIZE_TILES = BADGE_PX / TILE_SIZE;
 
 /** Draw the "E" keycap the 2D badge draws, as a texture. */
 function createBadgeTexture(label: string): THREE.Texture {
