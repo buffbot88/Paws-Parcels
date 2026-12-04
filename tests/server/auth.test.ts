@@ -67,6 +67,12 @@ vi.mock("../../server/src/models/Account.ts", () => ({
 
 vi.mock("../../server/src/auth/sessionRevocation.ts", () => ({
   isSessionRevoked: () => false,
+  isSessionFamilyRevoked: () => false,
+  isLogoutDisconnectComplete: () => false,
+  recordLogoutDisconnectComplete: () => {},
+  claimSessionRefresh: () => true,
+  recordSessionIssued: () => {},
+  revokeSessionFamily: () => {},
   revokeSession: () => {},
   purgeExpiredRevocations: () => {},
 }));

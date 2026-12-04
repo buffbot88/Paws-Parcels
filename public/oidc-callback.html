@@ -156,6 +156,12 @@
             try {
               localStorage.setItem("paws.auth.token", result.body.token);
               localStorage.setItem(
+                "paws.auth.sessionGeneration",
+                window.crypto && typeof window.crypto.randomUUID === "function"
+                  ? window.crypto.randomUUID()
+                  : String(Date.now()) + "-" + String(Math.random()) + "-" + String(Math.random()),
+              );
+              localStorage.setItem(
                 "paws.auth.account",
                 JSON.stringify(result.body.account),
               );
@@ -163,6 +169,10 @@
                 "paws.auth.characters",
                 JSON.stringify(result.body.characters),
               );
+              sessionStorage.removeItem("paws.auth.token");
+              sessionStorage.removeItem("paws.auth.account");
+              sessionStorage.removeItem("paws.auth.characters");
+              sessionStorage.removeItem("paws.auth.sessionGeneration");
               sessionStorage.removeItem("paws.oidc.state");
               sessionStorage.removeItem("paws.oidc.verifier");
             } catch (err) {

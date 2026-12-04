@@ -1,4 +1,5 @@
 /** Typed admin API client shared by all panel screens. */
+import { markAuthSessionChanged, readAuthToken } from "../ui/LoginOverlay.ts";
 
 export interface ApiError extends Error {
   code: string;
@@ -10,17 +11,7 @@ const ACCOUNT_KEY = "paws.auth.account";
 
 /** Read the game client's stored session JWT (same keys the game writes). */
 function readStoredToken(): string | null {
-  try {
-    const raw = window.localStorage.getItem(TOKEN_KEY);
-    if (raw !== null) {
-      const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed === "string") return parsed;
-    }
-    const raw2 = window.localStorage.getItem(TOKEN_KEY);
-    return raw2;
-  } catch {
-    return null;
-  }
+  return readAuthToken();
 }
 
 /** The signed-in account cached by the game client (role lives here). */
@@ -50,11 +41,14 @@ export function readCachedAccount(): CachedAccount | null {
 
 /** Sign out locally (clears the shared game session storage). */
 export function clearSession(): void {
-  try {
-    window.localStorage.removeItem(TOKEN_KEY);
-    window.localStorage.removeItem(ACCOUNT_KEY);
-  } catch {
-    // storage unavailable — nothing to clear
+  markAuthSessionChanged();
+  for (const storage of ["localStorage", "sessionStorage"] as const) {
+    try {
+      window[storage].removeItem(TOKEN_KEY);
+      window[storage].removeItem(ACCOUNT_KEY);
+    } catch {
+      // storage unavailable — nothing to clear
+    }
   }
 }
 

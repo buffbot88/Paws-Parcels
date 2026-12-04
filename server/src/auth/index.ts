@@ -9,6 +9,10 @@ export interface AccessTokenPayload {
   role: string;
   /** Session id. Null on tokens minted before revocation existed. */
   jti: string | null;
+  /** Stable id of this login and its refresh descendants; null on malformed tokens. */
+  sessionId: string | null;
+  /** True only for families whose issuance history is tracked from their start. */
+  sessionHistoryComplete: boolean;
   /** Unix seconds this token expires. */
   expiresAt: number;
 }
@@ -23,12 +27,17 @@ export async function generateAccessToken(
   },
   /** Unix seconds the session began; carried across renewals (never reset). */
   sessionStartedAt?: number,
+  /** Stable login id carried across rotations; absent for a fresh login. */
+  sessionId?: string,
+  /** Old tokens without history tracking must remain marked incomplete. */
+  sessionHistoryComplete = true,
 ): Promise<string> {
-  const claims: JWTPayload = { ...payload };
+  const jti = randomUUID();
+  const claims: JWTPayload = { ...payload, sid: sessionId ?? jti, shc: sessionHistoryComplete };
   if (sessionStartedAt !== undefined) claims.sst = sessionStartedAt;
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
-    .setJti(randomUUID())
+    .setJti(jti)
     .setExpirationTime(`${authConfig.accessTokenTtlSeconds}s`)
     .setIssuedAt()
     .sign(new TextEncoder().encode(authConfig.jwtSecret));
@@ -55,6 +64,11 @@ function tokenPayload(payload: JWTPayload): AccessTokenPayload {
     username: String(payload.username ?? ""),
     role: String(payload.role ?? "Member"),
     jti: typeof payload.jti === "string" && payload.jti !== "" ? payload.jti : null,
+    // Existing sessions minted before sid was added form a family on first refresh.
+    sessionId: typeof payload.sid === "string" && payload.sid !== ""
+      ? payload.sid
+      : typeof payload.jti === "string" && payload.jti !== "" ? payload.jti : null,
+    sessionHistoryComplete: payload.shc === true,
     expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0,
   };
 }

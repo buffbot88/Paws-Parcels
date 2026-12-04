@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { decodeJwt } from "jose";
 import { server as serverConfig, auth as authConfig, oidc as oidcConfig } from "../config/index.ts";
 import {
   extractBearerToken,
@@ -6,7 +7,16 @@ import {
   verifyRefreshableToken,
 } from "../auth/index.ts";
 import { disconnectAccountSessions } from "../auth/liveSessions.ts";
-import { isSessionRevoked, revokeSession } from "../auth/sessionRevocation.ts";
+import {
+  claimSessionRefresh,
+  isSessionFamilyRevoked,
+  isSessionRevoked,
+  isLogoutDisconnectComplete,
+  recordLogoutDisconnectComplete,
+  recordSessionIssued,
+  revokeSession,
+  revokeSessionFamily,
+} from "../auth/sessionRevocation.ts";
 import {
   clearSessionCookie,
   readSessionCookie,
@@ -30,6 +40,16 @@ import {
 } from "../middleware/auth.ts";
 import { errorResponse, jsonResponse } from "../middleware/index.ts";
 import { logger } from "../middleware/logger.ts";
+
+/** Persist a locally signed fresh login before returning it to the browser. */
+function recordNewLogin(token: string, accountId: number): void {
+  const claims = decodeJwt(token);
+  if (typeof claims.sid !== "string" || claims.sid === "" || claims.shc !== true ||
+      typeof claims.exp !== "number" || !Number.isFinite(claims.exp)) {
+    throw new Error("new session token has invalid expiry history claims");
+  }
+  recordSessionIssued(claims.sid, accountId, claims.exp);
+}
 
 /**
  * GET /api/auth/login-url?state=...&code_challenge=...
@@ -175,6 +195,7 @@ export async function oidcCallbackHandler(
     role: account.role ?? identity.role,
   });
 
+  recordNewLogin(token, account.id);
   logger.info("Issued JWT after OIDC callback", {
     accountId: account.id,
     ashatUserId: identity.sub,
@@ -233,7 +254,8 @@ export async function refreshHandler(
   }
 
   const verified = await verifyRefreshableToken(token);
-  if (verified === null || verified.jti === null || isSessionRevoked(verified.jti)) {
+  if (verified === null || verified.jti === null || verified.sessionId === null ||
+      isSessionRevoked(verified.jti) || isSessionFamilyRevoked(verified.sessionId)) {
     errorResponse(
       res,
       401,
@@ -256,7 +278,7 @@ export async function refreshHandler(
   }
 
   const account = await getAccountByAshatId(verified.ashatUserId);
-  if (account === null) {
+  if (account === null || account.id !== verified.accountId) {
     errorResponse(res, 401, "ACCOUNT_GONE", "Linked Ashat account no longer exists");
     return;
   }
@@ -271,6 +293,9 @@ export async function refreshHandler(
     return;
   }
 
+  // Complete fallible asynchronous reads and signing before claiming the old
+  // token; no other request can interleave between the claim and the response.
+  const characters = await getCharactersByAccountId(account.id);
   const fresh = await generateAccessToken(
     {
       accountId: account.id,
@@ -279,15 +304,25 @@ export async function refreshHandler(
       role: account.role ?? verified.role,
     },
     verified.sessionStartedAt,
+    verified.sessionId,
+    verified.sessionHistoryComplete,
   );
+  const candidateExpiry = decodeJwt(fresh).exp;
+  if (typeof candidateExpiry !== "number" || !Number.isFinite(candidateExpiry)) {
+    throw new Error("fresh session token has invalid expiry");
+  }
 
-  revokeSession(verified.jti, account.id, verified.expiresAt);
+  if (!claimSessionRefresh(
+    verified.jti, verified.sessionId, account.id, verified.ashatUserId,
+    verified.expiresAt, verified.sessionStartedAt, candidateExpiry, verified.sessionHistoryComplete,
+  )) {
+    errorResponse(res, 401, "SESSION_REVOKED", "Session token cannot be refreshed — sign in again");
+    return;
+  }
   logger.info("Renewed session token", {
     accountId: account.id,
     ashatUserId: verified.ashatUserId,
   });
-
-  const characters = await getCharactersByAccountId(account.id);
   res.setHeader("Set-Cookie", sessionCookie(fresh));
   jsonResponse(res, 200, {
     token: fresh,
@@ -306,18 +341,37 @@ export async function logoutHandler(
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  const account = await requireAccount(req, res);
-  if (account === null) return;
   const token =
     extractBearerToken(typeof req.headers["authorization"] === "string" ? req.headers["authorization"] : undefined) ??
     readSessionCookie(req.headers.cookie);
-  if (token !== null) {
-    const verified = await verifyRefreshableToken(token);
-    if (verified?.jti !== null && verified?.jti !== undefined) {
-      revokeSession(verified.jti, account.id, verified.expiresAt);
-    }
+  if (token === null) {
+    errorResponse(res, 401, "UNAUTHORIZED", "Session cookie or Bearer token required");
+    return;
   }
-  disconnectAccountSessions(account.id);
+  // A signed token within refresh grace may already have rotated while logout
+  // was in flight. Accept it for logout only, to retire its login's successor.
+  const verified = await verifyRefreshableToken(token);
+  if (verified === null) {
+    errorResponse(res, 401, "INVALID_TOKEN", "JWT verification failed");
+    return;
+  }
+  if (verified.jti === null || verified.sessionId === null) {
+    errorResponse(res, 401, "SESSION_REVOKED", "This session is no longer valid — sign in again");
+    return;
+  }
+  const account = await getAccountByAshatId(verified.ashatUserId);
+  if (account === null || account.id !== verified.accountId) {
+    errorResponse(res, 401, "ACCOUNT_GONE", "Linked Ashat account no longer exists");
+    return;
+  }
+  // A blocked account may still revoke its own signed session; this grants no
+  // access to any ordinary authenticated operation.
+  revokeSessionFamily(verified.sessionId, account.id, verified.expiresAt, verified.sessionHistoryComplete);
+  revokeSession(verified.jti, account.id, verified.expiresAt);
+  if (!isLogoutDisconnectComplete(verified.sessionId)) {
+    disconnectAccountSessions(account.id);
+    recordLogoutDisconnectComplete(verified.sessionId, account.id);
+  }
   res.setHeader("Set-Cookie", clearSessionCookie());
   jsonResponse(res, 200, { ok: true });
 }
@@ -357,6 +411,7 @@ export async function devLoginHandler(
     role: account.role ?? identity.role,
   });
 
+  recordNewLogin(token, account.id);
   logger.info("Issued JWT via dev-login harness", {
     accountId: account.id,
     ashatUserId: identity.sub,

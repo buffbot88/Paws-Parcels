@@ -33,6 +33,7 @@ import {
 import { CREATURE_SIZING } from "../game/entitySizing.ts";
 import { activeWorldEffects, damageNumberStyle } from "../render3d/worldEffectsHandle.ts";
 import { getSettings } from "../ui/settings.ts";
+import { readAuthToken } from "../ui/LoginOverlay.ts";
 import { classResourceFromId } from "../game/classStats.ts";
 import { PlayerStatusCard } from "../ui/PlayerStatusCard.ts";
 import { LevelUpBanner } from "../ui/LevelUpBanner.ts";
@@ -56,17 +57,9 @@ export function lootToastText(items: { itemKey: string; quantity: number }[]): s
   return names.length === 0 ? "" : `Received ${names.join(", ")}`;
 }
 
-/** Read the persistent server-issued JWT (lifetime per server config; legacy tab-session fallback). */
+/** Use the same cross-tab session authority as HTTP authentication. */
 function readToken(): string | null {
-  try {
-    return window.localStorage.getItem("paws.auth.token") ?? window.sessionStorage.getItem("paws.auth.token");
-  } catch {
-    try {
-      return window.sessionStorage.getItem("paws.auth.token");
-    } catch {
-      return null;
-    }
-  }
+  return readAuthToken();
 }
 
 /** Pick the character to play — the player's stored choice, else the first. */

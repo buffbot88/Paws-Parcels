@@ -54,6 +54,7 @@ vi.mock("../../server/src/models/Character.ts", () => ({
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { generateAccessToken } from "../../server/src/auth/index.ts";
+import { closeDb, getDb } from "../../server/src/db/connection.ts";
 import { getAccountByAshatId } from "../../server/src/models/Account.ts";
 import { getCharacterById } from "../../server/src/models/Character.ts";
 import { wsTokenHandler } from "../../server/src/routes/ws-token.ts";
@@ -149,11 +150,13 @@ function makeRes(): MockResponse {
 beforeEach(() => {
   vi.clearAllMocks();
   resetWsTokenStore();
+  getDb().exec("CREATE TABLE revoked_sessions (jti TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at TEXT NOT NULL)");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
   resetWsTokenStore();
+  await closeDb();
 });
 
 // ===== token store =====

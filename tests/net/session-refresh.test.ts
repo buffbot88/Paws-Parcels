@@ -29,12 +29,14 @@ const ACCOUNT = {
   ashat_user_id: "u-abc",
 };
 
-function stubWindow(local: Storage): void {
+function stubWindow(local: Storage, session = makeStorage()): void {
   vi.stubGlobal("window", {
     localStorage: local,
-    sessionStorage: makeStorage(),
+    sessionStorage: session,
     location: { href: "http://localhost/game", origin: "http://localhost" },
+    addEventListener: () => {},
   });
+  vi.stubGlobal("document", { getElementById: () => null, addEventListener: () => {}, visibilityState: "visible" });
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -133,6 +135,50 @@ describe("refreshSessionToken", () => {
     await expect(refreshSessionToken()).rejects.toThrow("offline");
   });
 
+  it.each([null, "different-login"])("does not restore a stale refresh after the stored token becomes %s", async (replacement) => {
+    const local = makeStorage({ "paws.auth.token": "old-token" });
+    stubWindow(local);
+    let release!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { release = resolve; });
+    vi.stubGlobal("fetch", vi.fn(() => pending));
+    const { refreshSessionToken } = await import("../../src/net/sessionRefresh.ts");
+    const request = refreshSessionToken();
+    if (replacement === null) local.removeItem("paws.auth.token");
+    else local.setItem("paws.auth.token", replacement);
+    release(jsonResponse({ token: "stale-successor", account: ACCOUNT, characters: [] }));
+    await expect(request).resolves.toBe(false);
+    expect(local.getItem("paws.auth.token")).toBe(replacement);
+  });
+
+  it("rejects a stale refresh even when a new generation reuses the same token string", async () => {
+    const local = makeStorage({ "paws.auth.token": "old-token", "paws.auth.sessionGeneration": "first" });
+    stubWindow(local);
+    let release!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { release = resolve; })));
+    const { refreshSessionToken } = await import("../../src/net/sessionRefresh.ts");
+    const request = refreshSessionToken();
+    local.setItem("paws.auth.sessionGeneration", "second");
+    release(jsonResponse({ token: "stale-successor", account: ACCOUNT, characters: [] }));
+    await expect(request).resolves.toBe(false);
+    expect(local.getItem("paws.auth.token")).toBe("old-token");
+  });
+
+  it("does not resurrect legacy tab storage after another tab signs out", async () => {
+    const local = makeStorage({ "paws.auth.token": "old-token" });
+    const session = makeStorage({ "paws.auth.token": "old-token" });
+    stubWindow(local, session);
+    let release!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { release = resolve; })));
+    const { refreshSessionToken } = await import("../../src/net/sessionRefresh.ts");
+    const request = refreshSessionToken();
+    // The shared marker represents logout from the other tab.
+    local.setItem("paws.auth.sessionGeneration", "signed-out-generation");
+    local.removeItem("paws.auth.token");
+    release(jsonResponse({ token: "stale-successor", account: ACCOUNT, characters: [] }));
+    await expect(request).resolves.toBe(false);
+    expect(local.getItem("paws.auth.token")).toBeNull();
+  });
+
   it("does nothing when signed out", async () => {
     stubWindow(makeStorage());
     const fetchMock = vi.fn();
@@ -144,7 +190,87 @@ describe("refreshSessionToken", () => {
   });
 });
 
+describe("stale session validation", () => {
+  it.each([200, 401])("does not overwrite or log out a replacement login after stale /me status %s", async (status) => {
+    const local = makeStorage({ "paws.auth.token": "old-token" });
+    stubWindow(local);
+    let release!: (response: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { release = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { LoginOverlay } = await import("../../src/ui/LoginOverlay.ts");
+    const pending = new LoginOverlay().checkExistingSession();
+    local.setItem("paws.auth.sessionGeneration", "replacement-generation");
+    local.setItem("paws.auth.token", "replacement-token");
+    release(jsonResponse({ account: ACCOUNT, characters: [] }, status));
+    await expect(pending).resolves.toBeNull();
+    expect(local.getItem("paws.auth.token")).toBe("replacement-token");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("admin authentication", () => {
+  it("sends the raw shared bearer token rather than relying on a possibly stale cookie", async () => {
+    const local = makeStorage({ "paws.auth.token": "header.payload.signature" });
+    stubWindow(local);
+    const fetchMock = vi.fn(async () => jsonResponse({ tier: "admin" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { api } = await import("../../src/admin/api.ts");
+    await api.get("/api/admin/tier");
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer header.payload.signature");
+  });
+});
+
+describe("logout", () => {
+  it("marks admin local sign-out so old tab credentials cannot resurrect", async () => {
+    const local = makeStorage({ "paws.auth.token": "current-token" });
+    const session = makeStorage({ "paws.auth.token": "legacy-token" });
+    stubWindow(local, session);
+    const { clearSession } = await import("../../src/admin/api.ts");
+    const { readAuthToken } = await import("../../src/ui/LoginOverlay.ts");
+    clearSession();
+    expect(readAuthToken()).toBeNull();
+    expect(local.getItem("paws.auth.sessionGeneration")).not.toBeNull();
+  });
+
+  it("sends the stored bearer token before clearing local credentials", async () => {
+    const local = makeStorage({ "paws.auth.token": "the-current-token" });
+    stubWindow(local);
+    const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { clearAuthStorage } = await import("../../src/ui/LoginOverlay.ts");
+    clearAuthStorage();
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/auth/logout");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer the-current-token");
+    expect(local.getItem("paws.auth.token")).toBeNull();
+  });
+});
+
 describe("scheduling", () => {
+  it("reschedules a losing refresh when another tab has stored a newer token", async () => {
+    vi.useFakeTimers();
+    const oldToken = jwt({ exp: Math.floor(Date.now() / 1000) + 120 });
+    const local = makeStorage({ "paws.auth.token": oldToken });
+    stubWindow(local);
+    let release!: (response: Response) => void;
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { release = resolve; }))
+      .mockImplementation(() => Promise.resolve(jsonResponse({ error: "REJECTED" }, 401)));
+    vi.stubGlobal("fetch", fetchMock);
+    const mod = await import("../../src/net/sessionRefresh.ts");
+    mod.startSessionRefresh();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const successor = jwt({ exp: Math.floor(Date.now() / 1000) + 600 });
+    local.setItem("paws.auth.token", successor);
+    release(jsonResponse({ error: "SESSION_REVOKED" }, 401));
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(301_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    mod.stopSessionRefresh();
+  });
+
   it("renews automatically without reloading, and stops on sign-out teardown", async () => {
     vi.useFakeTimers();
     const token = jwt({ exp: Math.floor(Date.now() / 1000) + 120 });

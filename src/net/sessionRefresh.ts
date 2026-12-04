@@ -9,8 +9,9 @@
  */
 import { apiPath } from "../config.ts";
 import {
+  captureAuthSession,
   readAuthToken,
-  storeAuthToken,
+  storeAuthTokenIfCurrent,
   type AccountPublic,
   type CharacterListItem,
 } from "../ui/LoginOverlay.ts";
@@ -60,8 +61,9 @@ export function nextRefreshDelayMs(token: string, now: number): number {
  * can back off instead of hammering a server that is asleep or offline.
  */
 export async function refreshSessionToken(): Promise<boolean> {
-  const token = readAuthToken();
-  if (token === null) return false;
+  const snapshot = captureAuthSession();
+  if (snapshot === null) return false;
+  const token = snapshot.token;
   const res = await fetch(apiPath("/api/auth/refresh"), {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
@@ -78,8 +80,9 @@ export async function refreshSessionToken(): Promise<boolean> {
   if (typeof body.token !== "string" || body.token === "" || body.account === undefined) {
     throw new Error("Session refresh returned no token");
   }
-  storeAuthToken(body.token, body.account, body.characters ?? []);
-  return true;
+  // Logout, a new login, or another tab may have replaced the session while
+  // this request was in flight. Never restore or overwrite that newer state.
+  return storeAuthTokenIfCurrent(snapshot, body.token, body.account, body.characters ?? []);
 }
 
 function cancelTimer(): void {
@@ -108,7 +111,15 @@ async function run(): Promise<void> {
   }
   try {
     const renewed = await refreshSessionToken();
-    if (!renewed) return; // session rejected; the live socket is unaffected
+    if (!renewed) {
+      // A competing tab may have rotated the token while this request lost.
+      const replacement = readAuthToken();
+      if (replacement !== null && replacement !== token) {
+        retryIndex = 0;
+        schedule(nextRefreshDelayMs(replacement, Date.now()));
+      }
+      return;
+    }
     retryIndex = 0;
     const fresh = readAuthToken();
     if (fresh !== null) schedule(nextRefreshDelayMs(fresh, Date.now()));
@@ -143,6 +154,10 @@ function installWakeListeners(): void {
     if (document.visibilityState === "visible") refreshIfDue();
   });
   window.addEventListener("online", () => refreshIfDue());
+  window.addEventListener("storage", (event: StorageEvent) => {
+    // Also wake a losing tab if the winning response arrives after its 401.
+    if (event.key === "paws.auth.token" && event.newValue !== null) refreshIfDue();
+  });
 }
 
 /** Start renewing the stored session (idempotent; safe after a re-boot). */

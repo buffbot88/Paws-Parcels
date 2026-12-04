@@ -77,6 +77,7 @@ vi.mock("../../server/src/models/CharacterClass.ts", () => ({
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { generateAccessToken } from "../../server/src/auth/index.ts";
+import { closeDb, getDb } from "../../server/src/db/connection.ts";
 import { getAccountByAshatId } from "../../server/src/models/Account.ts";
 import {
   createCharacter,
@@ -196,10 +197,12 @@ async function authedReq(): Promise<{ authHeader: string }> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getDb().exec("CREATE TABLE revoked_sessions (jti TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at TEXT NOT NULL)");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
+  await closeDb();
 });
 
 // ===== GET /api/characters =====

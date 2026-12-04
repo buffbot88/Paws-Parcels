@@ -49,6 +49,7 @@ vi.mock("../../server/src/models/Account.ts", () => ({
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { generateAccessToken } from "../../server/src/auth/index.ts";
+import { closeDb, getDb } from "../../server/src/db/connection.ts";
 import { getAccountByAshatId } from "../../server/src/models/Account.ts";
 import {
   createNpcTalkHandler,
@@ -177,10 +178,12 @@ let NOW = 1_000;
 beforeEach(() => {
   NOW = 1_000;
   vi.clearAllMocks();
+  getDb().exec("CREATE TABLE revoked_sessions (jti TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at TEXT NOT NULL)");
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
+  await closeDb();
 });
 
 async function authedReq(): Promise<{ authHeader: string }> {

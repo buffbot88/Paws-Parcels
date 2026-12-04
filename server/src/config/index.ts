@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { MAX_SESSION_REFRESH_GRACE_SECONDS } from "../auth/sessionLimits.ts";
 
 /**
  * Unified server config loader. Config comes from `server_config.json` at the
@@ -188,9 +189,9 @@ export function validateAndNormalize(raw: unknown): {
     errors,
     "auth.sessionRefreshGraceSeconds",
   );
-  if (sessionRefreshGraceSeconds < 0 || sessionRefreshGraceSeconds > 604_800) {
+  if (sessionRefreshGraceSeconds < 0 || sessionRefreshGraceSeconds > MAX_SESSION_REFRESH_GRACE_SECONDS) {
     errors.push(
-      `auth.sessionRefreshGraceSeconds must be 0-604800 (got ${sessionRefreshGraceSeconds}).`,
+      `auth.sessionRefreshGraceSeconds must be 0-${MAX_SESSION_REFRESH_GRACE_SECONDS} (got ${sessionRefreshGraceSeconds}).`,
     );
   }
   const absoluteSessionTtlSeconds = num(

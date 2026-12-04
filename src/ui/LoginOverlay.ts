@@ -13,6 +13,13 @@ import { apiPath } from "../config.ts";
 const TOKEN_KEY = "paws.auth.token";
 const ACCOUNT_KEY = "paws.auth.account";
 const CHARACTERS_KEY = "paws.auth.characters";
+const GENERATION_KEY = "paws.auth.sessionGeneration";
+
+/** Generation is a uniqueness marker, not a secret or an authentication token. */
+function newSessionGeneration(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  return `${Date.now()}-${Math.random()}-${Math.random()}`;
+}
 
 /** Persistent auth storage survives page refreshes for the server JWT TTL. */
 function persistentStore(): Storage | null {
@@ -63,10 +70,15 @@ export interface AuthFinishDetail {
 /** Read a persistent auth value, falling back to an older tab-scoped value. */
 function readAuthValue(key: string): string | null {
   try {
-    const persistent = persistentStore()?.getItem(key);
+    const storage = persistentStore();
+    const persistent = storage?.getItem(key);
     if (persistent !== null && persistent !== undefined) return persistent;
+    // Once a shared session or sign-out generation exists, old per-tab data
+    // must never resurrect it after another tab removes the persistent token.
+    if (storage?.getItem(GENERATION_KEY) !== null && storage?.getItem(GENERATION_KEY) !== undefined) return null;
+    if (storage?.getItem(TOKEN_KEY) !== null && storage?.getItem(TOKEN_KEY) !== undefined) return null;
   } catch {
-    // Try the tab-scoped fallback below.
+    // Persistent storage is unavailable; try the tab-scoped fallback below.
   }
   try {
     return tabStore()?.getItem(key) ?? null;
@@ -81,11 +93,13 @@ function migrateLegacyAuth(): void {
   const legacy = tabStore();
   if (persistent === null || legacy === null) return;
   try {
-    if (persistent.getItem(TOKEN_KEY) !== null || legacy.getItem(TOKEN_KEY) === null) return;
+    if (persistent.getItem(TOKEN_KEY) !== null || persistent.getItem(GENERATION_KEY) !== null || legacy.getItem(TOKEN_KEY) === null) return;
     for (const key of [TOKEN_KEY, ACCOUNT_KEY, CHARACTERS_KEY]) {
       const value = legacy.getItem(key);
       if (value !== null) persistent.setItem(key, value);
     }
+    persistent.setItem(GENERATION_KEY, newSessionGeneration());
+    for (const key of [TOKEN_KEY, ACCOUNT_KEY, CHARACTERS_KEY]) legacy.removeItem(key);
   } catch {
     // Storage may be unavailable or quota-limited; the tab session can continue.
   }
@@ -102,6 +116,30 @@ export function readAuthToken(): string | null {
   return readToken();
 }
 
+/** Snapshot the token and login generation before an asynchronous auth request. */
+export interface AuthSessionSnapshot { token: string; generation: string | null }
+
+export function captureAuthSession(): AuthSessionSnapshot | null {
+  const token = readAuthToken();
+  if (token === null) return null;
+  let generation: string | null = null;
+  try {
+    const persistent = persistentStore();
+    const persistentToken = persistent?.getItem(TOKEN_KEY);
+    generation = persistentToken !== null && persistentToken !== undefined
+      ? persistent?.getItem(GENERATION_KEY) ?? null
+      : tabStore()?.getItem(GENERATION_KEY) ?? null;
+  } catch {
+    try { generation = tabStore()?.getItem(GENERATION_KEY) ?? null; } catch { /* unavailable */ }
+  }
+  return { token, generation };
+}
+
+export function isCurrentAuthSession(snapshot: AuthSessionSnapshot): boolean {
+  const current = captureAuthSession();
+  return current !== null && current.token === snapshot.token && current.generation === snapshot.generation;
+}
+
 /** Admin is the only role allowed to use in-game developer tools. */
 export function hasAdminDevAccess(): boolean {
   try {
@@ -114,21 +152,23 @@ export function hasAdminDevAccess(): boolean {
   }
 }
 
-export function storeAuthToken(
-  token: string,
-  account: AccountPublic,
-  characters: CharacterListItem[],
-): void {
+function writeAuthValues(token: string, account: AccountPublic, characters: CharacterListItem[], generation: string | null): void {
   try {
     const storage = persistentStore() ?? tabStore();
     storage?.setItem(TOKEN_KEY, token);
+    if (generation !== null) storage?.setItem(GENERATION_KEY, generation);
     storage?.setItem(ACCOUNT_KEY, JSON.stringify(account));
     storage?.setItem(CHARACTERS_KEY, JSON.stringify(characters));
+    if (storage === persistentStore()) {
+      const legacy = tabStore();
+      for (const key of [TOKEN_KEY, ACCOUNT_KEY, CHARACTERS_KEY, GENERATION_KEY]) legacy?.removeItem(key);
+    }
   } catch {
     // If persistent storage is blocked, the tab-scoped session can continue.
     try {
       const fallback = tabStore();
       fallback?.setItem(TOKEN_KEY, token);
+      if (generation !== null) fallback?.setItem(GENERATION_KEY, generation);
       fallback?.setItem(ACCOUNT_KEY, JSON.stringify(account));
       fallback?.setItem(CHARACTERS_KEY, JSON.stringify(characters));
     } catch {
@@ -137,9 +177,40 @@ export function storeAuthToken(
   }
 }
 
+/** A new sign-in changes the generation even if an older request is pending. */
+export function storeAuthToken(token: string, account: AccountPublic, characters: CharacterListItem[]): void {
+  writeAuthValues(token, account, characters, newSessionGeneration());
+}
+
+/** Apply an asynchronous result only if the originating session is still current. */
+export function storeAuthTokenIfCurrent(
+  snapshot: AuthSessionSnapshot, token: string, account: AccountPublic, characters: CharacterListItem[],
+): boolean {
+  if (!isCurrentAuthSession(snapshot)) return false;
+  writeAuthValues(token, account, characters, snapshot.generation);
+  return true;
+}
+
+/** Mark a sign-out or replacement before clearing any shared credentials. */
+export function markAuthSessionChanged(): void {
+  const generation = newSessionGeneration();
+  for (const storage of [persistentStore(), tabStore()]) {
+    try { storage?.setItem(GENERATION_KEY, generation); } catch { /* storage unavailable */ }
+  }
+}
+
 /** Drop the persistent auth and any legacy tab-scoped credentials. */
 export function clearAuthStorage(): void {
-  void fetch(apiPath("/api/auth/logout"), { method: "POST", credentials: "include" });
+  // Capture the actual tab session before clearing storage: the browser cookie
+  // may already have been replaced by an in-flight refresh response.
+  const token = readAuthToken();
+  void fetch(apiPath("/api/auth/logout"), {
+    method: "POST",
+    credentials: "include",
+    ...(token !== null ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+  }).catch(() => { /* Local logout remains best effort while offline. */ });
+  // The generation stays after deletion to block legacy-tab resurrection.
+  markAuthSessionChanged();
   for (const storage of [persistentStore(), tabStore()]) {
     try {
       storage?.removeItem(TOKEN_KEY);
@@ -344,8 +415,9 @@ export class LoginOverlay {
    */
   public async checkExistingSession(): Promise<AuthFinishDetail | null> {
     this.ensureMounted();
-    const token = readToken();
-    if (token === null || token.length === 0) {
+    const snapshot = captureAuthSession();
+    const token = snapshot?.token ?? null;
+    if (snapshot === null || token === null || token.length === 0) {
       this.lastCheckOutcome = "none";
       return null;
     }
@@ -359,12 +431,13 @@ export class LoginOverlay {
           account: AccountPublic;
           characters: CharacterListItem[];
         };
-        storeAuthToken(token, body.account, body.characters);
+        if (!storeAuthTokenIfCurrent(snapshot, token, body.account, body.characters)) return null;
         this.lastCheckOutcome = "ok";
         this.clearAutoResumeFlag();
         return { ...body, token };
       }
       if (res.status === 401) {
+        if (!isCurrentAuthSession(snapshot)) return null;
         // JWT invalid/expired. Remember whether this browser had a signed-in
         // account before clearing: an expired session for a known courier can
         // be restored by ASHAT Hub's own session, no sign-in card needed.
