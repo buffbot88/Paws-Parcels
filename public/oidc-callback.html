@@ -95,9 +95,11 @@
         var state = params.get("state") || "";
         var storedState = "";
         var verifier = "";
+        var attemptGeneration = "";
         try {
           storedState = sessionStorage.getItem("paws.oidc.state") || "";
           verifier = sessionStorage.getItem("paws.oidc.verifier") || "";
+          attemptGeneration = sessionStorage.getItem("paws.oidc.generation") || "";
         } catch (err) {
           // Storage blocked — report the error path below.
         }
@@ -120,75 +122,88 @@
           return;
         }
 
-        // Load the game server URL from client-config.txt (same file the
-        // main app reads). Falls back to same-origin if the file is missing.
-        fetch("./client-config.txt", { cache: "no-store" })
-          .then(function (res) { return res.ok ? res.json() : {}; })
-          .catch(function () { return {}; })
-          .then(function (cfg) {
-            var API_BASE = (cfg && typeof cfg.gameServerUrl === "string")
-              ? cfg.gameServerUrl
-              : "";
-
-            return fetch(API_BASE + "/api/auth/oidc/callback", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({ code: code, state: state, code_verifier: verifier }),
-            });
-          })
-          .then(function (res) {
-            return res.json().then(function (body) {
-              return { ok: res.ok, status: res.status, body: body };
-            });
-          })
-          .then(function (result) {
-            if (!result.ok || !result.body || typeof result.body.token !== "string") {
-              fail(
-                result.body && result.body.message ? result.body.message : "server error",
-                "The post office couldn't finish signing you in.",
-              );
+        // All cooperating game tabs use the same lock name. An old callback
+        // without an attempt generation must restart sign-in rather than issue
+        // a cookie after another tab signed out or chose another account.
+        if (!navigator.locks || typeof navigator.locks.request !== "function") {
+          fail("locks unavailable", "This browser cannot coordinate secure sign-in across tabs.");
+          return;
+        }
+        var waitController = new AbortController();
+        var waitTimer = setTimeout(function () { waitController.abort(); }, 15000);
+        navigator.locks.request("paws.auth.session.v1", { mode: "exclusive", signal: waitController.signal }, async function () {
+          clearTimeout(waitTimer);
+          try {
+            var probe = "paws.auth.probe." + Date.now() + "." + Math.random();
+            localStorage.setItem(probe, "1");
+            if (localStorage.getItem(probe) !== "1") throw new Error("storage unavailable");
+            localStorage.removeItem(probe);
+            if (!attemptGeneration || localStorage.getItem("paws.auth.sessionGeneration") !== attemptGeneration) {
+              fail("superseded", "This sign-in was superseded. Please start sign-in again.");
               return;
             }
-            // Store the JWT + account in this tab, then drop the PKCE secrets.
-            // Never redirect without credentials: storage-blocked browsers
-            // would otherwise loop back to the login screen indefinitely.
-            try {
-              localStorage.setItem("paws.auth.token", result.body.token);
-              localStorage.setItem(
-                "paws.auth.sessionGeneration",
-                window.crypto && typeof window.crypto.randomUUID === "function"
-                  ? window.crypto.randomUUID()
-                  : String(Date.now()) + "-" + String(Math.random()) + "-" + String(Math.random()),
-              );
-              localStorage.setItem(
-                "paws.auth.account",
-                JSON.stringify(result.body.account),
-              );
-              localStorage.setItem(
-                "paws.auth.characters",
-                JSON.stringify(result.body.characters),
-              );
-              sessionStorage.removeItem("paws.auth.token");
-              sessionStorage.removeItem("paws.auth.account");
-              sessionStorage.removeItem("paws.auth.characters");
-              sessionStorage.removeItem("paws.auth.sessionGeneration");
-              sessionStorage.removeItem("paws.oidc.state");
-              sessionStorage.removeItem("paws.oidc.verifier");
-            } catch (err) {
-              fail("storage blocked", "This browser blocked tab storage, so sign-in cannot continue.");
-              return;
-            }
-            title.textContent = "Welcome back, courier!";
-            detail.textContent = "Handing you your parcel bag…";
-            // Return to the explicit game route. The public landing page stays
-            // at `/`; bootAfterAuth validates the stored JWT and boots the game
-            // or shows the login/maintenance screen.
-            window.location.replace(new URL("/game", window.location.origin).href);
-          })
-          .catch(function () {
-            fail("network error", "The post office is unreachable right now.");
+          } catch (err) {
+            fail("storage unavailable", "This browser blocks the shared storage needed for secure sign-in.");
+            return;
+          }
+          var cfg = await fetch("./client-config.txt", { cache: "no-store", signal: AbortSignal.timeout(15000) })
+            .then(function (res) { return res.ok ? res.json() : {}; })
+            .catch(function () { return {}; });
+          var apiBase = cfg && typeof cfg.gameServerUrl === "string" ? cfg.gameServerUrl : "";
+          var res = await fetch(apiBase + "/api/auth/oidc/callback", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            credentials: "include", signal: AbortSignal.timeout(15000),
+            body: JSON.stringify({ code: code, state: state, code_verifier: verifier }),
           });
+          var body = await res.json();
+          if (!res.ok || !body || typeof body.token !== "string" || !body.token || !body.account || !Array.isArray(body.characters)) {
+            fail("invalid sign-in response", "Sign-in could not be confirmed. The browser cookie or server session may still be valid.");
+            return;
+          }
+          // A lock timeout in another tab can still clear local credentials.
+          // Do not resurrect them if it superseded this in-flight response.
+          if (localStorage.getItem("paws.auth.sessionGeneration") !== attemptGeneration) {
+            await fetch(apiBase + "/api/auth/logout", {
+              method: "POST", credentials: "include", signal: AbortSignal.timeout(15000),
+              headers: { Authorization: "Bearer " + body.token },
+            }).catch(function () {});
+            fail("superseded", "This sign-in was superseded. Server sign-out may be unconfirmed.");
+            return;
+          }
+          var keys = ["paws.auth.token", "paws.auth.account", "paws.auth.characters", "paws.auth.sessionGeneration"];
+          var previous = {};
+          try {
+            keys.forEach(function (key) { previous[key] = localStorage.getItem(key); });
+            localStorage.setItem("paws.auth.account", JSON.stringify(body.account));
+            localStorage.setItem("paws.auth.characters", JSON.stringify(body.characters));
+            // The attempt generation was established when sign-in began;
+            // retaining it lets queued sign-out target this in-flight login.
+            localStorage.setItem("paws.auth.sessionGeneration", attemptGeneration);
+            localStorage.setItem("paws.auth.token", body.token);
+            keys.forEach(function (key) { sessionStorage.removeItem(key); });
+            sessionStorage.removeItem("paws.oidc.state");
+            sessionStorage.removeItem("paws.oidc.verifier");
+            sessionStorage.removeItem("paws.oidc.generation");
+          } catch (err) {
+            try {
+              keys.forEach(function (key) {
+                if (previous[key] == null) localStorage.removeItem(key);
+                else localStorage.setItem(key, previous[key]);
+              });
+            } catch (rollbackError) { try { localStorage.removeItem("paws.auth.token"); } catch (ignored) {} }
+            await fetch(apiBase + "/api/auth/logout", {
+              method: "POST", credentials: "include", signal: AbortSignal.timeout(15000),
+              headers: { Authorization: "Bearer " + body.token },
+            }).catch(function () {});
+            fail("storage blocked", "Sign-in could not be saved. Server sign-out may be unconfirmed.");
+            return;
+          }
+          title.textContent = "Welcome back, courier!";
+          detail.textContent = "Handing you your parcel bag…";
+          window.location.replace(new URL("/game", window.location.origin).href);
+        }).catch(function () {
+          fail("coordination or network failure", "Sign-in could not be confirmed. The browser cookie or server session may still be valid; please try again.");
+        }).finally(function () { clearTimeout(waitTimer); });
       })();
     </script>
   </body>

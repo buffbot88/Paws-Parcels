@@ -1,7 +1,7 @@
 /** Admin Control Panel entry: auth gate, shell, and routes. */
 
 import "./styles/admin.css";
-import { api, readCachedAccount, clearSession, type TierInfo } from "./api.ts";
+import { api, readCachedAccount, type TierInfo } from "./api.ts";
 import { AdminShell } from "./shell.ts";
 import { HashRouter } from "./router.ts";
 import { el, toast } from "./ui.ts";
@@ -29,7 +29,6 @@ function renderAccessDenied(container: HTMLElement, message: string): void {
           type: "button",
           class: "admin-btn admin-btn--primary",
           onclick: () => {
-            clearSession();
             window.location.href = "/";
           },
         },

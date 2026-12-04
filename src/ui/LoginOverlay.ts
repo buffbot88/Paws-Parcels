@@ -9,11 +9,13 @@
  */
 import { SELECTED_CHARACTER_KEY } from "../net/bootTarget.ts";
 import { apiPath } from "../config.ts";
+import { AuthCoordinationUnavailable, withAuthSessionLock } from "../net/authCoordination.ts";
 
 const TOKEN_KEY = "paws.auth.token";
 const ACCOUNT_KEY = "paws.auth.account";
 const CHARACTERS_KEY = "paws.auth.characters";
 const GENERATION_KEY = "paws.auth.sessionGeneration";
+const AUTO_TRANSITION_KEY = "paws.auth.autoTransition";
 
 /** Generation is a uniqueness marker, not a secret or an authentication token. */
 function newSessionGeneration(): string {
@@ -40,6 +42,7 @@ function tabStore(): Storage | null {
 }
 const OIDC_STATE_KEY = "paws.oidc.state";
 const OIDC_VERIFIER_KEY = "paws.oidc.verifier";
+const OIDC_GENERATION_KEY = "paws.oidc.generation";
 /** One-shot per-tab guard so a silent Hub re-auth can never loop back here. */
 const OIDC_AUTO_RESUME_KEY = "paws.oidc.autoResume";
 
@@ -87,28 +90,10 @@ function readAuthValue(key: string): string | null {
   }
 }
 
-/** Promote a legacy tab session into the persistent auth session (JWT TTL per server config). */
-function migrateLegacyAuth(): void {
-  const persistent = persistentStore();
-  const legacy = tabStore();
-  if (persistent === null || legacy === null) return;
-  try {
-    if (persistent.getItem(TOKEN_KEY) !== null || persistent.getItem(GENERATION_KEY) !== null || legacy.getItem(TOKEN_KEY) === null) return;
-    for (const key of [TOKEN_KEY, ACCOUNT_KEY, CHARACTERS_KEY]) {
-      const value = legacy.getItem(key);
-      if (value !== null) persistent.setItem(key, value);
-    }
-    persistent.setItem(GENERATION_KEY, newSessionGeneration());
-    for (const key of [TOKEN_KEY, ACCOUNT_KEY, CHARACTERS_KEY]) legacy.removeItem(key);
-  } catch {
-    // Storage may be unavailable or quota-limited; the tab session can continue.
-  }
-}
-
+// Reading is side-effect-free: a legacy tab token is promoted only by a
+// successful coordinated validation or refresh, never by an arbitrary API read.
 function readToken(): string | null {
-  const token = readAuthValue(TOKEN_KEY);
-  if (token !== null) migrateLegacyAuth();
-  return token;
+  return readAuthValue(TOKEN_KEY);
 }
 
 /** Read the stored session JWT (null when signed out) — for API calls. */
@@ -152,34 +137,39 @@ export function hasAdminDevAccess(): boolean {
   }
 }
 
-function writeAuthValues(token: string, account: AccountPublic, characters: CharacterListItem[], generation: string | null): void {
+function writeAuthValues(token: string, account: AccountPublic, characters: CharacterListItem[], generation: string): boolean {
+  const storage = persistentStore();
+  if (storage === null) return false;
+  const keys = [TOKEN_KEY, ACCOUNT_KEY, CHARACTERS_KEY, GENERATION_KEY];
+  const previous = new Map<string, string | null>();
   try {
-    const storage = persistentStore() ?? tabStore();
-    storage?.setItem(TOKEN_KEY, token);
-    if (generation !== null) storage?.setItem(GENERATION_KEY, generation);
-    storage?.setItem(ACCOUNT_KEY, JSON.stringify(account));
-    storage?.setItem(CHARACTERS_KEY, JSON.stringify(characters));
-    if (storage === persistentStore()) {
-      const legacy = tabStore();
-      for (const key of [TOKEN_KEY, ACCOUNT_KEY, CHARACTERS_KEY, GENERATION_KEY]) legacy?.removeItem(key);
-    }
+    for (const key of keys) previous.set(key, storage.getItem(key));
+    // All cooperating writers hold the same lock. Write the credential last.
+    storage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    storage.setItem(CHARACTERS_KEY, JSON.stringify(characters));
+    storage.setItem(GENERATION_KEY, generation);
+    storage.setItem(TOKEN_KEY, token);
+    const legacy = tabStore();
+    for (const key of keys) legacy?.removeItem(key);
+    return true;
   } catch {
-    // If persistent storage is blocked, the tab-scoped session can continue.
+    // Best-effort rollback; do not report a successful session if any write failed.
     try {
-      const fallback = tabStore();
-      fallback?.setItem(TOKEN_KEY, token);
-      if (generation !== null) fallback?.setItem(GENERATION_KEY, generation);
-      fallback?.setItem(ACCOUNT_KEY, JSON.stringify(account));
-      fallback?.setItem(CHARACTERS_KEY, JSON.stringify(characters));
+      for (const key of keys) {
+        const old = previous.get(key);
+        if (old === null || old === undefined) storage.removeItem(key);
+        else storage.setItem(key, old);
+      }
     } catch {
-      // The callback will report the sign-in failure when storage is unavailable.
+      try { storage.removeItem(TOKEN_KEY); } catch { /* local state cannot be guaranteed */ }
     }
+    return false;
   }
 }
 
 /** A new sign-in changes the generation even if an older request is pending. */
-export function storeAuthToken(token: string, account: AccountPublic, characters: CharacterListItem[]): void {
-  writeAuthValues(token, account, characters, newSessionGeneration());
+export function storeAuthToken(token: string, account: AccountPublic, characters: CharacterListItem[]): boolean {
+  return writeAuthValues(token, account, characters, newSessionGeneration());
 }
 
 /** Apply an asynchronous result only if the originating session is still current. */
@@ -187,40 +177,105 @@ export function storeAuthTokenIfCurrent(
   snapshot: AuthSessionSnapshot, token: string, account: AccountPublic, characters: CharacterListItem[],
 ): boolean {
   if (!isCurrentAuthSession(snapshot)) return false;
-  writeAuthValues(token, account, characters, snapshot.generation);
-  return true;
+  const storage = persistentStore();
+  if (storage === null) return false;
+  const generation = snapshot.generation ?? newSessionGeneration();
+  try {
+    const previous = storage.getItem(GENERATION_KEY);
+    if (previous !== generation) {
+      storage.setItem(AUTO_TRANSITION_KEY, JSON.stringify({ from: previous, to: generation }));
+    }
+  } catch { return false; }
+  return writeAuthValues(token, account, characters, generation);
 }
 
 /** Mark a sign-out or replacement before clearing any shared credentials. */
-export function markAuthSessionChanged(): void {
+export function markAuthSessionChanged(automatic = false): boolean {
   const generation = newSessionGeneration();
-  for (const storage of [persistentStore(), tabStore()]) {
-    try { storage?.setItem(GENERATION_KEY, generation); } catch { /* storage unavailable */ }
-  }
+  let sharedMarked = false;
+  try {
+    const shared = persistentStore();
+    if (shared !== null) {
+      if (automatic) {
+        shared.setItem(AUTO_TRANSITION_KEY, JSON.stringify({ from: shared.getItem(GENERATION_KEY), to: generation }));
+      }
+      shared.setItem(GENERATION_KEY, generation);
+      sharedMarked = shared.getItem(GENERATION_KEY) === generation;
+    }
+  } catch { /* reported to caller */ }
+  try { tabStore()?.setItem(GENERATION_KEY, generation); } catch { /* tab storage unavailable */ }
+  return sharedMarked;
 }
 
-/** Drop the persistent auth and any legacy tab-scoped credentials. */
-export function clearAuthStorage(): void {
-  // Capture the actual tab session before clearing storage: the browser cookie
-  // may already have been replaced by an in-flight refresh response.
-  const token = readAuthToken();
-  void fetch(apiPath("/api/auth/logout"), {
-    method: "POST",
-    credentials: "include",
-    ...(token !== null ? { headers: { Authorization: `Bearer ${token}` } } : {}),
-  }).catch(() => { /* Local logout remains best effort while offline. */ });
-  // The generation stays after deletion to block legacy-tab resurrection.
-  markAuthSessionChanged();
+/** Clear local state only; caller must hold the lock except on an explicit failure path. */
+function clearLocalAuthStorage(automatic = false): boolean {
+  let cleared = markAuthSessionChanged(automatic);
   for (const storage of [persistentStore(), tabStore()]) {
     try {
       storage?.removeItem(TOKEN_KEY);
       storage?.removeItem(ACCOUNT_KEY);
       storage?.removeItem(CHARACTERS_KEY);
       storage?.removeItem(SELECTED_CHARACTER_KEY);
-    } catch {
-      // best effort
-    }
+    } catch { cleared = false; }
   }
+  return cleared;
+}
+
+export type LogoutResult = "confirmed" | "unconfirmed" | "local_failed" | "coordination_failed" | "superseded";
+
+/** Await server acknowledgement before navigation, but clear locally even on failure. */
+export async function clearAuthStorage(): Promise<LogoutResult> {
+  let requestedGeneration: string | null;
+  try { requestedGeneration = persistentStore()?.getItem(GENERATION_KEY) ?? null; }
+  catch { return "coordination_failed"; }
+  try {
+    return await withAuthSessionLock(async () => {
+      // A later login or completed sign-out supersedes this request. Refresh
+      // and completion of an already-started login retain the same generation.
+      const storage = persistentStore();
+      const currentGeneration = storage?.getItem(GENERATION_KEY) ?? null;
+      if (currentGeneration !== requestedGeneration) {
+        let automaticTransition = false;
+        try {
+          const raw = storage?.getItem(AUTO_TRANSITION_KEY);
+          const transition = raw ? JSON.parse(raw) as { from?: unknown; to?: unknown } : null;
+          automaticTransition = transition?.from === requestedGeneration && transition.to === currentGeneration;
+        } catch { /* a malformed record cannot authorize a different session */ }
+        if (!automaticTransition) return "superseded";
+      }
+      const current = captureAuthSession();
+      let confirmed = false;
+      try {
+        const res = await fetch(apiPath("/api/auth/logout"), {
+          method: "POST", credentials: "include", signal: AbortSignal.timeout(15_000),
+          ...(current !== null ? { headers: { Authorization: `Bearer ${current.token}` } } : {}),
+        });
+        confirmed = res.ok;
+      } catch { /* local sign-out still proceeds; caller shows a warning */ }
+      const cleared = clearLocalAuthStorage();
+      return !cleared ? "local_failed" : confirmed ? "confirmed" : "unconfirmed";
+    });
+  } catch {
+    // Never mutate shared auth state without the lock: an in-flight login can
+    // otherwise write credentials back after this clear.
+    return "coordination_failed";
+  }
+}
+
+/** Show the owner's selected warning before any caller navigates away. */
+export async function signOutWithWarning(): Promise<boolean> {
+  const result = await clearAuthStorage();
+  if (result === "superseded") return false;
+  if (result === "coordination_failed") {
+    window.alert("Sign-out could not be coordinated with another tab. Credentials may still be present and the server session may remain valid. Please try again.");
+    return false;
+  }
+  if (result === "unconfirmed") {
+    window.alert("Local credentials were cleared, but sign-out could not be confirmed. The browser cookie or server session may still be valid.");
+  } else if (result === "local_failed") {
+    window.alert("Sign-out could not be fully verified on this device. Your server session may also still be valid.");
+  }
+  return true;
 }
 
 /** base64url-encode a random byte string (PKCE per RFC 7636). */
@@ -266,9 +321,11 @@ export class LoginOverlay {
    * JWT was rejected — distinct from a visitor who never signed in, and from a
    * server we could not reach at all.
    */
-  public lastCheckOutcome: "unchecked" | "ok" | "none" | "expired" | "offline" = "unchecked";
+  public lastCheckOutcome: "unchecked" | "ok" | "none" | "expired" | "offline" | "unsupported" = "unchecked";
+  public coordinationErrorMessage: string | null = null;
   /** True when the rejected session came from a browser that had signed in. */
   private knownBrowser = false;
+  private resumeGeneration: string | null = null;
 
   /** Find the overlay mount point that index.html provides. */
   private ensureMounted(): void {
@@ -290,6 +347,11 @@ export class LoginOverlay {
       });
     }
     window.addEventListener("storage", this.handleStorage);
+    window.addEventListener("paws:auth:coordination-error", (event: Event) => {
+      const detail = event instanceof CustomEvent && typeof event.detail === "string"
+        ? event.detail : "Secure session renewal could not be coordinated.";
+      this.show({ kind: "error", message: detail });
+    });
   }
 
   /** Show the overlay. Used by main.ts when /api/auth/me responds 401. */
@@ -337,19 +399,37 @@ export class LoginOverlay {
    */
   public async openLogin(): Promise<void> {
     this.ensureMounted();
+    try {
+      await withAuthSessionLock(() => this.openLoginLocked());
+    } catch (error) {
+      this.setStatus({ kind: "error", message: error instanceof Error ? error.message : "Secure sign-in could not be coordinated." });
+    }
+  }
 
+  private async openLoginLocked(): Promise<void> {
     const isLocalOrigin =
       window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
     if (isLocalOrigin && new URLSearchParams(window.location.search).get("dev-login") === "1") {
       this.setStatus({ kind: "loading", message: "Connecting to local dev server…" });
       try {
+        if (!markAuthSessionChanged()) throw new AuthCoordinationUnavailable("Could not secure the shared sign-in state.");
+        const attemptGeneration = window.localStorage.getItem(GENERATION_KEY);
         const res = await fetch(apiPath("/api/auth/dev-login"), {
           method: "POST",
           credentials: "include",
+          signal: AbortSignal.timeout(15_000),
         });
         if (res.ok) {
           const body = (await res.json()) as { token: string; account: AccountPublic; characters: CharacterListItem[] };
-          storeAuthToken(body.token, body.account, body.characters);
+          if (attemptGeneration === null || window.localStorage.getItem(GENERATION_KEY) !== attemptGeneration ||
+              !writeAuthValues(body.token, body.account, body.characters, attemptGeneration)) {
+            await fetch(apiPath("/api/auth/logout"), {
+              method: "POST", credentials: "include", signal: AbortSignal.timeout(15_000),
+              headers: { Authorization: `Bearer ${body.token}` },
+            }).catch(() => undefined);
+            this.setStatus({ kind: "error", message: "Could not save this session; server sign-out may be unconfirmed." });
+            return;
+          }
           const url = new URL(window.location.href);
           url.searchParams.delete("dev-login");
           window.history.replaceState({}, "", url.href);
@@ -359,8 +439,8 @@ export class LoginOverlay {
           this.setStatus({ kind: "error", message: "Dev login rejected or disabled by server." });
           return;
         }
-      } catch {
-        this.setStatus({ kind: "error", message: "Dev server unreachable." });
+      } catch (error) {
+        this.setStatus({ kind: "error", message: error instanceof AuthCoordinationUnavailable ? error.message : "Sign-in could not be confirmed; the browser cookie or server session may still be valid." });
         return;
       }
     }
@@ -370,9 +450,14 @@ export class LoginOverlay {
     const verifier = randomBase64Url(32);
     const state = randomBase64Url(24);
     const challenge = await sha256Challenge(verifier);
+    let generation: string | null = null;
     try {
+      if (!markAuthSessionChanged()) throw new Error("shared session generation unavailable");
+      generation = window.localStorage.getItem(GENERATION_KEY);
+      if (generation === null) throw new Error("shared session generation unavailable");
       window.sessionStorage.setItem(OIDC_STATE_KEY, state);
       window.sessionStorage.setItem(OIDC_VERIFIER_KEY, verifier);
+      window.sessionStorage.setItem(OIDC_GENERATION_KEY, generation);
     } catch {
       this.setStatus({
         kind: "error",
@@ -385,7 +470,7 @@ export class LoginOverlay {
     try {
       const res = await fetch(
         apiPath(`/api/auth/login-url?state=${encodeURIComponent(state)}&code_challenge=${encodeURIComponent(challenge)}`),
-        { credentials: "include" },
+        { credentials: "include", signal: AbortSignal.timeout(15_000) },
       );
       if (res.ok) {
         const body = (await res.json()) as { url?: string };
@@ -397,7 +482,12 @@ export class LoginOverlay {
       // Network blip — fall through to the error message below.
     }
 
-    if (authorizeUrl === null) {
+    if (authorizeUrl === null || window.localStorage.getItem(GENERATION_KEY) !== generation) {
+      try {
+        window.sessionStorage.removeItem(OIDC_STATE_KEY);
+        window.sessionStorage.removeItem(OIDC_VERIFIER_KEY);
+        window.sessionStorage.removeItem(OIDC_GENERATION_KEY);
+      } catch { /* no usable attempt remains */ }
       this.setStatus({
         kind: "error",
         message:
@@ -415,40 +505,48 @@ export class LoginOverlay {
    */
   public async checkExistingSession(): Promise<AuthFinishDetail | null> {
     this.ensureMounted();
-    const snapshot = captureAuthSession();
-    const token = snapshot?.token ?? null;
-    if (snapshot === null || token === null || token.length === 0) {
-      this.lastCheckOutcome = "none";
-      return null;
-    }
     try {
-      const res = await fetch(apiPath("/api/auth/me"), {
-        headers: { Authorization: `Bearer ${token}` },
-        credentials: "include",
+      return await withAuthSessionLock(async () => {
+        // A non-cooperating older tab can still replace storage; retry once.
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const snapshot = captureAuthSession();
+          if (snapshot === null || snapshot.token.length === 0) {
+            this.lastCheckOutcome = "none";
+            return null;
+          }
+          const token = snapshot.token;
+          const res = await fetch(apiPath("/api/auth/me"), {
+            headers: { Authorization: `Bearer ${token}` }, credentials: "include",
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (res.status === 200) {
+            const body = (await res.json()) as { account: AccountPublic; characters: CharacterListItem[] };
+            if (!isCurrentAuthSession(snapshot)) continue;
+            if (!storeAuthTokenIfCurrent(snapshot, token, body.account, body.characters)) {
+              throw new AuthCoordinationUnavailable("Could not save the shared session securely.");
+            }
+            this.lastCheckOutcome = "ok";
+            this.clearAutoResumeFlag();
+            return { ...body, token };
+          }
+          if (res.status === 401) {
+            if (!isCurrentAuthSession(snapshot)) continue;
+            this.knownBrowser = readAuthValue(ACCOUNT_KEY) !== null;
+            this.lastCheckOutcome = "expired";
+            if (!clearLocalAuthStorage(true)) throw new AuthCoordinationUnavailable("Could not clear the shared session securely.");
+            this.resumeGeneration = window.localStorage.getItem(GENERATION_KEY);
+          }
+          return null;
+        }
+        return null;
       });
-      if (res.status === 200) {
-        const body = (await res.json()) as {
-          account: AccountPublic;
-          characters: CharacterListItem[];
-        };
-        if (!storeAuthTokenIfCurrent(snapshot, token, body.account, body.characters)) return null;
-        this.lastCheckOutcome = "ok";
-        this.clearAutoResumeFlag();
-        return { ...body, token };
+    } catch (error) {
+      if (error instanceof AuthCoordinationUnavailable) {
+        this.lastCheckOutcome = "unsupported";
+        this.coordinationErrorMessage = error.message;
+      } else {
+        this.lastCheckOutcome = "offline";
       }
-      if (res.status === 401) {
-        if (!isCurrentAuthSession(snapshot)) return null;
-        // JWT invalid/expired. Remember whether this browser had a signed-in
-        // account before clearing: an expired session for a known courier can
-        // be restored by ASHAT Hub's own session, no sign-in card needed.
-        this.knownBrowser = readAuthValue(ACCOUNT_KEY) !== null;
-        this.lastCheckOutcome = "expired";
-        clearAuthStorage();
-      }
-      return null;
-    } catch {
-      // Server unreachable — keep the token so the next online attempt works.
-      this.lastCheckOutcome = "offline";
       return null;
     }
   }
@@ -465,7 +563,7 @@ export class LoginOverlay {
    * normal sign-in overlay.
    */
   public async trySilentResume(): Promise<boolean> {
-    if (this.lastCheckOutcome !== "expired" || !this.knownBrowser) return false;
+    if (this.lastCheckOutcome !== "expired" || !this.knownBrowser || this.resumeGeneration === null) return false;
     try {
       if (window.sessionStorage.getItem(OIDC_AUTO_RESUME_KEY) === "1") return false;
       window.sessionStorage.setItem(OIDC_AUTO_RESUME_KEY, "1");
@@ -474,7 +572,18 @@ export class LoginOverlay {
     }
     this.ensureMounted();
     this.setStatus({ kind: "loading", message: "Welcome back — reconnecting with ASHAT Hub…" });
-    await this.openLogin();
+    try {
+      const started = await withAuthSessionLock(async () => {
+        // An explicit sign-out or later login must cancel this silent resume.
+        if (window.localStorage.getItem(GENERATION_KEY) !== this.resumeGeneration || readAuthToken() !== null) return false;
+        await this.openLoginLocked();
+        return true;
+      });
+      if (!started) return false;
+    } catch (error) {
+      this.show({ kind: "error", message: error instanceof Error ? error.message : "Secure sign-in could not be coordinated." });
+      return true;
+    }
     // A Hub we cannot reach leaves an error in the card; surface it rather than
     // stranding the player on an empty canvas.
     if (this.errorEl !== null && !this.errorEl.hasAttribute("hidden")) {
@@ -503,7 +612,7 @@ export class LoginOverlay {
     if (event.storageArea === window.localStorage && event.key === TOKEN_KEY && event.newValue === null) {
       this.show({
         kind: "error",
-        message: "Signed out in another tab — sign in again to keep playing.",
+        message: "This shared session ended or changed — sign in again to keep playing.",
       });
     }
   };

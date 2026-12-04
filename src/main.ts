@@ -12,7 +12,7 @@ import { gameConfig } from "./game/GameConfig.ts";
 import { initErrorLogging } from "./game/ErrorLog.ts";
 import {
   LoginOverlay,
-  clearAuthStorage,
+  signOutWithWarning,
   hasAdminDevAccess,
   readAuthToken,
   type AuthFinishDetail,
@@ -84,9 +84,11 @@ const keybindHelp = new KeybindHelp(hasAdminDevAccess);
 const topBar = new TopBar({
   onSignOut: () => {
     profilePanel.close();
-    clearAuthStorage();
     stopSessionRefresh();
-    window.location.reload();
+    void signOutWithWarning().then((signedOut) => {
+      if (signedOut) window.location.reload();
+      else startSessionRefresh();
+    });
   },
   onOpenQuestLog: () => questLog.open(),
   onOpenSettings: () => settingsPanel.open(),
@@ -275,8 +277,7 @@ function showMaintenance(detail: AuthFinishDetail): void {
   signOutBtn.className = "desk-btn desk-btn--text";
   signOutBtn.textContent = "Sign out";
   signOutBtn.addEventListener("click", () => {
-    clearAuthStorage();
-    window.location.assign("https://www.agpstudios.org/");
+    void signOutWithWarning().then((signedOut) => { if (signedOut) window.location.assign("https://www.agpstudios.org/"); });
   });
 
   actions.append(refreshBtn, signOutBtn);
@@ -325,6 +326,10 @@ async function bootAfterAuth(): Promise<void> {
     console.warn("Phase 3 auth check failed; showing login overlay", err);
   }
 
+  if (overlay.lastCheckOutcome === "unsupported") {
+    overlay.show({ kind: "error", message: overlay.coordinationErrorMessage ?? "Secure sign-in cannot be coordinated in this browser." });
+    return;
+  }
   // `/game` is the play surface: keep signed-out visitors on its sign-in card
   // instead of sending them back to the landing page. `auth=1` and
   // `dev-login=1` remain explicit hand-off paths for bookmarks and the e2e

@@ -1,18 +1,16 @@
 /** Typed admin API client shared by all panel screens. */
-import { markAuthSessionChanged, readAuthToken } from "../ui/LoginOverlay.ts";
+import { captureAuthSession, isCurrentAuthSession, signOutWithWarning } from "../ui/LoginOverlay.ts";
+import { withAuthSessionLock } from "../net/authCoordination.ts";
 
 export interface ApiError extends Error {
   code: string;
   status: number;
 }
 
-const TOKEN_KEY = "paws.auth.token";
 const ACCOUNT_KEY = "paws.auth.account";
 
-/** Read the game client's stored session JWT (same keys the game writes). */
-function readStoredToken(): string | null {
-  return readAuthToken();
-}
+/** Bind this panel instance to the login it first used. */
+let panelGeneration: string | null | undefined;
 
 /** The signed-in account cached by the game client (role lives here). */
 export interface CachedAccount {
@@ -39,17 +37,9 @@ export function readCachedAccount(): CachedAccount | null {
   }
 }
 
-/** Sign out locally (clears the shared game session storage). */
-export function clearSession(): void {
-  markAuthSessionChanged();
-  for (const storage of ["localStorage", "sessionStorage"] as const) {
-    try {
-      window[storage].removeItem(TOKEN_KEY);
-      window[storage].removeItem(ACCOUNT_KEY);
-    } catch {
-      // storage unavailable — nothing to clear
-    }
-  }
+/** Sign out using the same coordinated server and local lifecycle as the game. */
+export async function clearSession(): Promise<boolean> {
+  return signOutWithWarning();
 }
 
 /** Cookie where the server stores the per-session CSRF secret. */
@@ -72,10 +62,13 @@ function readCsrfCookie(): string | null {
  * Ensure a CSRF cookie exists by touching any admin GET (the server mints it
  * in middleware), then return its value. Cached after first success.
  */
-async function ensureCsrfToken(): Promise<string | null> {
+async function ensureCsrfToken(token: string): Promise<string | null> {
   const existing = readCsrfCookie();
   if (existing !== null) return existing;
-  await fetch("/api/admin/tier", { method: "GET", credentials: "include" }).catch(() => undefined);
+  await fetch("/api/admin/tier", {
+    method: "GET", credentials: "include", signal: AbortSignal.timeout(15_000),
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => undefined);
   return readCsrfCookie();
 }
 
@@ -85,18 +78,39 @@ async function request<T>(
   body?: unknown,
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
+  const originating = captureAuthSession();
+  if (originating === null || originating.token === "") {
+    const error = new Error("A coordinated game session is required for the admin panel.") as ApiError;
+    error.code = "NO_SESSION";
+    error.status = 401;
+    throw error;
+  }
+  if (panelGeneration === undefined) panelGeneration = originating.generation;
+  if (panelGeneration !== originating.generation) {
+    const error = new Error("The session changed. Reload the admin panel before continuing.") as ApiError;
+    error.code = "SESSION_CHANGED";
+    error.status = 409;
+    throw error;
+  }
+  return withAuthSessionLock(async () => {
+  if (!isCurrentAuthSession(originating)) {
+    const error = new Error("The session changed before the action was sent. Reload the admin panel.") as ApiError;
+    error.code = "SESSION_CHANGED";
+    error.status = 409;
+    throw error;
+  }
   const headers: Record<string, string> = { ...extraHeaders };
-  const token = readStoredToken();
-  if (token !== null) headers.Authorization = `Bearer ${token}`;
+  headers.Authorization = `Bearer ${originating.token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && method !== "HEAD") {
-    const csrf = await ensureCsrfToken();
+    const csrf = await ensureCsrfToken(originating.token);
     if (csrf !== null) headers[CSRF_HEADER] = csrf;
   }
   const res = await fetch(path, {
     method,
     headers,
     credentials: "include",
+    signal: AbortSignal.timeout(15_000),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   let payload: unknown = null;
@@ -114,6 +128,7 @@ async function request<T>(
     throw err;
   }
   return payload as T;
+  });
 }
 
 export const api = {

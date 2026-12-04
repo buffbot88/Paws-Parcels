@@ -35,7 +35,7 @@ describe("persistent courier session", () => {
     expect(readAuthToken()).toBe("persistent-token");
   });
 
-  it("promotes a legacy tab JWT into persistent storage", async () => {
+  it("reads a legacy tab JWT without writing outside the session lock", async () => {
     const session = makeStorage({
       "paws.auth.token": "legacy-token",
       "paws.auth.account": '{"role":"Member"}',
@@ -45,8 +45,9 @@ describe("persistent courier session", () => {
     vi.stubGlobal("window", { sessionStorage: session, localStorage: local });
     const { readAuthToken } = await import("../../src/ui/LoginOverlay.ts");
     expect(readAuthToken()).toBe("legacy-token");
-    expect(local.getItem("paws.auth.token")).toBe("legacy-token");
-    expect(local.getItem("paws.auth.account")).toBe('{"role":"Member"}');
+    expect(local.getItem("paws.auth.token")).toBeNull();
+    expect(local.getItem("paws.auth.account")).toBeNull();
+    expect(session.getItem("paws.auth.token")).toBe("legacy-token");
   });
 
   it("keeps two browser tabs on different selected couriers", async () => {

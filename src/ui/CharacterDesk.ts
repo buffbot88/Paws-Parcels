@@ -4,7 +4,7 @@
  * so server data can never inject markup.
  */
 import {
-  clearAuthStorage,
+  signOutWithWarning,
   type AuthFinishDetail,
   type CharacterListItem,
 } from "./LoginOverlay.ts";
@@ -183,8 +183,7 @@ export class CharacterDesk {
     signOutBtn.className = "desk-btn desk-btn--text";
     signOutBtn.textContent = "Sign out";
     signOutBtn.addEventListener("click", () => {
-      clearAuthStorage();
-      window.location.reload();
+      void signOutWithWarning().then((signedOut) => { if (signedOut) window.location.reload(); });
     });
 
     actions.append(createBtn, signOutBtn);
@@ -331,8 +330,7 @@ export class CharacterDesk {
         this.forceCreate = false;
         this.render();
       } else {
-        clearAuthStorage();
-        window.location.reload();
+        void signOutWithWarning().then((signedOut) => { if (signedOut) window.location.reload(); });
       }
     });
 
