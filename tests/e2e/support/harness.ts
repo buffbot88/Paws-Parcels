@@ -108,6 +108,7 @@ export interface GameProbe {
 /** The interaction badge as the canvas currently draws it (null = no scene). */
 export interface InteractionPromptProbe {
   visible: boolean;
+  targetId: string | null;
   /** Badge centre, in world pixels. */
   x: number;
   y: number;
@@ -279,6 +280,7 @@ interface SceneInternals {
   scene?: { key?: string };
   mapData?: { id?: string };
   player?: { x?: number; y?: number };
+  promptTargetId?: string | null;
   /** The interaction badge container: `list[0]` is its keycap, `list[1]` a text. */
   prompt?: {
     visible?: boolean;
@@ -383,6 +385,7 @@ export async function readInteractionPrompt(
     const text = prompt.list?.[1];
     return {
       visible: prompt.visible === true,
+      targetId: scene?.promptTargetId ?? null,
       x: Number(prompt.x ?? 0),
       y: Number(prompt.y ?? 0),
       widthPx: Number(keycap?.width ?? 0),

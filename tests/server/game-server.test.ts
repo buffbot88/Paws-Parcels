@@ -185,6 +185,188 @@ describe("GameServer", () => {
     });
   });
 
+  it("does not complete a pending handshake after account disconnect", async () => {
+    const character = {
+      characterId: 10, accountId: 7, name: "Maple", classKey: "bear-warrior",
+      zoneId: TEST_ZONE.zoneId, pos: { x: 1, y: 1 }, hp: 40, maxHp: 40,
+      attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    let release!: (value: typeof character) => void;
+    const server = makeServer({ loadCharacter: () => new Promise((resolve) => { release = resolve; }) });
+    const socket = fakeSocket();
+    server.registerSocket(socket);
+    const pending = server.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    const disconnected = server.disconnectAccount(7);
+    release(character);
+    await pending;
+    expect(disconnected).toBe(1);
+    expect(socket.closed).toBe(true);
+    expect(lastOfType(socket, "authenticated")).toBeUndefined();
+    expect(server.onlineCount()).toBe(0);
+  });
+
+  it("does not authenticate a socket closed while its character loads", async () => {
+    const character = {
+      characterId: 10, accountId: 7, name: "Maple", classKey: "bear-warrior",
+      zoneId: TEST_ZONE.zoneId, pos: { x: 1, y: 1 }, hp: 40, maxHp: 40,
+      attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    let release!: (value: typeof character) => void;
+    const server = makeServer({ loadCharacter: () => new Promise((resolve) => { release = resolve; }) });
+    const socket = fakeSocket();
+    server.registerSocket(socket);
+    const pending = server.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    server.onClose(socket);
+    release(character);
+    await pending;
+    expect(lastOfType(socket, "authenticated")).toBeUndefined();
+    expect(server.onlineCount()).toBe(0);
+  });
+
+  it("does not authenticate a rate-limited socket before its close event", async () => {
+    const character = {
+      characterId: 10, accountId: 7, name: "Maple", classKey: "bear-warrior",
+      zoneId: TEST_ZONE.zoneId, pos: { x: 1, y: 1 }, hp: 40, maxHp: 40,
+      attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    let release!: (value: typeof character) => void;
+    const server = makeServer({ loadCharacter: () => new Promise((resolve) => { release = resolve; }) });
+    const socket = fakeSocket();
+    server.registerSocket(socket);
+    const pending = server.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    for (let i = 0; i < 60; i += 1) await server.onMessage(socket, JSON.stringify({ type: "join_zone", zoneId: "zone-test" }));
+    expect(socket.closed).toBe(true);
+    release(character);
+    await pending;
+    expect(lastOfType(socket, "authenticated")).toBeUndefined();
+    expect(server.onlineCount()).toBe(0);
+  });
+
+  it("disconnects a pending handshake when its character is kicked", async () => {
+    const character = {
+      characterId: 10, accountId: 7, name: "Maple", classKey: "bear-warrior",
+      zoneId: TEST_ZONE.zoneId, pos: { x: 1, y: 1 }, hp: 40, maxHp: 40,
+      attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    let release!: (value: typeof character) => void;
+    const server = makeServer({ loadCharacter: () => new Promise((resolve) => { release = resolve; }) });
+    const socket = fakeSocket();
+    server.registerSocket(socket);
+    const pending = server.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    const count = server.disconnectCharacter(10);
+    release(character);
+    await pending;
+    expect(count).toBe(1);
+    expect(socket.closed).toBe(true);
+    expect(lastOfType(socket, "authenticated")).toBeUndefined();
+  });
+
+  it("continues closing other account sockets when a pending socket close fails", async () => {
+    const character = {
+      characterId: 10, accountId: 7, name: "Maple", classKey: "bear-warrior",
+      zoneId: TEST_ZONE.zoneId, pos: { x: 1, y: 1 }, hp: 40, maxHp: 40,
+      attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    let release!: (value: typeof character) => void;
+    let loadCount = 0;
+    const server = makeServer({ loadCharacter: () => ++loadCount === 1
+      ? new Promise((resolve) => { release = resolve; }) : Promise.resolve(character) });
+    const pendingSocket = fakeSocket();
+    let closeCount = 0;
+    pendingSocket.close = () => { if (++closeCount === 1) throw new Error("close failed"); pendingSocket.closed = true; };
+    server.registerSocket(pendingSocket);
+    const pending = server.onMessage(pendingSocket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    const liveSocket = fakeSocket();
+    server.registerSocket(liveSocket);
+    await server.onMessage(liveSocket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    expect(lastOfType(liveSocket, "authenticated")).toBeDefined();
+    expect(() => server.disconnectAccount(7)).toThrow();
+    expect(liveSocket.closed).toBe(true);
+    release(character);
+    await pending;
+    expect(lastOfType(pendingSocket, "authenticated")).toBeUndefined();
+    expect(server.onlineCount()).toBe(0);
+    expect(server.disconnectAccount(7)).toBe(1);
+    expect(pendingSocket.closed).toBe(true);
+  });
+
+  it("keeps the replacement player connected when the old rate-limited socket closes late", async () => {
+    const server = makeServer();
+    const oldSocket = fakeSocket();
+    await connectAndJoin(server, oldSocket);
+    for (let i = 0; i < 59; i += 1) await server.onMessage(oldSocket, JSON.stringify({ type: "join_zone", zoneId: "zone-test" }));
+    expect(oldSocket.closed).toBe(true);
+    const replacement = fakeSocket();
+    await connectAndJoin(server, replacement);
+    expect(server.zonePlayerCounts()).toEqual({ "zone-test": 1 });
+    server.onClose(oldSocket);
+    expect(server.zonePlayerCounts()).toEqual({ "zone-test": 1 });
+    server.close();
+  });
+
+  it("keeps a failed kick retryable when the same character reconnects", async () => {
+    const server = makeServer();
+    const oldSocket = fakeSocket();
+    let closeAttempts = 0;
+    oldSocket.close = () => { if (++closeAttempts <= 2) throw new Error("close failed"); oldSocket.closed = true; };
+    await connectAndJoin(server, oldSocket);
+    expect(() => server.disconnectCharacter(10)).toThrow();
+    const newSocket = fakeSocket();
+    server.registerSocket(newSocket);
+    await server.onMessage(newSocket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    expect(lastOfType(newSocket, "authenticated")).toMatchObject({ accountId: 7, characterId: 10 });
+    expect(() => server.disconnectCharacter(10)).toThrow();
+    expect(newSocket.closed).toBe(true);
+    expect(server.disconnectCharacter(10)).toBe(1);
+    expect(oldSocket.closed).toBe(true);
+  });
+
+  it("removes all logged-out players if another socket fails to receive a broadcast", async () => {
+    const character = {
+      name: "Courier", classKey: "bear-warrior", zoneId: TEST_ZONE.zoneId, pos: { x: 1, y: 1 },
+      hp: 40, maxHp: 40, attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    const server = makeServer({ loadCharacter: async (id) => ({ ...character, characterId: id, accountId: id === 12 ? 8 : 7 }) });
+    const first = fakeSocket();
+    const second = fakeSocket();
+    const other = fakeSocket();
+    for (const [socket, accountId, characterId] of [[first, 7, 10], [second, 7, 11], [other, 8, 12]] as const) {
+      server.registerSocket(socket);
+      await server.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(accountId, characterId) }));
+      await server.onMessage(socket, JSON.stringify({ type: "join_zone", zoneId: "zone-test" }));
+    }
+    expect(server.zonePlayerCounts()).toEqual({ "zone-test": 3 });
+    const send = other.send.bind(other);
+    other.send = (payload: unknown) => {
+      if ((payload as { type?: string }).type === "player_left") throw new Error("peer write failed");
+      send(payload);
+    };
+    expect(server.disconnectAccount(7)).toBe(2);
+    expect(first.closed).toBe(true);
+    expect(second.closed).toBe(true);
+    expect(server.zonePlayerCounts()).toEqual({ "zone-test": 1 });
+  });
+
+  it("does not allow a second account to race an in-progress handshake", async () => {
+    const character = {
+      characterId: 10, accountId: 7, name: "Maple", classKey: "bear-warrior",
+      zoneId: TEST_ZONE.zoneId, pos: { x: 1, y: 1 }, hp: 40, maxHp: 40,
+      attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    let release!: (value: typeof character) => void;
+    const server = makeServer({ loadCharacter: (id) => id === 10
+      ? new Promise((resolve) => { release = resolve; })
+      : Promise.resolve({ ...character, characterId: 11, accountId: 8 }) });
+    const socket = fakeSocket();
+    server.registerSocket(socket);
+    const pending = server.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(7, 10) }));
+    await server.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(8, 11) }));
+    release(character);
+    await pending;
+    expect(lastOfType(socket, "authenticated")).toMatchObject({ accountId: 7, characterId: 10 });
+    expect(messages(socket).filter((message) => message.type === "authenticated")).toHaveLength(1);
+  });
+
   it("rejects other messages before authentication", async () => {
     const server = makeServer();
     const socket = fakeSocket();

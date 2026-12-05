@@ -146,6 +146,47 @@ describe("session revocation", () => {
     game.close();
   });
 
+  it("disconnects a handshake still loading its character when logout completes", async () => {
+    await runMigrations();
+    const account = await findOrCreateAccountByAshatId({
+      ashatUserId: "pending-handshake", username: "pending-handshake", displayName: "Pending", role: "Member",
+    });
+    const token = await generateAccessToken({
+      accountId: account.id, ashatUserId: "pending-handshake", username: "pending-handshake", role: "Member",
+    });
+    const character = {
+      characterId: 1, accountId: account.id, name: "Pip", classKey: "bear-warrior",
+      zoneId: "zone-clover-village", pos: { x: 10, y: 10 }, hp: 40, maxHp: 40,
+      attack: 8, defense: 4, speed: 150, critChance: 0, critMultiplier: 1,
+    };
+    let release!: (value: typeof character) => void;
+    const game = new GameServer({
+      loadCharacter: () => new Promise((resolve) => { release = resolve; }),
+      getZoneData: loadZoneData,
+    });
+    const sent: unknown[] = [];
+    const socket: SocketLike & { closed: boolean } = {
+      closed: false,
+      send(payload) { sent.push(payload); },
+      close() { this.closed = true; },
+    };
+    try {
+      game.registerSocket(socket);
+      bindLiveSessionDisconnect((accountId) => { game.disconnectAccount(accountId); });
+      const pending = game.onMessage(socket, JSON.stringify({ type: "authenticate", token: issueWsToken(account.id, 1) }));
+      const res = makeRes();
+      await logoutHandler(makeReq(token), res);
+      release(character);
+      await pending;
+      expect(res._status).toBe(200);
+      expect(socket.closed).toBe(true);
+      expect(sent).not.toContainEqual(expect.objectContaining({ type: "authenticated" }));
+      expect(game.onlineCount()).toBe(0);
+    } finally {
+      game.close();
+    }
+  });
+
   it("does not accept a previously issued websocket ticket after its login is revoked", async () => {
     await runMigrations();
     const account = await findOrCreateAccountByAshatId({
