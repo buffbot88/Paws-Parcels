@@ -104,15 +104,15 @@ jobs:
           printf '%s\n' "$version" | grep -Eq '^static/[A-Za-z0-9._-]+\.js$'
           game="$(curl -sS -o /dev/null -w '%{http_code}' -m 20 "$base/game")"
           test "$game" = "200"
-          catalog="$(curl -sS -o /dev/null -w '%{http_code}' -m 20 "$base/asset-catalog/")"
-          if [ "$catalog" = "200" ]; then
-            echo "::error::/asset-catalog/ is still published; the old generated catalogs must stay off the webroot."
-            exit 1
-          fi
-          {
-            echo "- Live client: \`$version\`"
-            echo "- \`/asset-catalog/\`: $catalog (not published)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          for path in /asset-catalog/ /BrowseAssets/; do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' -m 20 "$base$path")"
+            if [ "$status" != "404" ] && [ "$status" != "410" ]; then
+              echo "::error::$path returned $status; the retired catalog must return 404 or 410."
+              exit 1
+            fi
+            echo "- \`$path\`: $status (retired)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "- Live client: \`$version\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Release cache smoke
         if: steps.config.outputs.ready == 'true'

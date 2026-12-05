@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { decodeJwt } from "jose";
 
 // Mock the config loader BEFORE importing anything that uses it (same pattern
 // as characters.test.ts) so server tests never need server_config.json.
@@ -256,6 +257,33 @@ describe("admin gating", () => {
     await adminTierHandler(makeReq({ token: adminToken }), asRes(res));
     expect(res._status).toBe(200);
     expect(res._body).toMatchObject({ tier: "developer", username: "devmichael" });
+  });
+
+  it("returns the verified account and stable session family for admin identity binding", async () => {
+    await seeded();
+    const claims = decodeJwt(adminToken);
+    const original = makeRes();
+    await adminTierHandler(makeReq({ token: adminToken, headers: { "x-admin-identity-nonce": "test-challenge" } }), asRes(original));
+    expect(original._status).toBe(200);
+    expect(original._headers["Cache-Control"]).toBe("no-store, private");
+    expect(original._body).toMatchObject({ accountId: 1, sessionId: claims.sid, identityNonce: "test-challenge" });
+
+    const rotated = await generateAccessToken({
+      accountId: 1, ashatUserId: "ashat-dev-1", username: "devmichael", role: "Developer",
+    }, undefined, claims.sid as string);
+    const sameFamily = makeRes();
+    await adminTierHandler(makeReq({ token: rotated }), asRes(sameFamily));
+    expect(sameFamily._body).toMatchObject({ accountId: 1, sessionId: claims.sid });
+
+    const other = makeRes();
+    await adminTierHandler(makeReq({ token: memberToken }), asRes(other));
+    expect(other._body).toMatchObject({ accountId: 2, sessionId: decodeJwt(memberToken).sid });
+    expect(decodeJwt(memberToken).sid).not.toBe(claims.sid);
+
+    const forged = makeRes();
+    const forgedToken = `${adminToken.slice(0, adminToken.lastIndexOf(".") + 1)}invalid`;
+    await adminTierHandler(makeReq({ token: forgedToken }), asRes(forged));
+    expect(forged._status).toBe(401);
   });
 });
 

@@ -28,6 +28,7 @@ export function renderItems(content: HTMLElement): void {
   const sort: SortState = { column: "key", dir: "asc" };
   let offset = 0;
   let canEdit = false;
+  let latestLoad = 0;
   let facets: ItemListResponse["facets"] = { categories: [], rarities: [], sources: [] };
 
   const newBtn = el("button", { type: "button", class: "admin-btn admin-btn--primary", onclick: () => { window.location.hash = "#/items/new"; } }, "+ New Item");
@@ -144,11 +145,13 @@ export function renderItems(content: HTMLElement): void {
   }
 
   async function load(): Promise<void> {
+    const loadId = ++latestLoad;
     clear(tableWrap);
     tableWrap.append(skeletonTable(8));
     clear(pagination);
     try {
       const result = await api.get<ItemListResponse>(`/api/admin/items?${querystring()}`);
+      if (loadId !== latestLoad) return;
       canEdit = result.canEdit;
       facets = result.facets;
       refreshFacetOptions();
@@ -161,6 +164,7 @@ export function renderItems(content: HTMLElement): void {
       tableWrap.append(buildTable(result.items));
       renderPagination(result.total);
     } catch (err) {
+      if (loadId !== latestLoad) return;
       clear(tableWrap);
       tableWrap.append(emptyState("⚠️", err instanceof Error ? err.message : "Failed to load items."));
     }

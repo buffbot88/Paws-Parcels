@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { server as serverConfig } from "../../config/index.ts";
-import { requireAccount } from "../../middleware/auth.ts";
+import { requireAccount, requireAccountSession } from "../../middleware/auth.ts";
 import { errorResponse, jsonResponse } from "../../middleware/index.ts";
 import { logger } from "../../middleware/logger.ts";
 import {
@@ -988,10 +988,17 @@ export async function adminSettingsHandler(req: IncomingMessage, res: ServerResp
 // ---- GET /api/admin/tier (who am I as an admin) ----
 
 export async function adminTierHandler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const account = await requireAccount(req, res);
-  if (account === null) return;
+  // Session identity must never be reused from a browser or intermediary cache.
+  res.setHeader("Cache-Control", "no-store, private");
+  const authenticated = await requireAccountSession(req, res);
+  if (authenticated === null) return;
+  const { account, session } = authenticated;
   const tier = adminTierForRole(account.role);
+  const nonce = req.headers["x-admin-identity-nonce"];
   jsonResponse(res, 200, {
+    accountId: account.id,
+    sessionId: session.sessionId,
+    identityNonce: typeof nonce === "string" ? nonce : null,
     tier,
     role: account.role,
     username: account.username,

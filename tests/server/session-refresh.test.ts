@@ -94,9 +94,11 @@ vi.mock("../../server/src/models/Character.ts", () => ({
 vi.mock("../../server/src/middleware/auth.ts", () => ({
   requireAccount: vi.fn(),
   requireAdmin: vi.fn(),
-  getAccountStatus: vi.fn(async () => null),
+  getAccountStatus: vi.fn(async () => "active"),
   isBlockedAccountStatus: (status: string | null) =>
     status === "suspended" || status === "banned",
+  isKnownAccountStatus: (status: string | null) =>
+    status === "active" || status === "suspended" || status === "banned",
 }));
 
 import { verifyAccessToken } from "../../server/src/auth/index.ts";

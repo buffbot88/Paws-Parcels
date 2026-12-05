@@ -36,6 +36,7 @@ import {  getCharactersByAccountId, toPublicCharacter } from "../models/Characte
 import {
   getAccountStatus,
   isBlockedAccountStatus,
+  isKnownAccountStatus,
   requireAccount,
 } from "../middleware/auth.ts";
 import { errorResponse, jsonResponse } from "../middleware/index.ts";
@@ -283,6 +284,10 @@ export async function refreshHandler(
     return;
   }
   const status = await getAccountStatus(account.id);
+  if (!isKnownAccountStatus(status)) {
+    errorResponse(res, 503, "ACCOUNT_STATUS_UNAVAILABLE", "Account status could not be verified — try again later");
+    return;
+  }
   if (isBlockedAccountStatus(status)) {
     errorResponse(
       res,

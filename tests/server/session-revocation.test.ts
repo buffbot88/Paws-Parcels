@@ -22,13 +22,14 @@ import { generateAccessToken } from "../../server/src/auth/index.ts";
 import { auth as authConfig } from "../../server/src/config/index.ts";
 import { bindLiveSessionDisconnect } from "../../server/src/auth/liveSessions.ts";
 import { isSessionRevoked } from "../../server/src/auth/sessionRevocation.ts";
-import { closeDb } from "../../server/src/db/connection.ts";
+import { closeDb, getDb } from "../../server/src/db/connection.ts";
 import { runMigrations } from "../../server/src/db/migrate.ts";
 import { findOrCreateAccountByAshatId } from "../../server/src/models/Account.ts";
 import { logoutHandler, meHandler } from "../../server/src/routes/auth.ts";
+import { wsTokenHandler } from "../../server/src/routes/ws-token.ts";
 import { GameServer, type SocketLike } from "../../server/src/ws/gameServer.ts";
 import { loadZoneData } from "../../server/src/ws/zoneData.ts";
-import { issueWsToken, resetWsTokenStore } from "../../server/src/ws/tokenStore.ts";
+import { consumeWsToken, issueWsToken, resetWsTokenStore } from "../../server/src/ws/tokenStore.ts";
 
 interface MockRes extends ServerResponse {
   _status: number;
@@ -143,6 +144,39 @@ describe("session revocation", () => {
     expect(after._status).toBe(401);
     expect(after._body).toMatchObject({ error: "SESSION_REVOKED" });
     game.close();
+  });
+
+  it("does not accept a previously issued websocket ticket after its login is revoked", async () => {
+    await runMigrations();
+    const account = await findOrCreateAccountByAshatId({
+      ashatUserId: "ticket-revocation", username: "ticket-revocation", displayName: "Ticket", role: "Member",
+    });
+    const db = getDb();
+    const classRow = db.prepare("SELECT id FROM character_classes WHERE `key` = 'bear-warrior'").get() as { id: number };
+    const created = db.prepare(
+      "INSERT INTO characters (account_id, class_id, name, appearance, zone_id, pos_x, pos_y, level, experience, stamps) VALUES (?, ?, ?, '{}', ?, 10, 10, 1, 0, 0)",
+    ).run(account.id, classRow.id, "Ticket Test", "zone-clover-village");
+    const characterId = Number(created.lastInsertRowid);
+    const login = () => generateAccessToken({
+      accountId: account.id, ashatUserId: "ticket-revocation", username: "ticket-revocation", role: "Member",
+    });
+    const tokenA = await login();
+    const tokenB = await login();
+    const ticketFor = async (token: string): Promise<string> => {
+      const res = makeRes();
+      const req = makeReq(token);
+      req.url = `/api/ws-token?characterId=${characterId}`;
+      await wsTokenHandler(req, res);
+      expect(res._status).toBe(200);
+      return (res._body as { wsToken: string }).wsToken;
+    };
+    const ticketA = await ticketFor(tokenA);
+    const ticketB = await ticketFor(tokenB);
+    const res = makeRes();
+    await logoutHandler(makeReq(tokenA), res);
+    expect(res._status).toBe(200);
+    expect(consumeWsToken(ticketA)).toBeNull();
+    expect(consumeWsToken(ticketB)).toMatchObject({ accountId: account.id, characterId });
   });
 
   it("rejects a token that has no session id", async () => {

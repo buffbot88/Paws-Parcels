@@ -1,0 +1,56 @@
+# A1 — Cookie-independent authentication protocol candidate
+
+**Status: design only, not implemented or approved for rollout.** The owner selected development of a cookie-independent protocol and fresh sign-in after uncertain login or refresh. No database migration, signing-key change, production-data change, legacy session invalidation, legacy-client transition, WebSocket-ticket implementation or deployment is authorized by this document. This is a candidate for further threat modeling and independent review, not proof that the design is safe.
+
+## Objective and non-negotiable outcomes
+
+- An old delayed response that sets or clears a legacy session cookie must not change the identity used by the new client.
+- A copied callback must not cause duplicate provider exchanges or duplicate local session issuance.
+- If a refresh or login response is lost or unreadable, do not assume the server did nothing. Where a valid revocation/cancellation proof remains and the server confirms it, fence the affected operation or family before asking for fresh sign-in. If the server cannot confirm, explicitly warn that a server session may remain valid. A new login alone is not proof that an inaccessible old session was revoked.
+- If logout is chosen while account A is displayed and another login B is pending, treat A's revocation and B's cancellation as **two distinct obligations** with separately bound proofs and outcomes. A confirmed B cancellation cannot undo actions B already performed.
+- On coordination-lock failure, do not change shared credentials; warn and permit retry. If the lock is held but server logout is unconfirmed, clear local credentials and warn that the server or cookie session may still be valid. Do not retain an access bearer under another name. Whether an explicitly scoped post-logout status/revocation capability can be kept is **not decided**; such a capability is itself a bearer-like secret.
+- Preserve account and character data, existing gameplay, effective admin authorization, and CSRF protections. No guarantee about old clients, storage loss, multi-origin operation, rollout or rollback is claimed until those cases are designed and tested.
+
+## Existing boundary to replace or isolate
+
+The current game JWT verifier (`server/src/auth/index.ts`) uses the configured signing key and does not require a protocol-version or audience claim. `requireAccount`/`requireAccountSession`, refresh and logout can fall back to the `paws_session` cookie. Login and refresh set that cookie and logout clears it. The OIDC callback validates state in each browser document but the inspected server handler has no shared attempt claim. The separate admin CSRF token is a host-scoped cookie; `src/admin/api.ts` uses relative URLs while the game and callback support a configured separate API origin. A read-only fetch of the [public Alpha client configuration](https://pawsandparcels.agpstudios.org/client-config.txt) returned an empty `gameServerUrl`; the inspected local client treats that value as same-origin. This does not prove the running client revision, proxy destination, actual cookie scope, provider topology or worker/store setup.
+
+The existing WebSocket ticket is process-local and bound to account/character rather than a session family. A cookie-independent HTTP protocol does not by itself revoke outstanding tickets or close existing sockets. A3 is separately gated.
+
+## Contract candidates, not implemented endpoints
+
+1. **New boundary.** Versioned protected resources accept only explicitly presented new credentials, ignore all legacy cookies even if sent, do not emit legacy session cookies, and fail closed when authoritative session state cannot be checked. Browser requests use `credentials: omit` where the actual cross-origin contract allows. Sensitive responses are `no-store`; exact-origin enforcement, CORS and non-browser clients need a deliberate policy. A missing CORS header is not an authorization check.
+2. **Credential trust separation.** Two candidates remain: opaque random bearer tokens resolved against a shared authoritative store, or JWTs with separately enforced keys/audience plus authoritative family checks. A version claim on a JWT signed with the current key is insufficient: the old verifier may accept it. Evaluate secrets, key rotation, expiry, failover and availability before choosing. No opaque-token design, key or store is approved here.
+3. **Login attempt registration.** Before the provider redirect, register an unpredictable attempt bound immutably to the state and PKCE challenge, expiry and a narrowly scoped high-entropy proof. The client does not redirect until registration is confirmed. A lost registration response needs a bounded expiry/abandonment design that cannot itself issue a session, and rate limits/abuse controls. Identifiers alone do not authorize a status lookup, exchange or cancellation. Never put the attempt secret in URLs or logs.
+4. **Single exchange.** Atomically claim a registered attempt before contacting the identity provider. Duplicate callbacks must resolve against the same attempt and cannot initiate another exchange. Validate state, PKCE, provider issuer and audience, and any approved nonce contract. A clone with every identical proof is indistinguishable from the original; single consumption does not prove which document is genuine.
+5. **Conditional issuance.** Provider exchange is external and cannot be rolled back inside the game database. Before local issuance, atomically recheck the cancellation/expiry fence and commit the verified account link, new family, credential verifier and immutable attempt outcome together. A worker returning after a confirmed cancellation cannot create a valid session. A crash or timeout during provider exchange is indeterminate; fence or cancel the local attempt where possible and start a new authorization rather than blindly reusing a possibly consumed code.
+6. **Refresh.** Validate the family, exact predecessor, account status and time bounds, then atomically retire the predecessor, record the successor and the operation outcome. Repeating an operation must not rotate again. When the response is unknown, an optional design is to accept the verified predecessor **only as a bounded family-revocation proof**, never for ordinary access or a second refresh; proof lifetime, storage and abuse resistance are not yet specified. Confirm revocation or warn before a new sign-in. Do not store a recoverable plaintext successor as an invisible retry.
+7. **Two-obligation sign-out.** Revoke A's captured family using A's proof and independently cancel B's registered attempt using B's scoped proof. A transaction for B must either block future issuance or revoke the family linked to an issuance that won the race. Report the two outcomes independently. A request that never arrived or a lost proof cannot be called confirmed; separate operation IDs cannot themselves grant authority.
+8. **Post-sign-out state.** Local clearing, inaccessible other tabs, old cookies and already-dispatched requests are separate realities. A reported logout means only the verified server outcome and its actual scope; requests that completed before revocation remain completed. Rules for requests concurrently in flight, family-targeted socket closure and crash recovery need explicit acceptance tests.
+
+This contract is incomplete until the exact proof generation, protected storage, replay handling, retention bounds, capability lifecycle, database transactions, provider behavior and multi-worker consistency have been specified and reviewed.
+
+## Resource and admin migration boundary
+
+A new `/auth` path alone is insufficient. Inventory and protect character list/create/profile/skills, NPC interactions, WebSocket ticket issuance and handshake, admin data/mutations, visual capture and any other account-dependent route. New requests must not silently fall back to old cookie authentication, and legacy workers must not accept new credentials via old endpoints. Determine whether versioned routes or an enforced gateway can preserve these invariants across every origin and worker.
+
+Admin currently relies on a separate CSRF cookie and header. Design a replacement or isolated equivalent appropriate to the actual origin and authorization model; no security check may simply be dropped. Test forms, preflights, CORS, origin enforcement, browsers, legitimate non-browser clients and session refresh. Exact requirements depend on the verified deployment topology, which is not yet known.
+
+## Required failure and security evidence
+
+- Crash or timeout before/after registration, exchange claim, upstream exchange, account linking, credential issuance, refresh claim, revocation and response; repeat with concurrent workers and a shared authoritative store. Verify that duplicate/reordered operations do not issue multiple sessions and that late workers cannot cross a confirmed cancellation fence.
+- Browser tests with delayed or reordered legacy and new responses, two independent account families, duplicated callbacks, explicit logout during login, token rotation, distinct origins, storage unavailable/deleted, browser restart, prior tabs and expired proofs. Simulate unknown outcomes without presenting them as confirmed failures.
+- Validate least privilege and replay resistance for attempt secrets, operation IDs and any predecessor revocation proof. Measure allowed storage, expiry and cleanup; prevent a cleaned-up or re-created record from replaying a previously completed operation.
+- Test the complete game and admin journey, with no cookie fallback on new routes and preserved CSRF protection; assess WebSocket tickets, in-flight handshakes and live socket teardown separately under A3. Test both successful security checks and unavailable-store failures.
+- Review upstream provider and real deployment topology, data migration and backups, legacy compatibility and security rollback. Deploy only after the A1, A2, A3 and applicable release gates, a reviewed exact-commit rollout/rollback, and separately required owner approvals.
+
+## Open decisions and evidence
+
+- New credential form and trust/key separation; who operates the shared store and its availability requirements.
+- Attempt and operation proof generation, retention and recovery, including whether any status/revoke capability may be kept after unconfirmed logout.
+- How to preserve admin CSRF protection and support any actual cross-origin or non-browser clients.
+- How pre-upgrade lineages, old open tabs and other existing clients transition, including whether any sessions must be invalidated. This needs a separate decision and impact/rollback analysis.
+- Actual running game/API origin and proxy destination, cookie domain/path, provider nonce support, worker count, database sharing, backup and key-management details. The public Alpha client configuration observed an empty game-server URL, but the running-client behavior and backend path need separate verification.
+- A separately authorized A3 solution for ticket invalidation, handshake races and existing live sockets.
+
+Related records: `reports/a1-auth-recovery-design.md`, `reports/a1-session-security-implementation.md`, `reports/a2-alpha-release-design.md`, `reports/paws-and-parcels-professional-game-and-commerce-audit.md`.

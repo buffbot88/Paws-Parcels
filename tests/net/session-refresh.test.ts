@@ -251,6 +251,90 @@ describe("queued explicit sign-out", () => {
   });
 });
 
+describe("additional authentication lifecycle regressions", () => {
+  it("honors a sign-out queued after a login that is itself waiting for the lock", async () => {
+    const local = makeStorage({ "paws.auth.token": "old-token", "paws.auth.sessionGeneration": "original" });
+    stubWindow(local);
+    installQueuedLocks();
+    Object.assign(window.location, { search: "?dev-login=1", reload: vi.fn() });
+    Object.assign(window, { history: { replaceState: vi.fn() } });
+    let releaseHolder!: () => void;
+    const { withAuthSessionLock } = await import("../../src/net/authCoordination.ts");
+    const { LoginOverlay, clearAuthStorage } = await import("../../src/ui/LoginOverlay.ts");
+    const holding = withAuthSessionLock(() => new Promise<void>((resolve) => { releaseHolder = resolve; }));
+    await Promise.resolve();
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(async () => jsonResponse({ token: "new-token", account: ACCOUNT, characters: [] }))
+      .mockImplementationOnce(async () => jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const login = new LoginOverlay().openLogin();
+    const logout = clearAuthStorage();
+    releaseHolder();
+    await holding;
+    await login;
+    await expect(logout).resolves.toBe("confirmed");
+    expect(local.getItem("paws.auth.token")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves queued sign-out across legacy promotion followed by a 401", async () => {
+    const local = makeStorage();
+    const session = makeStorage({ "paws.auth.token": "legacy-token", "paws.auth.account": JSON.stringify(ACCOUNT) });
+    stubWindow(local, session);
+    installQueuedLocks();
+    let releaseFirst!: (response: Response) => void;
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { releaseFirst = resolve; }))
+      .mockImplementationOnce(async () => jsonResponse({ error: "expired" }, 401))
+      .mockImplementationOnce(async () => jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { LoginOverlay, clearAuthStorage } = await import("../../src/ui/LoginOverlay.ts");
+    const first = new LoginOverlay().checkExistingSession();
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const second = new LoginOverlay().checkExistingSession();
+    const logout = clearAuthStorage();
+    releaseFirst(jsonResponse({ account: ACCOUNT, characters: [] }));
+    await first;
+    await second;
+    await expect(logout).resolves.toBe("confirmed");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(local.getItem("paws.auth.token")).toBeNull();
+  });
+
+  it("does not lose an explicit sign-out queued during silent-resume PKCE preparation", async () => {
+    const local = makeStorage({ "paws.auth.token": "old-token", "paws.auth.sessionGeneration": "original", "paws.auth.account": JSON.stringify(ACCOUNT) });
+    stubWindow(local);
+    installQueuedLocks();
+    const realCrypto = globalThis.crypto;
+    let releaseDigest!: (value: ArrayBuffer) => void;
+    let digestStarted!: () => void;
+    const started = new Promise<void>((resolve) => { digestStarted = resolve; });
+    vi.stubGlobal("crypto", {
+      getRandomValues: realCrypto.getRandomValues.bind(realCrypto),
+      randomUUID: realCrypto.randomUUID.bind(realCrypto),
+      subtle: { digest: () => { digestStarted(); return new Promise<ArrayBuffer>((resolve) => { releaseDigest = resolve; }); } },
+    });
+    Object.assign(window.location, { assign: vi.fn() });
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(async () => jsonResponse({ error: "expired" }, 401))
+      .mockImplementationOnce(async () => jsonResponse({ url: "https://hub.example/authorize" }))
+      .mockImplementationOnce(async () => jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { LoginOverlay, clearAuthStorage } = await import("../../src/ui/LoginOverlay.ts");
+    const overlay = new LoginOverlay();
+    await overlay.checkExistingSession();
+    const resume = overlay.trySilentResume();
+    await started;
+    const logout = clearAuthStorage();
+    releaseDigest(new Uint8Array(32).buffer);
+    await resume;
+    await expect(logout).resolves.toBe("confirmed");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(local.getItem("paws.auth.token")).toBeNull();
+  });
+});
+
 describe("admin authentication", () => {
   it("does not send a queued action using a replacement account's session", async () => {
     const local = makeStorage({ "paws.auth.token": "token-a", "paws.auth.sessionGeneration": "generation-a" });
@@ -280,7 +364,7 @@ describe("admin authentication", () => {
   it("sends the raw shared bearer token rather than relying on a possibly stale cookie", async () => {
     const local = makeStorage({ "paws.auth.token": "header.payload.signature" });
     stubWindow(local);
-    const fetchMock = vi.fn(async () => jsonResponse({ tier: "admin" }));
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => jsonResponse({ tier: "admin", accountId: 1, sessionId: "family-a", identityNonce: (init.headers as Record<string, string>)["X-Admin-Identity-Nonce"] }));
     vi.stubGlobal("fetch", fetchMock);
     const { api } = await import("../../src/admin/api.ts");
     await api.get("/api/admin/tier");
@@ -300,6 +384,18 @@ describe("logout", () => {
     await clearSession();
     expect(readAuthToken()).toBeNull();
     expect(local.getItem("paws.auth.sessionGeneration")).not.toBeNull();
+  });
+
+  it.each(["HTML success", "missing acknowledgement", "false acknowledgement"])("does not claim server logout was confirmed after %s", async (kind) => {
+    const local = makeStorage({ "paws.auth.token": "the-current-token" });
+    stubWindow(local);
+    const payload = kind === "HTML success"
+      ? new Response("<html>fallback</html>", { status: 200, headers: { "Content-Type": "text/html" } })
+      : jsonResponse(kind === "missing acknowledgement" ? {} : { ok: false });
+    vi.stubGlobal("fetch", vi.fn(async () => payload));
+    const { clearAuthStorage } = await import("../../src/ui/LoginOverlay.ts");
+    await expect(clearAuthStorage()).resolves.toBe("unconfirmed");
+    expect(local.getItem("paws.auth.token")).toBeNull();
   });
 
   it("sends the stored bearer token before clearing local credentials", async () => {

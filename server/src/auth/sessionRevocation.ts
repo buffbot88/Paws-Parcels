@@ -140,7 +140,7 @@ export function claimSessionRefresh(
     const account = db.prepare("SELECT status FROM accounts WHERE id = ? AND ashat_user_id = ?")
       .get(accountId, ashatUserId) as { status?: string } | undefined;
     const historyPresent = recordedFamilyExpiry(sessionId, accountId) !== null;
-    const claimed = account !== undefined && account.status !== "suspended" && account.status !== "banned" &&
+    const claimed = account !== undefined && account.status === "active" &&
       nowSeconds < expiresAtSeconds + (authConfig.sessionRefreshGraceSeconds ?? 0) &&
       nowSeconds - sessionStartedAt <= (authConfig.absoluteSessionTtlSeconds ?? 604_800) &&
       (!historyComplete || historyPresent) &&

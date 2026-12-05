@@ -91,6 +91,7 @@ vi.mock("../../server/src/models/Character.ts", () => ({
 }));
 
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { closeDb, getDb } from "../../server/src/db/connection.ts";
 import {
   extractBearerToken,
   generateAccessToken,
@@ -284,13 +285,15 @@ function makeRes(): MockResponse {
 }
 
 beforeEach(() => {
+  getDb().exec("CREATE TABLE accounts (id INTEGER PRIMARY KEY, status TEXT NOT NULL); INSERT INTO accounts (id, status) VALUES (7, 'active')");
   resetOidcCache();
   vi.spyOn(globalThis, "fetch").mockImplementation(makeOidcFetcher());
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  await closeDb();
 });
 
 // ===== extractBearerToken =====

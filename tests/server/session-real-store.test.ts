@@ -97,6 +97,63 @@ afterEach(async () => {
 });
 
 describe("real-store session revocation and refresh boundaries", () => {
+  it("rejects access if the account suspension status cannot be read", async () => {
+    const token = await session();
+    const db = getDb();
+    const prepare = db.prepare.bind(db);
+    const spy = vi.spyOn(db, "prepare").mockImplementation((sql: string) => {
+      if (sql.includes("SELECT status FROM accounts")) throw new Error("simulated status lookup failure");
+      return prepare(sql);
+    });
+    try {
+      const result = await access(token);
+      expect(result.statusCode).toBe(503);
+      expect(result.body.error).toBe("ACCOUNT_STATUS_UNAVAILABLE");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("does not consume a refresh token when the suspension-status lookup fails", async () => {
+    const token = await session();
+    const db = getDb();
+    const prepare = db.prepare.bind(db);
+    const spy = vi.spyOn(db, "prepare").mockImplementation((sql: string) => {
+      if (sql.includes("SELECT status FROM accounts WHERE id = ? LIMIT 1")) throw new Error("simulated status lookup failure");
+      return prepare(sql);
+    });
+    try {
+      const result = await refresh(token);
+      expect(result.statusCode).toBe(503);
+      expect(result.body.error).toBe("ACCOUNT_STATUS_UNAVAILABLE");
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await refresh(token)).statusCode).toBe(200);
+  });
+
+  it("does not refresh if account status becomes unknown before the atomic claim", async () => {
+    const token = await session();
+    const db = getDb();
+    const prepare = db.prepare.bind(db);
+    let changed = false;
+    const spy = vi.spyOn(db, "prepare").mockImplementation((sql: string) => {
+      if (!changed && sql.includes("SELECT status FROM accounts WHERE id = ? AND ashat_user_id = ?")) {
+        changed = true;
+        prepare("UPDATE accounts SET status = 'unrecognized' WHERE id = ?").run(accountId);
+      }
+      return prepare(sql);
+    });
+    try {
+      expect((await refresh(token)).statusCode).not.toBe(200);
+      expect(changed).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    db.prepare("UPDATE accounts SET status = 'active' WHERE id = ?").run(accountId);
+    expect((await refresh(token)).statusCode).toBe(200);
+  });
+
   it("keeps a logout revoked throughout the refresh grace, then expires it", async () => {
     const token = await session();
     const jti = decodeJwt(token).jti!;

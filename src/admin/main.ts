@@ -14,6 +14,7 @@ import { renderRoles } from "./screens/roles.ts";
 import { renderAdminUsers } from "./screens/adminUsers.ts";
 import { renderItems } from "./screens/items.ts";
 import { renderItemEditor } from "./screens/itemEditor.ts";
+import { captureAuthSession, isCurrentAuthSession } from "../ui/LoginOverlay.ts";
 
 function renderAccessDenied(container: HTMLElement, message: string): void {
   container.replaceChildren(
@@ -42,6 +43,52 @@ async function boot(): Promise<void> {
   const container = document.getElementById("admin-app");
   if (container === null) return;
 
+  const initialSession = captureAuthSession();
+  let panelBlocked = false;
+  let shellReady = false;
+  let storageRevision = 0;
+  let displayedHash = window.location.hash || "#/";
+  let hiddenRouteHash: string | null = null;
+  const clearOverlays = (): void => {
+    document.querySelectorAll(".admin-modal-backdrop, .admin-toast-stack").forEach((node) => node.remove());
+  };
+  const blockPanel = (): void => {
+    panelBlocked = true;
+    storageRevision++;
+    clearOverlays();
+    container.hidden = false;
+    renderAccessDenied(container, "The shared session changed or could not be verified. Sign in again and reload the admin panel.");
+  };
+  window.addEventListener("storage", (event) => {
+    if (panelBlocked || (event.key !== null && event.key !== "paws.auth.token" && event.key !== "paws.auth.sessionGeneration")) return;
+    const current = captureAuthSession();
+    if (!shellReady || initialSession === null || current === null || current.generation !== initialSession.generation) {
+      blockPanel();
+      return;
+    }
+    // Hide previously displayed account data while the replacement bearer is
+    // checked. A normal rotation may unhide it only after same-family proof.
+    const revision = ++storageRevision;
+    if (hiddenRouteHash === null) hiddenRouteHash = displayedHash;
+    container.hidden = true;
+    clearOverlays();
+    void api.get<TierInfo>("/api/admin/tier").then((fresh) => {
+      if (panelBlocked || revision !== storageRevision) return;
+      if (!isCurrentAuthSession(current) || fresh.tier === "none") { blockPanel(); return; }
+      if (hiddenRouteHash !== window.location.hash) {
+        // Do not route here: an editor's unsaved-change guard may not have
+        // received the queued hashchange yet. Restore the displayed route and
+        // let the user choose the destination again once verification ends.
+        window.history.replaceState(window.history.state, "", hiddenRouteHash || "#/");
+        toast("Navigation paused while the session was checked. Select your destination again.", "info");
+      }
+      hiddenRouteHash = null;
+      container.hidden = false;
+    }).catch(() => {
+      if (!panelBlocked && revision === storageRevision) blockPanel();
+    });
+  });
+
   // The admin panel reuses the game client's session (same origin + cookie).
   // No stored account and no valid session both land on the same screen.
   const cached = readCachedAccount();
@@ -55,6 +102,10 @@ async function boot(): Promise<void> {
     return;
   }
 
+  if (panelBlocked || initialSession === null || !isCurrentAuthSession(initialSession)) {
+    blockPanel();
+    return;
+  }
   if (tier.tier === "none") {
     renderAccessDenied(container, "Your account does not have admin-panel access. Admin tiers are derived from your ASHAT Hub role.");
     return;
@@ -70,8 +121,13 @@ async function boot(): Promise<void> {
     // keep the dev fallback — overview failures surface per-screen
   }
 
+  if (panelBlocked || !isCurrentAuthSession(initialSession)) {
+    blockPanel();
+    return;
+  }
   const shell = new AdminShell(tier, env);
   shell.mount(container);
+  shellReady = true;
 
   const router = new HashRouter();
   let currentHash = "#/";
@@ -79,6 +135,7 @@ async function boot(): Promise<void> {
   function route(content: HTMLElement, breadcrumb: string[], hash: string, render: () => void): void {
     shell.setActive(breadcrumb, hash);
     currentHash = hash;
+    displayedHash = window.location.hash || "#/";
     render();
   }
 
@@ -124,6 +181,7 @@ async function boot(): Promise<void> {
   }
 
   window.addEventListener("hashchange", () => {
+    if (panelBlocked || container.hidden || (window.location.hash || "#/") === displayedHash) return;
     if (!router.resolve()) {
       // Unknown hash → dashboard.
       window.location.hash = "#/";
@@ -132,6 +190,7 @@ async function boot(): Promise<void> {
 
   // Surface a permission change (e.g. an admin demoted mid-session).
   window.setInterval(() => {
+    if (panelBlocked || container.hidden) return;
     void api.get<TierInfo>("/api/admin/tier").then((fresh) => {
       if (fresh.tier === "none") {
         toast("Your admin access was revoked.", "error");

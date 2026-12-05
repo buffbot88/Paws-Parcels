@@ -134,8 +134,6 @@ async function main(): Promise<void> {
   const serveClientFile =
     staticDir !== ""
       ? createStaticClientServer(staticDir, {
-          "/BrowseAssets": "deploy/asset-catalog",
-          "/asset-catalog": "deploy/asset-catalog",
           "/reference/assets": "reference/assets",
         })
       : null;

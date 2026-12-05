@@ -65,6 +65,13 @@ export function createStaticClientServer(
       return false;
     }
 
+    // Retired catalog paths must not become public again if an old catalog
+    // directory remains in the webroot or is accidentally mounted.
+    if (
+      pathname === "/BrowseAssets" || pathname.startsWith("/BrowseAssets/") ||
+      pathname === "/asset-catalog" || pathname.startsWith("/asset-catalog/")
+    ) return false;
+
     // `/game` is the explicit play surface. A trailing slash would make the
     // built client's relative asset URLs resolve under `/game/static/...`, so
     // canonicalize it before serving the shared index.html shell.

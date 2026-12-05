@@ -35,7 +35,7 @@ export function middleware(
       res.setHeader("Access-Control-Allow-Credentials", "true");
     }
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-CSRF, X-Admin-Step-Up");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-CSRF, X-Admin-Step-Up, X-Admin-Identity-Nonce");
     res.setHeader("Access-Control-Max-Age", "86400");
 
     if (req.method === "OPTIONS") {
@@ -57,6 +57,9 @@ export function middleware(
       // malformed URL falls through to routing (404)
     }
     if (isAdminApiPath(pathname)) {
+      // Admin responses contain account-specific or privileged data and must
+      // not be replayed by browser or intermediary caches between sessions.
+      res.setHeader("Cache-Control", "no-store, private");
       // Lazy import avoids a config-loader cycle at module init.
       void import("../auth/adminHardening.ts").then(({ CSRF_COOKIE, CSRF_HEADER, issueCsrfToken, csrfMatches }) => {
         const cookieValue = readCookie(req.headers.cookie, CSRF_COOKIE);

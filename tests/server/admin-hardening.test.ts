@@ -56,15 +56,16 @@ function makeReqRes(opts: {
   url?: string;
   cookie?: string;
   csrfHeader?: string;
-}): { req: IncomingMessage; res: ServerResponse; setStatus: () => number; setCookie: () => string | null; ended: () => boolean } {
+}): { req: IncomingMessage; res: ServerResponse; setStatus: () => number; setCookie: () => string | null; cacheControl: () => string | null; ended: () => boolean } {
   const headers: Record<string, string> = {};
   if (opts.cookie !== undefined) headers.cookie = opts.cookie;
   if (opts.csrfHeader !== undefined) headers[CSRF_HEADER] = opts.csrfHeader;
-  const state = { status: 0, cookie: null as string | null, ended: false };
+  const state = { status: 0, cookie: null as string | null, cacheControl: null as string | null, ended: false };
   const req = { method: opts.method, url: opts.url ?? "/", headers } as unknown as IncomingMessage;
   const res = {
     setHeader: (name: string, value: string) => {
       if (name === "Set-Cookie") state.cookie = value;
+      if (name === "Cache-Control") state.cacheControl = value;
       return res;
     },
     writeHead: (status: number) => { state.status = status; return res; },
@@ -75,6 +76,7 @@ function makeReqRes(opts: {
     res,
     setStatus: () => state.status,
     setCookie: () => state.cookie,
+    cacheControl: () => state.cacheControl,
     ended: () => state.ended,
   };
 }
@@ -94,6 +96,20 @@ describe("isAdminApiPath", () => {
     expect(isAdminApiPath("/api/admin/csrf")).toBe(false);
     expect(isAdminApiPath("/api/characters")).toBe(false);
     expect(isAdminApiPath("/api/admin")).toBe(false); // no bare /api/admin route
+  });
+});
+
+describe("admin cache protection", () => {
+  it.each(["GET", "POST"])("marks admin %s responses private and no-store", async (method) => {
+    const { req, res, cacheControl } = makeReqRes({ method, url: "/api/admin/players" });
+    await middleware(req, res);
+    expect(cacheControl()).toBe("no-store, private");
+  });
+
+  it("does not apply the admin policy to unrelated routes", async () => {
+    const { req, res, cacheControl } = makeReqRes({ method: "GET", url: "/api/characters" });
+    await middleware(req, res);
+    expect(cacheControl()).toBeNull();
   });
 });
 

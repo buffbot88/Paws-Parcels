@@ -250,7 +250,11 @@ export async function clearAuthStorage(): Promise<LogoutResult> {
           method: "POST", credentials: "include", signal: AbortSignal.timeout(15_000),
           ...(current !== null ? { headers: { Authorization: `Bearer ${current.token}` } } : {}),
         });
-        confirmed = res.ok;
+        // A proxy or fallback page can return HTTP 200 without revoking this
+        // session. Confirm the server's explicit logout acknowledgement too.
+        const payload: unknown = res.ok ? await res.json() : null;
+        confirmed = res.ok && payload !== null && typeof payload === "object" &&
+          (payload as { ok?: unknown }).ok === true;
       } catch { /* local sign-out still proceeds; caller shows a warning */ }
       const cleared = clearLocalAuthStorage();
       return !cleared ? "local_failed" : confirmed ? "confirmed" : "unconfirmed";

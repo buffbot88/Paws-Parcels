@@ -21,6 +21,7 @@ export function renderPlayers(content: HTMLElement): void {
   const filters: Filters = { search: "", status: "", levelMin: "", levelMax: "" };
   let offset = 0;
   let selected = new Set<number>();
+  let latestLoad = 0;
 
   const bulkbar = el("div", { class: "admin-bulkbar", hidden: true });
   const tableWrap = el("div", { class: "admin-table-wrap" }, skeletonTable());
@@ -100,11 +101,13 @@ export function renderPlayers(content: HTMLElement): void {
   }
 
   async function load(): Promise<void> {
+    const loadId = ++latestLoad;
     clear(tableWrap);
     tableWrap.append(skeletonTable());
     clear(pagination);
     try {
       const result = await api.get<{ players: PlayerRow[]; total: number }>(`/api/admin/players?${querystring()}`);
+      if (loadId !== latestLoad) return;
       clear(tableWrap);
       if (result.players.length === 0) {
         tableWrap.append(emptyState("🐾", "No players match these filters."));
@@ -114,6 +117,7 @@ export function renderPlayers(content: HTMLElement): void {
       updateBulkbar(result.total);
       renderPagination(result.total);
     } catch (err) {
+      if (loadId !== latestLoad) return;
       clear(tableWrap);
       tableWrap.append(emptyState("⚠️", err instanceof Error ? err.message : "Failed to load players."));
     }

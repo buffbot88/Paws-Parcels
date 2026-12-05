@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extractBearerToken, verifyAccessToken } from "../auth/index.ts";
+import { extractBearerToken, verifyAccessToken, type AccessTokenPayload } from "../auth/index.ts";
 import { isSessionFamilyRevoked, isSessionRevoked } from "../auth/sessionRevocation.ts";
 import { readSessionCookie } from "../auth/sessionCookie.ts";
 import { getAccountByAshatId, type AccountRow } from "../models/Account.ts";
@@ -15,6 +15,11 @@ const BLOCKED_ACCOUNT_STATUSES = new Set(["suspended", "banned"]);
 /** True when an account status forbids play (suspended or banned). */
 export function isBlockedAccountStatus(status: string | null): boolean {
   return status !== null && BLOCKED_ACCOUNT_STATUSES.has(status);
+}
+
+/** Missing, unreadable or unexpected status must not grant access. */
+export function isKnownAccountStatus(status: string | null): boolean {
+  return status === "active" || isBlockedAccountStatus(status);
 }
 
 /**
@@ -40,6 +45,14 @@ export async function requireAccount(
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<AccountRow | null> {
+  return (await requireAccountSession(req, res))?.account ?? null;
+}
+
+/** Authenticate once and retain the verified session identity for binding. */
+export async function requireAccountSession(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<{ account: AccountRow; session: AccessTokenPayload } | null> {
   const authHeader = req.headers["authorization"];
   const token =
     extractBearerToken(typeof authHeader === "string" ? authHeader : undefined) ??
@@ -69,7 +82,11 @@ export async function requireAccount(
     return null;
   }
   const status = await getAccountStatus(account.id);
-  if (status !== null && BLOCKED_ACCOUNT_STATUSES.has(status)) {
+  if (!isKnownAccountStatus(status)) {
+    errorResponse(res, 503, "ACCOUNT_STATUS_UNAVAILABLE", "Account status could not be verified — try again later");
+    return null;
+  }
+  if (isBlockedAccountStatus(status)) {
     errorResponse(
       res,
       403,
@@ -78,7 +95,7 @@ export async function requireAccount(
     );
     return null;
   }
-  return account;
+  return { account, session: payload };
 }
 
 /** Read the account status column (migration 001) for ban enforcement. */

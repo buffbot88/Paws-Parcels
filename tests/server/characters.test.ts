@@ -197,7 +197,7 @@ async function authedReq(): Promise<{ authHeader: string }> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getDb().exec("CREATE TABLE revoked_sessions (jti TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at TEXT NOT NULL)");
+  getDb().exec("CREATE TABLE revoked_sessions (jti TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at TEXT NOT NULL); CREATE TABLE accounts (id INTEGER PRIMARY KEY, status TEXT NOT NULL); INSERT INTO accounts (id, status) VALUES (7, 'active')");
 });
 
 afterEach(async () => {

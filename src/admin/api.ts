@@ -1,5 +1,5 @@
 /** Typed admin API client shared by all panel screens. */
-import { captureAuthSession, isCurrentAuthSession, signOutWithWarning } from "../ui/LoginOverlay.ts";
+import { captureAuthSession, isCurrentAuthSession, signOutWithWarning, type AuthSessionSnapshot } from "../ui/LoginOverlay.ts";
 import { withAuthSessionLock } from "../net/authCoordination.ts";
 
 export interface ApiError extends Error {
@@ -11,6 +11,101 @@ const ACCOUNT_KEY = "paws.auth.account";
 
 /** Bind this panel instance to the login it first used. */
 let panelGeneration: string | null | undefined;
+let panelIdentity: { accountId: number; sessionId: string } | undefined;
+// A read must not update this panel from a snapshot older than a dispatched
+// mutation. This covers this panel instance; it is not cross-tab invalidation.
+let mutationRevision = 0;
+let mutationsInFlight = 0;
+
+function sessionChanged(message: string): ApiError {
+  const error = new Error(message) as ApiError;
+  error.code = "SESSION_CHANGED";
+  error.status = 409;
+  return error;
+}
+
+function requireCurrent(snapshot: AuthSessionSnapshot, message: string): void {
+  if (!isCurrentAuthSession(snapshot)) throw sessionChanged(message);
+}
+
+function actionUnconfirmed(): ApiError {
+  const error = new Error("The action could not be confirmed and may have succeeded or may still be processing. Do not retry while its outcome is unknown; a status check may be premature.") as ApiError;
+  error.code = "ACTION_UNCONFIRMED";
+  error.status = 0;
+  return error;
+}
+
+function staleRead(): ApiError {
+  const error = new Error("The view changed while loading. Refresh it before continuing.") as ApiError;
+  error.code = "STALE_READ";
+  error.status = 409;
+  return error;
+}
+
+/** Step-up has its own response shape; ordinary admin mutations return ok. */
+function hasMutationAcknowledgement(path: string, payload: unknown): boolean {
+  if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const value = payload as Record<string, unknown>;
+  const pathname = path.split("?", 1)[0] ?? "";
+  if (pathname === "/api/admin/step-up") {
+    return typeof value.token === "string" && value.token.length > 0 &&
+      typeof value.expiresAt === "number" && Number.isFinite(value.expiresAt) && value.expiresAt > 0 &&
+      typeof value.ttlSeconds === "number" && Number.isFinite(value.ttlSeconds) && value.ttlSeconds >= 0;
+  }
+  if (value.ok !== true) return false;
+  if (/^\/api\/admin\/items(?:\/[^/]+(?:\/(?:duplicate|restore))?)?$/.test(pathname)) {
+    const item = value.item;
+    if (item === null || typeof item !== "object" || Array.isArray(item)) return false;
+    const candidate = item as Record<string, unknown>;
+    if (!Number.isSafeInteger(candidate.id) || (candidate.id as number) <= 0 ||
+        typeof candidate.name !== "string" || candidate.name === "") return false;
+    // Update/archive/restore must acknowledge the requested item; duplicate
+    // creates a different item, so its new ID intentionally differs.
+    const target = /^\/api\/admin\/items\/([^/]+)(?:\/restore)?$/.exec(pathname);
+    if (target === null) return true;
+    // Mirror the server's positive integer coercion, including noncanonical
+    // numeric strings such as 1e0; the duplicate route is excluded above.
+    let targetId: number;
+    try { targetId = Number(decodeURIComponent(target[1] ?? "")); }
+    catch { return false; }
+    return Number.isSafeInteger(targetId) && targetId > 0 && targetId === candidate.id;
+  }
+  return true;
+}
+
+/** Verify each captured bearer on the server before using it in this panel. */
+async function verifyPanelIdentity(snapshot: AuthSessionSnapshot): Promise<TierInfo> {
+  requireCurrent(snapshot, "The session changed. Reload the admin panel before continuing.");
+  const nonce = crypto.randomUUID();
+  const res = await fetch("/api/admin/tier", {
+    method: "GET", credentials: "include", cache: "no-store", signal: AbortSignal.timeout(15_000),
+    headers: { Authorization: `Bearer ${snapshot.token}`, "X-Admin-Identity-Nonce": nonce },
+  });
+  let payload: unknown;
+  try { payload = await res.json(); } catch { payload = null; }
+  requireCurrent(snapshot, "The session changed. Reload the admin panel before continuing.");
+  if (!res.ok) {
+    const err = new Error((payload as { message?: string } | null)?.message ?? `Request failed (${res.status})`) as ApiError;
+    err.code = (payload as { error?: string } | null)?.error ?? "REQUEST_FAILED";
+    err.status = res.status;
+    throw err;
+  }
+  const candidate = payload as Partial<TierInfo> | null;
+  if (!candidate || candidate.identityNonce !== nonce || !Number.isSafeInteger(candidate.accountId) ||
+      typeof candidate.sessionId !== "string" || candidate.sessionId === "" ||
+      typeof candidate.tier !== "string" || !["none", "support", "moderator", "admin", "developer"].includes(candidate.tier)) {
+    const err = new Error("The server could not verify the admin panel's session identity.") as ApiError;
+    err.code = "IDENTITY_UNAVAILABLE";
+    err.status = 503;
+    throw err;
+  }
+  const identity = { accountId: candidate.accountId as number, sessionId: candidate.sessionId };
+  if (panelIdentity === undefined) panelIdentity = identity;
+  else if (panelIdentity.accountId !== identity.accountId || panelIdentity.sessionId !== identity.sessionId) {
+    throw sessionChanged("The account or login changed. Reload the admin panel before continuing.");
+  }
+  return candidate as TierInfo;
+}
 
 /** The signed-in account cached by the game client (role lives here). */
 export interface CachedAccount {
@@ -87,48 +182,71 @@ async function request<T>(
   }
   if (panelGeneration === undefined) panelGeneration = originating.generation;
   if (panelGeneration !== originating.generation) {
-    const error = new Error("The session changed. Reload the admin panel before continuing.") as ApiError;
-    error.code = "SESSION_CHANGED";
-    error.status = 409;
-    throw error;
+    throw sessionChanged("The session changed. Reload the admin panel before continuing.");
   }
-  return withAuthSessionLock(async () => {
-  if (!isCurrentAuthSession(originating)) {
-    const error = new Error("The session changed before the action was sent. Reload the admin panel.") as ApiError;
-    error.code = "SESSION_CHANGED";
-    error.status = 409;
-    throw error;
-  }
-  const headers: Record<string, string> = { ...extraHeaders };
-  headers.Authorization = `Bearer ${originating.token}`;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET" && method !== "HEAD") {
-    const csrf = await ensureCsrfToken(originating.token);
-    if (csrf !== null) headers[CSRF_HEADER] = csrf;
-  }
-  const res = await fetch(path, {
-    method,
-    headers,
-    credentials: "include",
-    signal: AbortSignal.timeout(15_000),
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  let payload: unknown = null;
-  try {
-    payload = await res.json();
-  } catch {
-    // non-JSON response body — treated as generic error below
-  }
-  if (!res.ok) {
-    const err = new Error(
-      (payload as { message?: string } | null)?.message ?? `Request failed (${res.status})`,
-    ) as ApiError;
-    err.code = (payload as { error?: string } | null)?.error ?? "REQUEST_FAILED";
-    err.status = res.status;
-    throw err;
-  }
-  return payload as T;
-  });
+  const mutating = method !== "GET" && method !== "HEAD";
+  const readRevision = mutationRevision;
+  const perform = async (): Promise<T> => {
+    const tier = await verifyPanelIdentity(originating);
+    if (method === "GET" && path === "/api/admin/tier") {
+      if (readRevision !== mutationRevision || mutationsInFlight > 0) throw staleRead();
+      return tier as T;
+    }
+    const headers: Record<string, string> = { ...extraHeaders };
+    headers.Authorization = `Bearer ${originating.token}`;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (mutating) {
+      const csrf = await ensureCsrfToken(originating.token);
+      if (csrf !== null) headers[CSRF_HEADER] = csrf;
+    }
+    requireCurrent(originating, "The session changed before the action was sent. Reload the admin panel.");
+    if (mutating) {
+      mutationRevision++;
+      mutationsInFlight++;
+    }
+    try {
+      let res: Response;
+      try {
+        res = await fetch(path, {
+          method,
+          headers,
+          credentials: "include",
+          cache: "no-store",
+          signal: AbortSignal.timeout(15_000),
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+      } catch (error) {
+        if (mutating) throw actionUnconfirmed();
+        if (readRevision !== mutationRevision || mutationsInFlight > 0) throw staleRead();
+        throw error;
+      }
+      let payload: unknown = null;
+      try { payload = await res.json(); }
+      catch { if (mutating && res.ok) throw actionUnconfirmed(); }
+      if (mutating && res.status >= 500) throw actionUnconfirmed();
+      requireCurrent(originating, mutating
+        ? "The session changed while the action was in flight. It may have succeeded; check before retrying."
+        : "The session changed while the request was in flight. Reload the admin panel.");
+      if (!mutating && (readRevision !== mutationRevision || mutationsInFlight > 0)) throw staleRead();
+      if (!res.ok) {
+        const err = new Error((payload as { message?: string } | null)?.message ?? `Request failed (${res.status})`) as ApiError;
+        err.code = (payload as { error?: string } | null)?.error ?? "REQUEST_FAILED";
+        err.status = res.status;
+        throw err;
+      }
+      if (mutating && !hasMutationAcknowledgement(path, payload)) throw actionUnconfirmed();
+      return payload as T;
+    } finally {
+      // Even a lost or malformed response may have changed server state.
+      if (mutating) {
+        mutationsInFlight--;
+        mutationRevision++;
+      }
+    }
+  };
+  // Reads carry the captured bearer and verify its server identity, so they do
+  // not have to occupy the auth lock while waiting for unrelated network I/O.
+  return mutating ? withAuthSessionLock(perform) : perform();
 }
 
 export const api = {
@@ -241,6 +359,9 @@ export interface ServerSettings {
 }
 
 export interface TierInfo {
+  accountId: number;
+  sessionId: string;
+  identityNonce: string;
   tier: "none" | "support" | "moderator" | "admin" | "developer";
   role: string;
   username: string;
