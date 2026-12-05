@@ -102,6 +102,7 @@ export class CharacterProfilePanel {
   private profile: CharacterProfileData | null = null;
   private tab: ProfileTab = "info";
   private busy = false;
+  private profileRequest = 0;
 
   mount(): void {
     CharacterProfilePanel.instance = this;
@@ -176,12 +177,16 @@ export class CharacterProfilePanel {
     this.token = token;
     this.tab = "info";
     this.profile = null;
+    if (this.content !== null) this.content.textContent = "";
+    const title = this.root?.querySelector<HTMLHeadingElement>(".profile-panel__title");
+    if (title !== null && title !== undefined) title.textContent = "Character";
     this.root!.hidden = false;
     this.setStatus("Opening the courier ledger…");
     void this.load();
   }
 
   close(): void {
+    this.profileRequest += 1;
     if (this.root !== null) this.root.hidden = true;
   }
 
@@ -196,6 +201,7 @@ export class CharacterProfilePanel {
   }
 
   destroy(): void {
+    this.profileRequest += 1;
     if (CharacterProfilePanel.instance === this) CharacterProfilePanel.instance = null;
     document.removeEventListener("keydown", this.handleKeyDown);
     this.root?.remove();
@@ -206,17 +212,22 @@ export class CharacterProfilePanel {
 
   private async load(): Promise<void> {
     if (this.characterId === null || this.token === null) return;
+    const request = ++this.profileRequest;
+    const characterId = this.characterId;
+    const token = this.token;
     try {
-      const response = await fetch(apiPath(`/api/characters/${this.characterId}/profile`), {
-        headers: { Authorization: `Bearer ${this.token}` },
+      const response = await fetch(apiPath(`/api/characters/${characterId}/profile`), {
+        headers: { Authorization: `Bearer ${token}` },
         credentials: "omit",
       });
       const body = (await response.json().catch(() => null)) as { profile?: CharacterProfileData; message?: string } | null;
+      if (request !== this.profileRequest) return;
       if (!response.ok || body?.profile === undefined) throw new Error(body?.message ?? "Profile unavailable");
       this.profile = body.profile;
       this.setStatus("");
       this.render();
     } catch (err) {
+      if (request !== this.profileRequest) return;
       this.setStatus(err instanceof Error ? err.message : "The courier ledger could not be opened.");
     }
   }
