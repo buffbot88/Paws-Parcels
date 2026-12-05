@@ -172,7 +172,8 @@ export class QuestTracker {
 
   private render(): void {
     const active = this.quests.find((quest) => quest.state === "active");
-    const available = this.quests.find((quest) => quest.state === "available");
+    const available = this.quests.find((quest) => quest.state === "available" && quest.questId === this.offeredQuestId)
+      ?? this.quests.find((quest) => quest.state === "available");
     const next = active ?? available;
     const tutorial = this.quests.filter((quest) => !quest.sideQuest);
     // The circuit size comes from the server's quest snapshots, so the
