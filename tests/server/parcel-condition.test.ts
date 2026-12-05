@@ -152,6 +152,29 @@ describe("parcel condition on deliveries", () => {
     expect(done.message).toContain("arrived good");
   });
 
+  it.each([
+    { name: "pristine", tiles: 0, reward: 8 },
+    { name: "good", tiles: 76, reward: 7 },
+    { name: "damaged", tiles: 260, reward: 4 },
+  ])("records the actual Stamp grant for a $name delivery", async ({ name, tiles, reward }) => {
+    const id = await makeCharacter(`audit-${name}`);
+    getDb().prepare("UPDATE characters SET stamps = ? WHERE id = ?").run(17, id);
+    expect((await acceptQuest(id, "quest-village-welcome")).ok).toBe(true);
+    walk(id, tiles);
+
+    const done = await completeDelivery(id, "npc-biscuit");
+    expect(done.ok).toBe(true);
+    if (!done.ok) throw new Error("delivery failed");
+    expect(done.stamps).toBe(17 + reward);
+    const character = getDb().prepare("SELECT stamps FROM characters WHERE id = ?").get(id) as { stamps: number };
+    const events = getDb().prepare("SELECT quantity, balance_after, reason FROM audit_economy_events WHERE character_id = ? AND event_type = 'quest_reward'").all(id);
+    expect(character.stamps).toBe(done.stamps);
+    expect(events).toEqual([{ quantity: reward, balance_after: done.stamps, reason: "quest-village-welcome" }]);
+
+    expect((await completeDelivery(id, "npc-biscuit")).ok).toBe(false);
+    expect(getDb().prepare("SELECT COUNT(*) AS count FROM audit_economy_events WHERE character_id = ? AND event_type = 'quest_reward'").get(id)).toEqual({ count: 1 });
+  });
+
   it("still completes a damaged parcel, for the reduced reward", async () => {
     const id = await makeCharacter("parcel-damaged");
     expect((await acceptQuest(id, "quest-village-welcome")).ok).toBe(true);

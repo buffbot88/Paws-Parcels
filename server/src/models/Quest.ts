@@ -267,7 +267,8 @@ export async function completeDelivery(characterId: number, targetNpcId: string)
     Number(levelRow?.skill_points ?? 0),
     nextXp,
   );
-  const newStamps = oldStamps + Math.max(0, Math.round(active.stampReward * parcelMultiplier));
+  const stampReward = Math.max(0, Math.round(active.stampReward * parcelMultiplier));
+  const newStamps = oldStamps + stampReward;
   const rankReward = active.courierRankReward ?? null;
   const reputationNpcId = active.friendshipNpcId ?? null;
   const reputationPoints = Math.max(0, active.reputationPoints ?? active.friendshipReward ?? 0);
@@ -309,7 +310,7 @@ export async function completeDelivery(characterId: number, targetNpcId: string)
         .run(characterId, rewardItemDefinitionId, 1, newStamps, `quest_reward_item:${active.id}`);
     }
     db.prepare("INSERT INTO audit_economy_events (character_id, event_type, quantity, balance_after, reason) VALUES (?, 'quest_reward', ?, ?, ?)")
-      .run(characterId, active.stampReward, newStamps, active.id);
+      .run(characterId, stampReward, newStamps, active.id);
     db.exec("COMMIT");
     clearParcelTravel(characterId);
   } catch (err) {
