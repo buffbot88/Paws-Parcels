@@ -560,6 +560,19 @@ export async function releaseKey(page: Page, key: string): Promise<void> {
   await page.keyboard.up(key);
 }
 
+/** Walk west from the spawn to the clear path beside the solid central garden. */
+export async function walkWestOfGarden(page: Page): Promise<void> {
+  let probe = await readGameProbe(page);
+  for (let burst = 0; (probe.player?.x ?? Infinity) > 34.5 * TILE_SIZE && burst < 20; burst += 1) {
+    await holdKey(page, "a");
+    await page.waitForTimeout(200);
+    await releaseKey(page, "a");
+    await page.waitForTimeout(150);
+    probe = await readGameProbe(page);
+  }
+  expect(probe.player?.x, `could not reach the garden's west path: ${JSON.stringify(probe.player)}`).toBeLessThanOrEqual(34.5 * TILE_SIZE);
+}
+
 /**
  * Focus the game canvas so Phaser receives keyboard events.
  *

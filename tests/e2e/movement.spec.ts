@@ -19,6 +19,7 @@ import {
   observeWebSocket,
   releaseKey,
   screenshot,
+  walkWestOfGarden,
 } from "./support/harness";
 
 test.describe("movement (WASD, server-validated)", () => {
@@ -30,6 +31,9 @@ test.describe("movement (WASD, server-validated)", () => {
     const start = await expectGameProbe(page, (p) => p.player !== null);
     const mapProbe = start; // mapId available on the same probe
     expect(mapProbe.mapId).not.toBeNull();
+
+    // The central garden blocks the direct northward route from spawn.
+    await walkWestOfGarden(page);
 
     // Hold W (up) long enough for several throttled move intents.
     await holdKey(page, "w");

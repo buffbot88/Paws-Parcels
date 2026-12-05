@@ -19,18 +19,19 @@ import {
   readInteractionPrompt,
   releaseKey,
   screenshot,
+  walkWestOfGarden,
   type GameProbe,
 } from "./support/harness";
 
 /** Pip's home tile in Clover Village (knowledge.md). */
 const PIP_TILE = { x: 37, y: 24 };
-/** InteractionSystem.RANGE is 1.2 tiles. */
-const INTERACT_RANGE_TILES = 1.25;
+/** Stay inside InteractionSystem.RANGE (1.2 tiles), allowing for movement. */
+const INTERACT_RANGE_TILES = 1.1;
 
 function withinRange(probe: GameProbe): boolean {
   if (probe.player === null) return false;
-  const dx = probe.player.tileX - PIP_TILE.x;
-  const dy = probe.player.tileY - PIP_TILE.y;
+  const dx = probe.player.x / TILE_SIZE - (PIP_TILE.x + 0.5);
+  const dy = probe.player.y / TILE_SIZE - (PIP_TILE.y + 0.5);
   return Math.hypot(dx, dy) <= INTERACT_RANGE_TILES;
 }
 
@@ -39,20 +40,26 @@ test.describe("interaction (E, NPC dialogue)", () => {
     const collector = await bootToOverworld(page);
     await focusCanvas(page);
 
-    // Walk north from the spawn plaza (37,31) toward Pip (37,24) in short
-    // bursts until the courier is inside interaction range. The dominant-axis
-    // intent keeps the path on the plaza's north-south corridor.
+    // The garden is solid: take its west path, then approach Pip from the side.
+    await walkWestOfGarden(page);
     let probe = await readGameProbe(page);
-    let burst = 0;
-    while (!withinRange(probe) && burst < 14) {
+    for (let burst = 0; (probe.player?.y ?? Infinity) > (PIP_TILE.y + 0.4) * TILE_SIZE && burst < 30; burst += 1) {
       await holdKey(page, "w");
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(200);
       await releaseKey(page, "w");
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(150);
       probe = await readGameProbe(page);
-      burst += 1;
     }
-    expect(withinRange(probe), `courier not in range after ${burst} bursts: ${JSON.stringify(probe.player)}`).toBe(true);
+    expect(probe.player?.y, `could not reach Pip's row: ${JSON.stringify(probe.player)}`).toBeLessThanOrEqual((PIP_TILE.y + 0.4) * TILE_SIZE);
+    // Continue close to Pip so a nearby counter cannot win the focus check.
+    for (let burst = 0; (probe.player?.x ?? -Infinity) < (PIP_TILE.x + 0.15) * TILE_SIZE && burst < 20; burst += 1) {
+      await holdKey(page, "d");
+      await page.waitForTimeout(150);
+      await releaseKey(page, "d");
+      await page.waitForTimeout(150);
+      probe = await readGameProbe(page);
+    }
+    expect(withinRange(probe), `courier not in range: ${JSON.stringify(probe.player)}`).toBe(true);
 
     // The affordance: a keycap over the target's head. The card this replaced
     // was 230x34 and followed the *courier* (player.y - 36), so it covered the
@@ -93,14 +100,16 @@ test.describe("interaction (E, NPC dialogue)", () => {
 
     await screenshot(page, "dialogue.png");
 
-    // Advance through the lines (E/Space feed the panel via the scene loop);
-    // the panel closes itself after the final line.
-    for (let i = 0; i < 10; i++) {
-      const stillOpen = await panel.evaluate((el) => !el.classList.contains("hidden"));
-      if (!stillOpen) break;
+    // The final line presents a menu; leave through the explicit Exit action.
+    const exit = panel.getByRole("button", { name: "Exit", exact: true });
+    for (let i = 0; i < 10 && !(await exit.isVisible()); i++) {
       await page.keyboard.press("e");
       await page.waitForTimeout(250);
     }
+    await expect(panel.locator(".dialogue-speaker")).toHaveText("Pip");
+    await expect(panel.getByRole("button", { name: "Quest", exact: true })).toBeVisible();
+    await expect(exit).toBeVisible();
+    await exit.click();
     await expect(panel).toBeHidden({ timeout: 10_000 });
 
     // The interaction must not have teleported the courier away from Pip.
