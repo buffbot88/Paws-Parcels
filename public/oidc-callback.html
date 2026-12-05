@@ -142,6 +142,15 @@
               fail("superseded", "This sign-in was superseded. Please start sign-in again.");
               return;
             }
+            // Claim the attempt before sending the code, including when the
+            // eventual response is lost. A new sign-in gets a new generation.
+            var consumedKey = "paws.oidc.consumedGeneration";
+            if (localStorage.getItem(consumedKey) === attemptGeneration) {
+              fail("already consumed", "This sign-in was already attempted, and the server session may still be valid. Please start sign-in again.");
+              return;
+            }
+            localStorage.setItem(consumedKey, attemptGeneration);
+            if (localStorage.getItem(consumedKey) !== attemptGeneration) throw new Error("attempt claim unavailable");
           } catch (err) {
             fail("storage unavailable", "This browser blocks the shared storage needed for secure sign-in.");
             return;
