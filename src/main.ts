@@ -345,7 +345,9 @@ async function bootAfterAuth(): Promise<void> {
   }
 }
 
-if (isGameRoute()) {
+if (window.location.pathname === "/" && new URLSearchParams(window.location.search).get("auth") === "1") {
+  window.location.replace("/game?auth=1");
+} else if (isGameRoute()) {
   showGameView();
   void bootAfterAuth();
 } else {

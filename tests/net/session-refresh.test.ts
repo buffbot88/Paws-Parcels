@@ -452,6 +452,54 @@ describe("superseded login", () => {
 });
 
 describe("coordination and logout failures", () => {
+  it("warns when a queued sign-out is superseded without touching the replacement session", async () => {
+    const local = makeStorage({ "paws.auth.token": "token-a", "paws.auth.sessionGeneration": "generation-a" });
+    stubWindow(local);
+    installQueuedLocks();
+    const alert = vi.fn();
+    Object.assign(window, { alert });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { withAuthSessionLock } = await import("../../src/net/authCoordination.ts");
+    const { signOutWithWarning } = await import("../../src/ui/LoginOverlay.ts");
+    let release!: () => void;
+    let locked!: () => void;
+    const started = new Promise<void>((resolve) => { locked = resolve; });
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const holder = withAuthSessionLock(async () => {
+      locked();
+      await gate;
+      local.setItem("paws.auth.token", "token-b");
+      local.setItem("paws.auth.sessionGeneration", "generation-b");
+    });
+    await started;
+    const signOut = signOutWithWarning();
+    release();
+    await holder;
+    await expect(signOut).resolves.toBe(false);
+    expect(alert).toHaveBeenCalledOnce();
+    expect(alert.mock.calls[0]?.[0]).toMatch(/server session may still be valid/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(local.getItem("paws.auth.token")).toBe("token-b");
+    expect(local.getItem("paws.auth.sessionGeneration")).toBe("generation-b");
+  });
+
+  it("warns when the sign-out lock is unavailable without touching credentials", async () => {
+    const local = makeStorage({ "paws.auth.token": "token-a", "paws.auth.sessionGeneration": "generation-a" });
+    stubWindow(local);
+    vi.stubGlobal("navigator", {});
+    const alert = vi.fn();
+    Object.assign(window, { alert });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { signOutWithWarning } = await import("../../src/ui/LoginOverlay.ts");
+    await expect(signOutWithWarning()).resolves.toBe(false);
+    expect(alert).toHaveBeenCalledOnce();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(local.getItem("paws.auth.token")).toBe("token-a");
+    expect(local.getItem("paws.auth.sessionGeneration")).toBe("generation-a");
+  });
+
   it("blocks authentication without cross-tab locks rather than fetching", async () => {
     stubWindow(makeStorage({ "paws.auth.token": "token" }));
     vi.stubGlobal("navigator", {});

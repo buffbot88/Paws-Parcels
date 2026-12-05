@@ -218,6 +218,7 @@ export async function verifyOidcIdToken(
         algorithms: ["RS256"],
         issuer: oidcConfig.issuer,
         audience: oidcConfig.clientId,
+        requiredClaims: ["exp", "iat"],
         clockTolerance: 30,
       });
       const identity = toIdentity(payload);

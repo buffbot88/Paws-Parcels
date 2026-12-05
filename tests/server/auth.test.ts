@@ -144,6 +144,7 @@ async function signIdToken(overrides?: {
   role?: string;
   display_name?: string;
   exp?: string | number;
+  omitClaim?: "exp" | "iat";
 }): Promise<string> {
   const { privateKey } = await getKeyPair();
   const claims = {
@@ -151,14 +152,14 @@ async function signIdToken(overrides?: {
     role: overrides?.role ?? "Member",
     display_name: overrides?.display_name ?? "Pip the Hedgehog",
   };
-  return new SignJWT(claims)
+  const token = new SignJWT(claims)
     .setProtectedHeader({ alg: "RS256", kid: "ashat-oauth-key-1" })
     .setIssuer(overrides?.iss ?? ISSUER)
     .setAudience(overrides?.aud ?? AUDIENCE)
-    .setSubject(overrides?.sub ?? "u-abc")
-    .setIssuedAt()
-    .setExpirationTime(overrides?.exp ?? "5m")
-    .sign(privateKey);
+    .setSubject(overrides?.sub ?? "u-abc");
+  if (overrides?.omitClaim !== "iat") token.setIssuedAt();
+  if (overrides?.omitClaim !== "exp") token.setExpirationTime(overrides?.exp ?? "5m");
+  return token.sign(privateKey);
 }
 
 /** A fetcher stub that mimics ASHAT Hub's discovery + jwks + token endpoints. */
@@ -387,6 +388,11 @@ describe("verifyOidcIdToken", () => {
 
   it("rejects a token with the wrong audience", async () => {
     const idToken = await signIdToken({ aud: "some-other-client" });
+    expect(await verifyOidcIdToken(idToken)).toEqual({ kind: "invalid" });
+  });
+
+  it.each(["exp", "iat"] as const)("rejects an ID token missing %s", async (omitClaim) => {
+    const idToken = await signIdToken({ omitClaim });
     expect(await verifyOidcIdToken(idToken)).toEqual({ kind: "invalid" });
   });
 

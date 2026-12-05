@@ -269,7 +269,10 @@ export async function clearAuthStorage(): Promise<LogoutResult> {
 /** Show the owner's selected warning before any caller navigates away. */
 export async function signOutWithWarning(): Promise<boolean> {
   const result = await clearAuthStorage();
-  if (result === "superseded") return false;
+  if (result === "superseded") {
+    window.alert("Sign-out was interrupted by another authentication change. The earlier server session may still be valid. Check which account is currently signed in.");
+    return false;
+  }
   if (result === "coordination_failed") {
     window.alert("Sign-out could not be coordinated with another tab. Credentials may still be present and the server session may remain valid. Please try again.");
     return false;
