@@ -103,6 +103,7 @@ export class CharacterProfilePanel {
   private tab: ProfileTab = "info";
   private busy = false;
   private profileRequest = 0;
+  private viewVersion = 0;
 
   mount(): void {
     CharacterProfilePanel.instance = this;
@@ -173,6 +174,7 @@ export class CharacterProfilePanel {
 
   open(characterId: number, token: string): void {
     this.mount();
+    this.viewVersion += 1;
     this.characterId = characterId;
     this.token = token;
     this.tab = "info";
@@ -186,6 +188,7 @@ export class CharacterProfilePanel {
   }
 
   close(): void {
+    this.viewVersion += 1;
     this.profileRequest += 1;
     if (this.root !== null) this.root.hidden = true;
   }
@@ -201,6 +204,7 @@ export class CharacterProfilePanel {
   }
 
   destroy(): void {
+    this.viewVersion += 1;
     this.profileRequest += 1;
     if (CharacterProfilePanel.instance === this) CharacterProfilePanel.instance = null;
     document.removeEventListener("keydown", this.handleKeyDown);
@@ -471,23 +475,30 @@ export class CharacterProfilePanel {
 
   private async unlock(skillKey: string): Promise<void> {
     if (this.characterId === null || this.token === null || this.busy) return;
+    const view = this.viewVersion;
+    const characterId = this.characterId;
+    const token = this.token;
+    this.profileRequest += 1;
     this.busy = true;
     this.setStatus("Checking skill requirements…");
     try {
-      const response = await fetch(apiPath(`/api/characters/${this.characterId}/skills/${encodeURIComponent(skillKey)}/unlock`), {
+      const response = await fetch(apiPath(`/api/characters/${characterId}/skills/${encodeURIComponent(skillKey)}/unlock`), {
         method: "POST",
-        headers: { Authorization: `Bearer ${this.token}` },
+        headers: { Authorization: `Bearer ${token}` },
         credentials: "omit",
       });
       const body = (await response.json().catch(() => null)) as { profile?: CharacterProfileData; message?: string } | null;
+      if (view !== this.viewVersion) return;
       if (!response.ok || body?.profile === undefined) throw new Error(body?.message ?? "Skill cannot be unlocked yet");
+      this.profileRequest += 1;
       this.profile = body.profile;
       this.setStatus("");
       this.render();
     } catch (err) {
-      this.setStatus(err instanceof Error ? err.message : "Skill cannot be unlocked yet");
+      if (view === this.viewVersion) this.setStatus(err instanceof Error ? err.message : "Skill cannot be unlocked yet");
     } finally {
       this.busy = false;
+      if (this.root !== null && !this.root.hidden) this.render();
     }
   }
 
