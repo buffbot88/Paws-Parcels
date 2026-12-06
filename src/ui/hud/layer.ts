@@ -1,15 +1,47 @@
-import { fitGameWindow } from "../gameWindow.ts";
-
 /** Viewport-aware host for persistent HUD controls and notices. */
 export function hudLayer(): HTMLElement | null {
   let layer = document.getElementById("hud-viewport-layer");
   if (layer !== null) return layer;
-  if (document.body === null) return null;
+  const body = document.body;
+  // Lightweight DOM fakes used by unit tests do not have an HTML body; retain
+  // the old in-world fallback there without pulling the game engine into UI code.
+  if (body == null || body.nodeType !== 1 || typeof body.appendChild !== "function") {
+    return document.getElementById("hud-layer") ?? document.getElementById("game-container");
+  }
   layer = document.createElement("div");
   layer.id = "hud-viewport-layer";
-  document.body.appendChild(layer);
-  fitGameWindow();
+  body.appendChild(layer);
+  syncHudViewportLayer();
   return layer;
+}
+
+/** Align the persistent HUD host to the world, or to portrait space below the top bar. */
+export function syncHudViewportLayer(): void {
+  const layer = document.getElementById("hud-viewport-layer");
+  const container = document.getElementById("game-container");
+  if (layer === null || container === null || typeof window === "undefined") return;
+  const viewport = window.visualViewport;
+  const viewportWidth = Math.max(1, viewport?.width ?? window.innerWidth);
+  const viewportHeight = Math.max(1, viewport?.height ?? window.innerHeight);
+  const viewportTop = document.getElementById("top-navbar")?.getBoundingClientRect().bottom ?? 0;
+  const orientation = viewportWidth >= viewportHeight ? "landscape" : "portrait";
+  const portraitLayout = orientation === "portrait" && viewportWidth <= 560;
+  const world = container.getBoundingClientRect();
+  layer.dataset.layout = portraitLayout ? "portrait" : "game";
+  layer.style.setProperty("--game-scale", container.style.getPropertyValue("--game-scale") || "1");
+  if (portraitLayout) {
+    layer.style.left = "0px";
+    layer.style.top = `${viewportTop}px`;
+    layer.style.width = `${viewportWidth}px`;
+    layer.style.height = `${Math.max(1, viewportHeight - viewportTop)}px`;
+    layer.style.setProperty("--hud-world-bottom", `${Math.max(0, world.bottom - viewportTop)}px`);
+    return;
+  }
+  layer.style.left = `${world.left}px`;
+  layer.style.top = `${world.top}px`;
+  layer.style.width = `${world.width}px`;
+  layer.style.height = `${world.height}px`;
+  layer.style.setProperty("--hud-world-bottom", `${world.height}px`);
 }
 
 /** Canvas-relative host for indicators whose coordinates belong to the world. */

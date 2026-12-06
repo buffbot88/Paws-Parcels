@@ -1,4 +1,5 @@
 import { GAME_HEIGHT, GAME_WIDTH } from "../game/GameConfig.ts";
+import { syncHudViewportLayer } from "./hud/layer.ts";
 
 /** Spec: minimum supported client width (design/decisions.md). */
 const MIN_WINDOW_WIDTH = 320;
@@ -38,37 +39,7 @@ export function fitGameWindow(): void {
   container.style.setProperty("--game-scale", String(safeScale));
   container.style.width = `${Math.max(1, width)}px`;
   container.style.height = `${Math.max(1, height)}px`;
-  syncHudViewportLayer(container, safeScale, viewportWidth, viewportHeight, viewportTop, orientation);
-}
-
-/** Keep HUD anchors aligned to the 16:9 world, or use portrait space below the top bar. */
-function syncHudViewportLayer(
-  container: HTMLElement,
-  scale: number,
-  viewportWidth: number,
-  viewportHeight: number,
-  viewportTop: number,
-  orientation: "landscape" | "portrait",
-): void {
-  const layer = document.getElementById("hud-viewport-layer");
-  if (layer === null) return;
-  const world = container.getBoundingClientRect();
-  const portraitLayout = orientation === "portrait" && viewportWidth <= 560;
-  layer.dataset.layout = portraitLayout ? "portrait" : "game";
-  layer.style.setProperty("--game-scale", String(scale));
-  if (portraitLayout) {
-    layer.style.left = "0px";
-    layer.style.top = `${viewportTop}px`;
-    layer.style.width = `${viewportWidth}px`;
-    layer.style.height = `${Math.max(1, viewportHeight - viewportTop)}px`;
-    layer.style.setProperty("--hud-world-bottom", `${Math.max(0, world.bottom - viewportTop)}px`);
-    return;
-  }
-  layer.style.left = `${world.left}px`;
-  layer.style.top = `${world.top}px`;
-  layer.style.width = `${world.width}px`;
-  layer.style.height = `${world.height}px`;
-  layer.style.setProperty("--hud-world-bottom", `${world.height}px`);
+  syncHudViewportLayer();
 }
 
 /** Attach the resize listeners; also runs once immediately (pre-boot). */
