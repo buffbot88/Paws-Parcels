@@ -1,11 +1,17 @@
 import { getDb } from "../db/connection.ts";
 import {
   COSMETIC_SLOTS,
+  getProductForCosmeticKey,
   slotForCatalogCosmetic,
   type CosmeticSlot,
 } from "./CosmeticCatalog.ts";
 
 export { COSMETIC_SLOTS, type CosmeticSlot };
+
+/** Display name from the sellable catalog, falling back to the item key. */
+export function cosmeticDisplayName(cosmeticKey: string): string {
+  return getProductForCosmeticKey(cosmeticKey)?.name ?? cosmeticKey;
+}
 
 type SqlRow = Record<string, unknown>;
 
@@ -249,6 +255,33 @@ export function unequipCosmetic(
   };
 }
 
+/**
+ * Promote inventory cosmetic items into account entitlements so quest-earned
+ * crowns/scarves/caps appear in the wardrobe without a separate migration.
+ */
+export function syncInventoryCosmeticsToEntitlements(characterId: number): void {
+  const ownership = characterAccount(characterId);
+  if (ownership === null) return;
+  const rows = getDb()
+    .prepare(
+      `SELECT DISTINCT d.key AS item_key
+         FROM inventory_items ii
+         JOIN item_definitions d ON d.id = ii.item_definition_id
+        WHERE ii.character_id = ? AND d.is_deleted = 0`,
+    )
+    .all(characterId) as SqlRow[];
+  for (const row of rows) {
+    const cosmeticKey = String(row.item_key ?? "");
+    if (!isKnownCosmetic(cosmeticKey)) continue;
+    grantCosmeticEntitlement({
+      accountId: ownership.accountId,
+      cosmeticKey,
+      source: "free",
+      idempotencyKey: `inv-sync:${ownership.accountId}:${cosmeticKey}`,
+    });
+  }
+}
+
 /** Combined cosmetics snapshot for a character session. */
 export function getCosmeticsState(characterId: number): {
   entitlements: EntitlementSnapshot[];
@@ -256,6 +289,7 @@ export function getCosmeticsState(characterId: number): {
 } | null {
   const ownership = characterAccount(characterId);
   if (ownership === null) return null;
+  syncInventoryCosmeticsToEntitlements(characterId);
   return {
     entitlements: listAccountEntitlements(ownership.accountId),
     loadout: getCharacterLoadout(characterId),

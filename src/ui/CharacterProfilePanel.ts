@@ -87,11 +87,27 @@ export interface CharacterProfileData {
       unlocked: boolean;
     }[];
   };
+  cosmetics?: {
+    entitlements: {
+      cosmeticKey: string;
+      slot: string;
+      name: string;
+      source: string;
+      equipped: boolean;
+    }[];
+    loadout: Partial<Record<string, string>>;
+  };
 }
 
-type ProfileTab = "info" | "inventory" | "skills";
+type ProfileTab = "info" | "inventory" | "skills" | "wardrobe";
 
-/** Server-backed character sheet with Info, Inventory, and Skill Tree tabs. */
+const COSMETIC_SLOT_LABELS: Record<string, string> = {
+  headwear: "Headwear",
+  neck: "Neck",
+  badge: "Badge",
+};
+
+/** Server-backed character sheet with Info, Inventory, Wardrobe, and Skill Tree tabs. */
 export class CharacterProfilePanel {
   static instance: CharacterProfilePanel | null = null;
   private root: HTMLElement | null = null;
@@ -144,7 +160,12 @@ export class CharacterProfilePanel {
 
     const tabs = document.createElement("nav");
     tabs.className = "profile-panel__tabs";
-    for (const [id, label] of [["info", "Character Info"], ["inventory", "Inventory"], ["skills", "Skill Tree"]] as const) {
+    for (const [id, label] of [
+      ["info", "Character Info"],
+      ["inventory", "Inventory"],
+      ["wardrobe", "Wardrobe"],
+      ["skills", "Skill Tree"],
+    ] as const) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "profile-panel__tab";
@@ -249,7 +270,103 @@ export class CharacterProfilePanel {
     content.textContent = "";
     if (this.tab === "info") this.renderInfo(content, profile);
     else if (this.tab === "inventory") this.renderInventory(content, profile);
+    else if (this.tab === "wardrobe") this.renderWardrobe(content, profile);
     else this.renderSkills(content, profile);
+  }
+
+  private renderWardrobe(content: HTMLElement, profile: CharacterProfileData): void {
+    const cosmetics = profile.cosmetics ?? { entitlements: [], loadout: {} };
+    const slots = ["headwear", "neck", "badge"] as const;
+
+    const loadoutHeading = document.createElement("div");
+    loadoutHeading.className = "profile-section-heading";
+    const worn = slots.filter((slot) => cosmetics.loadout[slot] !== undefined).length;
+    loadoutHeading.append(
+      this.text("strong", "Worn Looks"),
+      this.text("span", `${worn} / ${slots.length} equipped`),
+    );
+    content.appendChild(loadoutHeading);
+
+    const loadoutGrid = document.createElement("div");
+    loadoutGrid.className = "equipment-grid";
+    for (const slot of slots) {
+      const key = cosmetics.loadout[slot];
+      const owned = cosmetics.entitlements.find((row) => row.cosmeticKey === key);
+      const card = document.createElement("article");
+      card.className = `equipment-card${key === undefined ? " equipment-card--empty" : ""}`;
+      card.append(
+        this.text("span", COSMETIC_SLOT_LABELS[slot] ?? slot, "equipment-card__slot"),
+        this.text("strong", owned?.name ?? (key === undefined ? "Empty" : key)),
+      );
+      if (key !== undefined) {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "profile-panel__action";
+        action.textContent = "Unequip";
+        action.disabled = this.busy;
+        action.addEventListener("click", () => {
+          NetworkSystem.get().unequipCosmetic(slot);
+          this.setStatus("Updating wardrobe…");
+        });
+        card.appendChild(action);
+      }
+      loadoutGrid.appendChild(card);
+    }
+    content.appendChild(loadoutGrid);
+
+    const ownedHeading = document.createElement("div");
+    ownedHeading.className = "profile-section-heading";
+    ownedHeading.append(
+      this.text("strong", "Owned Cosmetics"),
+      this.text("span", `${cosmetics.entitlements.length} account-wide`),
+    );
+    content.appendChild(ownedHeading);
+
+    if (cosmetics.entitlements.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "profile-panel__muted";
+      empty.textContent =
+        "No cosmetics yet. Friendship rewards and future shop looks will show up here. Purchases stay closed for now.";
+      content.appendChild(empty);
+      return;
+    }
+
+    const list = document.createElement("div");
+    list.className = "wardrobe-list";
+    for (const item of cosmetics.entitlements) {
+      const row = document.createElement("article");
+      row.className = `wardrobe-row${item.equipped ? " wardrobe-row--equipped" : ""}`;
+      const copy = document.createElement("div");
+      copy.append(
+        this.text("strong", item.name),
+        this.text(
+          "span",
+          `${COSMETIC_SLOT_LABELS[item.slot] ?? item.slot} · ${item.source}${item.equipped ? " · worn" : ""}`,
+          "wardrobe-row__meta",
+        ),
+      );
+      row.appendChild(copy);
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "profile-panel__action";
+      action.disabled = this.busy;
+      if (item.equipped) {
+        action.textContent = "Unequip";
+        action.addEventListener("click", () => {
+          NetworkSystem.get().unequipCosmetic(item.slot);
+          this.setStatus("Updating wardrobe…");
+        });
+      } else {
+        action.textContent = "Equip";
+        action.addEventListener("click", () => {
+          NetworkSystem.get().equipCosmetic(item.cosmeticKey);
+          this.setStatus("Updating wardrobe…");
+        });
+      }
+      row.appendChild(action);
+      list.appendChild(row);
+    }
+    content.appendChild(list);
   }
 
   private renderInfo(content: HTMLElement, profile: CharacterProfileData): void {
@@ -521,9 +638,10 @@ export class CharacterProfilePanel {
       .join(" · ");
   }
 
-  private text(tag: "span" | "strong", value: string): HTMLElement {
+  private text(tag: "span" | "strong", value: string, className?: string): HTMLElement {
     const element = document.createElement(tag);
     element.textContent = value;
+    if (className !== undefined) element.className = className;
     return element;
   }
 

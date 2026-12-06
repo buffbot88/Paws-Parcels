@@ -58,6 +58,8 @@ export {
   equipCosmetic,
   unequipCosmetic,
   getCosmeticsState,
+  syncInventoryCosmeticsToEntitlements,
+  cosmeticDisplayName,
 } from "./CosmeticEntitlements.ts";
 export {
   type CosmeticProduct,

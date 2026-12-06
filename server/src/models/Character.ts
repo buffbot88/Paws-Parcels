@@ -7,6 +7,7 @@ import { applyExperience } from "./leveling.ts";
 import type { QuestProgression } from "./Quest.ts";
 import { normalizeAppearance, type Appearance } from "../../../src/game/appearance.ts";
 import { toClassKey } from "../../../src/game/classStats.ts";
+import { cosmeticDisplayName, getCosmeticsState } from "./CosmeticEntitlements.ts";
 
 type SqlRow = Record<string, unknown>;
 
@@ -104,6 +105,17 @@ export interface CharacterProfile {
       prerequisiteKey: string | null;
       unlocked: boolean;
     }[];
+  };
+  /** Account-wide cosmetics + this character's visual loadout (no combat stats). */
+  cosmetics: {
+    entitlements: {
+      cosmeticKey: string;
+      slot: string;
+      name: string;
+      source: string;
+      equipped: boolean;
+    }[];
+    loadout: Partial<Record<string, string>>;
   };
 }
 
@@ -216,6 +228,10 @@ export async function getCharacterProfile(characterId: number): Promise<Characte
       LEFT JOIN character_stats cs ON cs.character_id = c.id WHERE c.id = ? LIMIT 1`).get(characterId) as SqlRow | undefined;
   if (row === undefined) return null;
   const equipmentState = getInventoryState(characterId);
+  const cosmeticsState = getCosmeticsState(characterId) ?? {
+    entitlements: [],
+    loadout: { characterId, slots: {} },
+  };
   const skillRows = db.prepare(`SELECT s.skill_key, s.name, s.description, s.cost, s.required_level,
       s.prerequisite_key, CASE WHEN cs.skill_key IS NULL THEN 0 ELSE 1 END AS unlocked
       FROM skill_definitions s LEFT JOIN character_skills cs ON cs.skill_key = s.skill_key AND cs.character_id = ?
@@ -224,6 +240,7 @@ export async function getCharacterProfile(characterId: number): Promise<Characte
   for (const key of ["attack", "defense", "speed", "crit_chance", "crit_multiplier", "stamina_max", "stamina_regen", "mana_max", "mana_regen", "focus_max", "focus_regen"]) {
     if (row[key] !== null && row[key] !== undefined) stats[key] = Number(row[key]);
   }
+  const equippedKeys = new Set(Object.values(cosmeticsState.loadout.slots));
   return {
     character: { id: Number(row.id), name: String(row.name ?? ""), classId: Number(row.class_id), level: Number(row.level ?? 1), experience: Number(row.experience ?? 0), stamps: Number(row.stamps ?? 0), courierRank: String(row.courier_rank ?? "Trainee"), hp: Number(row.hp ?? 0), maxHp: Number(row.max_hp ?? 0), resource: Number(row.resource_current ?? 0), zoneId: String(row.zone_id ?? ""), pos: { x: Number(row.pos_x ?? 0), y: Number(row.pos_y ?? 0) }, appearance: parseJsonObject(row.appearance) },
     class: { key: String(row.class_key ?? ""), name: String(row.class_name ?? ""), animal: String(row.animal ?? ""), role: String(row.role ?? ""), primaryResource: String(row.primary_resource ?? ""), resourceMax: Number(row.resource_max ?? 0), description: String(row.class_description ?? "") },
@@ -232,6 +249,16 @@ export async function getCharacterProfile(characterId: number): Promise<Characte
     equipment: equipmentState.equipment,
     derived: equipmentState.stats,
     skills: { skillPoints: Number(row.skill_points ?? 0), entries: skillRows.map((skill) => ({ key: String(skill.skill_key), name: String(skill.name), description: String(skill.description), cost: Number(skill.cost ?? 1), requiredLevel: Number(skill.required_level ?? 1), prerequisiteKey: skill.prerequisite_key === null ? null : String(skill.prerequisite_key), unlocked: Number(skill.unlocked) === 1 })) },
+    cosmetics: {
+      entitlements: cosmeticsState.entitlements.map((row) => ({
+        cosmeticKey: row.cosmeticKey,
+        slot: row.slot,
+        name: cosmeticDisplayName(row.cosmeticKey),
+        source: row.source,
+        equipped: equippedKeys.has(row.cosmeticKey),
+      })),
+      loadout: cosmeticsState.loadout.slots,
+    },
   };
 }
 

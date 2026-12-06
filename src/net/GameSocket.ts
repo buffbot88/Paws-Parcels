@@ -237,6 +237,11 @@ export interface GameSocketCallbacks {
   /** Kill XP granted to this courier; `xp` is the amount gained, not the total. */
   onXpGained?: (xp: number, progression?: NetQuestProgression) => void;
   onInventoryUpdated?: (items: NetQuestInventoryItem[], stamps: number, state?: NetInventoryState) => void;
+  /** Account cosmetics + this courier's visual loadout (no combat stats). */
+  onCosmeticsUpdated?: (state: {
+    entitlements: { cosmeticKey: string; slot: string; source: string }[];
+    loadout: { characterId?: number; slots: Record<string, string> };
+  }) => void;
   /** requestType is set for intent rejections (gameplay), absent for connection errors. */
   onError?: (code: string, message: string, requestType?: string) => void;
 }
@@ -537,6 +542,24 @@ export class GameSocket {
     this.ws.send(encodeMessage({ type: "request_inventory" }));
   }
 
+  /** Request account cosmetics + this courier's visual loadout. */
+  requestCosmetics(): void {
+    if (this.ws === null || !this.authenticated || this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "request_cosmetics" }));
+  }
+
+  /** Equip an owned account cosmetic on this courier (visual only). */
+  equipCosmetic(cosmeticKey: string): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null || this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "equip_cosmetic", cosmeticKey }));
+  }
+
+  /** Clear one cosmetic slot on this courier. */
+  unequipCosmetic(slot: string): void {
+    if (this.ws === null || !this.authenticated || this.joinedZoneId === null || this.ws.readyState !== WS_READY_OPEN) return;
+    this.ws.send(encodeMessage({ type: "unequip_cosmetic", slot }));
+  }
+
   /** Send a same-zone chat message; the server validates length and rate. */
   chat(text: string): void {
     if (this.ws === null || !this.authenticated || this.joinedZoneId === null) return;
@@ -667,6 +690,37 @@ export class GameSocket {
       case "inventory_updated": {
         const state = normalizeInventoryState(msg);
         this.callbacks.onInventoryUpdated?.(state.items, Number(msg.stamps ?? 0), state);
+        break;
+      }
+      case "cosmetics_updated": {
+        const entitlementsRaw = Array.isArray(msg.entitlements) ? msg.entitlements : [];
+        const loadoutRaw =
+          msg.loadout !== null && typeof msg.loadout === "object"
+            ? (msg.loadout as Record<string, unknown>)
+            : {};
+        const slotsRaw =
+          loadoutRaw.slots !== null && typeof loadoutRaw.slots === "object"
+            ? (loadoutRaw.slots as Record<string, unknown>)
+            : {};
+        const slots: Record<string, string> = {};
+        for (const [slot, key] of Object.entries(slotsRaw)) {
+          if (typeof key === "string" && key !== "") slots[slot] = key;
+        }
+        this.callbacks.onCosmeticsUpdated?.({
+          entitlements: entitlementsRaw
+            .filter((row): row is Record<string, unknown> => row !== null && typeof row === "object")
+            .map((row) => ({
+              cosmeticKey: String(row.cosmeticKey ?? ""),
+              slot: String(row.slot ?? ""),
+              source: String(row.source ?? "free"),
+            }))
+            .filter((row) => row.cosmeticKey !== "" && row.slot !== ""),
+          loadout: {
+            characterId:
+              typeof loadoutRaw.characterId === "number" ? loadoutRaw.characterId : undefined,
+            slots,
+          },
+        });
         break;
       }
       case "crafting_state":

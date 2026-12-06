@@ -510,6 +510,9 @@ export class OverworldScene extends Phaser.Scene {
       }
       CharacterProfilePanel.instance?.refresh();
     };
+    this.network.onCosmeticsUpdated = () => {
+      CharacterProfilePanel.instance?.refresh();
+    };
 
     // Remember the arrival tile so spawning on a transition never re-triggers.
     this.lastTileX = spawn.x;
@@ -1347,8 +1350,8 @@ export class OverworldScene extends Phaser.Scene {
   /**
    * Every conversation ends in the villager's menu — the same hub for all
    * five villagers, so the loop is learnable in one meeting. Quest hands the
-   * conversation back to the scene's accept flow; Shop answers honestly
-   * (no shop is built); Exit closes.
+   * conversation back to the scene's accept flow; Shop opens the browse-only
+   * cosmetics shelf; Exit closes.
    */
   private static readonly NPC_MENU: { id: string; label: string }[] = [
     { id: "quest", label: "Quest" },
@@ -1441,11 +1444,9 @@ export class OverworldScene extends Phaser.Scene {
     }
     if (id === "shop") {
       const name = NPCS.find((npc) => npc.id === npcId)?.name ?? "This villager";
-      dialoguePanel.present({
-        speaker: name,
-        lines: [`${name} rummages behind the counter... "No shop out here yet — deliveries first!"`],
-        menu: OverworldScene.NPC_MENU,
-        onSelect: (next) => this.handleNpcMenuChoice(npcId, next),
+      dialoguePanel.close();
+      void import("../ui/CosmeticShopPanel.ts").then(({ CosmeticShopPanel }) => {
+        CosmeticShopPanel.ensure().open(name);
       });
       return;
     }

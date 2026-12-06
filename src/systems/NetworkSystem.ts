@@ -135,6 +135,12 @@ export class NetworkSystem {
   }) => void) | null = null;
   onQuestNotice: ((message: string) => void) | null = null;
   onInventoryUpdated: ((items: NetQuestInventoryItem[], stamps: number, state?: NetInventoryState) => void) | null = null;
+  onCosmeticsUpdated:
+    | ((state: {
+        entitlements: { cosmeticKey: string; slot: string; source: string }[];
+        loadout: { characterId?: number; slots: Record<string, string> };
+      }) => void)
+    | null = null;
   /** Called only after the server confirms this courier's attack hit a monster. */
   onAttackConfirmed: (() => void) | null = null;
   /** Server-authoritative tile for this courier (from zone_state) — scene snaps to it. */
@@ -322,6 +328,21 @@ export class NetworkSystem {
     this.socket?.requestInventory();
   }
 
+  /** Request account cosmetics + this courier's visual loadout. */
+  requestCosmetics(): void {
+    this.socket?.requestCosmetics();
+  }
+
+  /** Equip an owned account cosmetic (visual only). */
+  equipCosmetic(cosmeticKey: string): void {
+    this.socket?.equipCosmetic(cosmeticKey);
+  }
+
+  /** Clear one cosmetic slot on this courier. */
+  unequipCosmetic(slot: string): void {
+    this.socket?.unequipCosmetic(slot);
+  }
+
   /** Send a same-zone chat message through the authenticated socket. */
   chat(text: string): void {
     this.socket?.chat(text);
@@ -472,6 +493,7 @@ export class NetworkSystem {
     this.onQuestUpdated = null;
     this.onQuestNotice = null;
     this.onInventoryUpdated = null;
+    this.onCosmeticsUpdated = null;
     this.onGameplayNotice = null;
     this.onSelfPosition = null;
     this.onServerZoneRedirect = null;
@@ -620,6 +642,9 @@ export class NetworkSystem {
       this.statusCard?.setStatus({ stamps });
       QuestLogPanel.instance?.setInventory(items);
       this.onInventoryUpdated?.(items, stamps, state);
+    };
+    socket.callbacks.onCosmeticsUpdated = (state) => {
+      this.onCosmeticsUpdated?.(state);
     };
     socket.callbacks.onCombatEvent = (event) => this.handleCombatEvent(event);
     socket.callbacks.onRespawn = (info) => this.handleRespawn(info);

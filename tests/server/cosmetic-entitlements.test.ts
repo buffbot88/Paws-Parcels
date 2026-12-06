@@ -56,8 +56,11 @@ import {
   grantCosmeticEntitlement,
   listAccountEntitlements,
   revokeCosmeticEntitlement,
+  syncInventoryCosmeticsToEntitlements,
   unequipCosmetic,
 } from "../../server/src/models/CosmeticEntitlements.ts";
+import { grantInventoryItems } from "../../server/src/models/Character.ts";
+import { syncStaticContent } from "../../server/src/content/staticContent.ts";
 
 afterEach(async () => {
   await closeDb();
@@ -72,6 +75,7 @@ async function seedTwoAccounts(): Promise<{
   charB1: number;
 }> {
   await runMigrations();
+  syncStaticContent();
   const a = await findOrCreateAccountByAshatId({
     ashatUserId: "cosmetic-a",
     username: "cosmetic-a",
@@ -224,5 +228,16 @@ describe("account cosmetic entitlements", () => {
 
     const state = getCosmeticsState(charA1);
     expect(state?.entitlements.map((row) => row.cosmeticKey)).toContain("item-courier-cap");
+  });
+
+  it("promotes inventory cosmetics into account entitlements for the wardrobe", async () => {
+    const { accountA, charA1 } = await seedTwoAccounts();
+    await grantInventoryItems(charA1, [{ itemKey: "item-flower-crown", quantity: 1 }], "quest_reward");
+    expect(listAccountEntitlements(accountA)).toEqual([]);
+    syncInventoryCosmeticsToEntitlements(charA1);
+    expect(listAccountEntitlements(accountA).map((row) => row.cosmeticKey)).toContain(
+      "item-flower-crown",
+    );
+    expect(equipCosmetic(charA1, "item-flower-crown").ok).toBe(true);
   });
 });
