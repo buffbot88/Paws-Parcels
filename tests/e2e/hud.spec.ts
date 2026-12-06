@@ -375,8 +375,8 @@ test.describe("HUD lifecycle", () => {
   });
 
   test("portrait HUD uses viewport space without resizing the world", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
     const collector = await bootToOverworld(page);
+    await page.setViewportSize({ width: 320, height: 568 });
     const viewportLayer = page.locator("#hud-viewport-layer");
     await expect(viewportLayer).toHaveAttribute("data-layout", "portrait");
 
@@ -435,11 +435,15 @@ test.describe("HUD lifecycle", () => {
     for (const size of [{ width: 768, height: 1024 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(size);
       await expect(viewportLayer).toHaveAttribute("data-layout", "game");
+      await expect.poll(async () => {
+        const gameBox = await page.locator(SEL.gameContainer).boundingBox();
+        if (gameBox === null) return false;
+        return Math.abs(gameBox.height - gameBox.width * 9 / 16) <= 1;
+      }, { message: `16:9 game fit after resizing to ${size.width}×${size.height}` }).toBe(true);
       const gameBox = await page.locator(SEL.gameContainer).boundingBox();
       const hudBox = await viewportLayer.boundingBox();
       expect(gameBox).not.toBeNull();
       expect(hudBox).not.toBeNull();
-      expect(Math.abs(gameBox!.height - gameBox!.width * 9 / 16)).toBeLessThanOrEqual(1);
       expect(Math.abs(hudBox!.x - gameBox!.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(hudBox!.y - gameBox!.y)).toBeLessThanOrEqual(1);
       expect(Math.abs(hudBox!.width - gameBox!.width)).toBeLessThanOrEqual(1);
