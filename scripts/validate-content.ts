@@ -76,11 +76,45 @@ const recipeItems = new Set(data.items.map((item) => item.id));
 const recipeResult = validateRecipes(crafting.recipes, recipeItems, interactableIds);
 const upgradeResult = validateGearUpgrades(crafting.upgrades, recipeItems, interactableIds);
 
+const cosmeticProducts = load("cosmetic-products.json", "products") as Array<{
+  id: string;
+  cosmeticKey: string;
+  slot: string;
+  priceAcoins: number;
+  available: boolean;
+  productVersion: number;
+}>;
+const cosmeticSlots = new Set(["headwear", "neck", "badge"]);
+const cosmeticErrors: string[] = [];
+const seenProductIds = new Set<string>();
+for (const product of cosmeticProducts) {
+  if (!product.id || seenProductIds.has(product.id)) {
+    cosmeticErrors.push(`cosmetic product id missing or duplicated: ${product.id}`);
+  }
+  seenProductIds.add(product.id);
+  if (!recipeItems.has(product.cosmeticKey)) {
+    cosmeticErrors.push(`cosmetic product ${product.id} references unknown item ${product.cosmeticKey}`);
+  }
+  const item = data.items.find((entry) => entry.id === product.cosmeticKey);
+  if (item && item.category !== "cosmetic") {
+    cosmeticErrors.push(`cosmetic product ${product.id} item ${product.cosmeticKey} is not category cosmetic`);
+  }
+  if (!cosmeticSlots.has(product.slot)) {
+    cosmeticErrors.push(`cosmetic product ${product.id} has invalid slot ${product.slot}`);
+  }
+  if (!Number.isInteger(product.priceAcoins) || product.priceAcoins < 1) {
+    cosmeticErrors.push(`cosmetic product ${product.id} needs a positive integer priceAcoins`);
+  }
+  if (!Number.isInteger(product.productVersion) || product.productVersion < 1) {
+    cosmeticErrors.push(`cosmetic product ${product.id} needs productVersion >= 1`);
+  }
+}
+
 for (const w of [...result.warnings, ...searchResult.warnings]) console.warn(`  ! ${w}`);
 
 const allResults = [result, staticResult, searchResult, parityResult, spawnKeyResult, defeatResult, recipeResult, upgradeResult];
-if (allResults.some((r) => !r.ok)) {
-  const errors = allResults.flatMap((r) => r.errors);
+if (allResults.some((r) => !r.ok) || cosmeticErrors.length > 0) {
+  const errors = [...allResults.flatMap((r) => r.errors), ...cosmeticErrors];
   console.error(`Content validation FAILED (${errors.length} error${errors.length > 1 ? "s" : ""}):`);
   for (const e of errors) console.error(`  ✗ ${e}`);
   process.exit(1);
@@ -119,5 +153,5 @@ console.log(
   `Composition validation PASSED — ${Object.keys(COMPOSITION_PLAN_JSON).length} authored plan(s).`,
 );
 console.log(
-  `Content validation PASSED — ${data.npcs.length} npcs, ${data.items.length} items, ${data.quests.length} quests, ${data.upgrades.length} upgrades, ${data.dialogue.length} dialogue sets, ${crafting.recipes.length} recipes, ${crafting.upgrades.length} gear upgrade rule(s); ${staticData.classes.length} classes, ${staticData.skills.length} skills, ${staticData.monsters.length} monsters, ${staticData.zones.length} zones; ${Object.keys(ARCHIVED_MAPS).length} zone(s) mapped, ${interactableCount} interactable(s).`
+  `Content validation PASSED — ${data.npcs.length} npcs, ${data.items.length} items, ${cosmeticProducts.length} cosmetic products, ${data.quests.length} quests, ${data.upgrades.length} upgrades, ${data.dialogue.length} dialogue sets, ${crafting.recipes.length} recipes, ${crafting.upgrades.length} gear upgrade rule(s); ${staticData.classes.length} classes, ${staticData.skills.length} skills, ${staticData.monsters.length} monsters, ${staticData.zones.length} zones; ${Object.keys(ARCHIVED_MAPS).length} zone(s) mapped, ${interactableCount} interactable(s).`
 );

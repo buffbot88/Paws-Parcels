@@ -45,7 +45,7 @@ It checks `/`, `/game`, `/client-version.txt`, and the hashed client asset; set 
 
 ## Automated deployment (GitHub Actions)
 
-**Release gate: do not use the existing updater to promote a release until the exact-commit staging, rollout and rollback protections are implemented and approved.** `.github/workflows/deploy-alpha.yml` can run after successful `CI` or by manual dispatch. It invokes the host's existing `scripts/update.sh`, which pulls the branch, builds, restarts `paws-and-parcels.service` and runs release smoke before the workflow compares the reported host commit with its expected SHA. A newer or otherwise unverified commit can therefore be built and served before a mismatch is detected; a manual dispatch is not proof of a successful CI run for that SHA. Startup can also run database migrations and content synchronization. See `reports/a2-alpha-release-design.md` for the unresolved release and rollback requirements.
+**Exact-commit gate (A2):** `.github/workflows/deploy-alpha.yml` requires a full 40-char `EXPECTED_SHA`, checks out that revision, scp's *that* revision's `scripts/update.sh` to the host, and runs it with `EXPECTED_SHA` set. The updater fetches origin, verifies the object, checks out that commit **before** npm/build/restart, and refuses branch-tip `git pull`. Host flock serialization blocks overlapping deploys. Isolated release directories / Apache cutover / migration rollback from `reports/a2-alpha-release-design.md` remain open for a later host-layout change; this gate closes the “build wrong SHA then notice” hole. Startup can still run database migrations — obtain separate approval before production promote.
 
 One-time host setup:
 

@@ -13,6 +13,8 @@ const MAX_TOKENS_PER_ACCOUNT = 5;
 interface WsTokenEntry {
   accountId: number;
   characterId: number;
+  /** Login family that issued the ticket; revoked with that session on logout. */
+  sessionId: string | null;
   expiresAt: number;
   used: boolean;
 }
@@ -23,6 +25,7 @@ const store = new Map<string, WsTokenEntry>();
 export function issueWsToken(
   accountId: number,
   characterId: number,
+  sessionId: string | null = null,
 ): string {
   const now = Date.now();
   // Expired tokens are only deleted on consume, so prune them here — this is
@@ -42,10 +45,23 @@ export function issueWsToken(
   store.set(token, {
     accountId,
     characterId,
+    sessionId,
     expiresAt: now + WS_TOKEN_TTL_MS,
     used: false,
   });
   return token;
+}
+
+/** Drop outstanding handshake tickets for one login family (A3). */
+export function revokeWsTokensForSession(sessionId: string): number {
+  let removed = 0;
+  for (const [key, entry] of store) {
+    if (entry.sessionId === sessionId) {
+      store.delete(key);
+      removed += 1;
+    }
+  }
+  return removed;
 }
 
 /**

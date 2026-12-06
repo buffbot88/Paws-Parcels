@@ -357,6 +357,11 @@ export function setAdminRuntime(runtime: AdminRuntime): void {
   serverRuntime = runtime;
 }
 
+/** Kick a live character session (Hub lifecycle + admin moderation). */
+export function disconnectCharacterRuntime(characterId: number): number {
+  return serverRuntime.disconnectCharacter(characterId);
+}
+
 function serverEnv(): string {
   return serverConfig.isDev ? "development" : serverConfig.nodeEnv;
 }

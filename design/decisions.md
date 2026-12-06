@@ -9,6 +9,12 @@
 
 ---
 
+## Phase 2 commerce / Hub lifecycle (2026-12-06)
+
+Owner-locked in `design/owner-decisions-phase2-commerce.md`: defer VIP until after launch cosmetics; opt-in duel post-launch with no P2W ranked rewards; hide Combat Power until gear UI; Hub delete → hard-delete Paws data; immediate Hub→Paws ban webhook. Hub ACoin spend API approved; purchases stay off until a separate go/no-go.
+
+---
+
 ## 0. Rendering & 2.5D Presentation
 
 ### 2.5D target — isometric/pseudo-3D on Phaser 4

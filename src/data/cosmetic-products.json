@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "cosmetic-cozy-scarf",
+      "cosmeticKey": "item-cozy-scarf",
+      "slot": "neck",
+      "name": "Cozy Scarf",
+      "priceAcoins": 500,
+      "available": true,
+      "productVersion": 1
+    },
+    {
+      "id": "cosmetic-flower-crown",
+      "cosmeticKey": "item-flower-crown",
+      "slot": "headwear",
+      "name": "Flower Crown",
+      "priceAcoins": 750,
+      "available": true,
+      "productVersion": 1
+    },
+    {
+      "id": "cosmetic-courier-cap",
+      "cosmeticKey": "item-courier-cap",
+      "slot": "headwear",
+      "name": "Courier Cap",
+      "priceAcoins": 1000,
+      "available": true,
+      "productVersion": 1
+    }
+  ]
+}

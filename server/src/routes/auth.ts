@@ -7,6 +7,7 @@ import {
   verifyRefreshableToken,
 } from "../auth/index.ts";
 import { disconnectAccountSessions } from "../auth/liveSessions.ts";
+import { revokeWsTokensForSession } from "../ws/tokenStore.ts";
 import {
   claimSessionRefresh,
   isSessionFamilyRevoked,
@@ -373,6 +374,7 @@ export async function logoutHandler(
   // access to any ordinary authenticated operation.
   revokeSessionFamily(verified.sessionId, account.id, verified.expiresAt, verified.sessionHistoryComplete);
   revokeSession(verified.jti, account.id, verified.expiresAt);
+  revokeWsTokensForSession(verified.sessionId);
   if (!isLogoutDisconnectComplete(verified.sessionId)) {
     disconnectAccountSessions(account.id);
     recordLogoutDisconnectComplete(verified.sessionId, account.id);

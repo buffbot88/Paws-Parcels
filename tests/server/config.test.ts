@@ -37,6 +37,13 @@ describe("server configuration AI validation", () => {
     const config = validateAndNormalize(validConfig());
     expect(config.ai.enabled).toBe(false);
     expect(config.ai.modelPath).toBe("");
+    expect(config.hub.spendEnabled).toBe(false);
+  });
+
+  it("rejects spendEnabled without credentials", () => {
+    const raw = validConfig();
+    raw.hub = { spendEnabled: true, spendUrl: "", spendKey: "" };
+    expect(() => validateAndNormalize(raw)).toThrow(/hub\.spendEnabled/);
   });
 
   it("accepts valid AI-enabled configuration", () => {

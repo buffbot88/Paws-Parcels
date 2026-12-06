@@ -17,6 +17,8 @@ vi.mock("../../server/src/config/index.ts", () => ({
     jwtSecret: "test-jwt-secret-of-sufficient-length-32-chars-x",
     accessTokenTtlSeconds: 900,
     refreshTokenTtlSeconds: 604800,
+    sessionRefreshGraceSeconds: 60,
+    absoluteSessionTtlSeconds: 604800,
     bcryptRounds: 4,
   },
   oidc: {
@@ -49,6 +51,7 @@ vi.mock("../../server/src/models/Account.ts", () => ({
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { generateAccessToken } from "../../server/src/auth/index.ts";
+import { closeDb, getDb } from "../../server/src/db/connection.ts";
 import { getAccountByAshatId } from "../../server/src/models/Account.ts";
 import { createVisualCaptureHandler } from "../../server/src/routes/visual-capture.ts";
 
@@ -125,9 +128,13 @@ let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "paws-capture-test-"));
   vi.clearAllMocks();
+  getDb().exec(
+    "CREATE TABLE IF NOT EXISTS revoked_sessions (jti TEXT PRIMARY KEY, account_id INTEGER NOT NULL, expires_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY, status TEXT NOT NULL); DELETE FROM accounts; INSERT INTO accounts (id, status) VALUES (7, 'active');",
+  );
 });
 
 afterEach(async () => {
+  await closeDb();
   await rm(directory, { recursive: true, force: true });
 });
 

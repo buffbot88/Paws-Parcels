@@ -83,6 +83,17 @@ export interface AdminConfig {
   roleTiers: Record<string, string>;
 }
 
+export interface HubConfig {
+  /** When false, spendHubAcoins always returns PAID_UNAVAILABLE. */
+  spendEnabled: boolean;
+  /** Hub POST /api/games/paws-and-parcels/acoins/spend URL. */
+  spendUrl: string;
+  /** Bearer secret for Paws→Hub spend calls. */
+  spendKey: string;
+  /** Bearer secret Hub presents on /api/hub/lifecycle/* webhooks. */
+  lifecycleWebhookKey: string;
+}
+
 export interface AiConfig {
   /** Master switch — when false the AI game engine is inert (default). */
   enabled: boolean;
@@ -118,6 +129,7 @@ export function validateAndNormalize(raw: unknown): {
   oidc: OidcConfig;
   admin: AdminConfig;
   ai: AiConfig;
+  hub: HubConfig;
 } {
   const errors: string[] = [];
 
@@ -134,6 +146,7 @@ export function validateAndNormalize(raw: unknown): {
   const oidcRaw = (obj.oidc ?? {}) as Record<string, unknown>;
   const aiRaw = (obj.ai ?? {}) as Record<string, unknown>;
   const adminRaw = (obj.admin ?? {}) as Record<string, unknown>;
+  const hubRaw = (obj.hub ?? {}) as Record<string, unknown>;
 
   // server
   const configuredPort = num(serverRaw.port, 3001, errors, "server.port");
@@ -308,6 +321,22 @@ export function validateAndNormalize(raw: unknown): {
     );
   }
 
+  const spendEnabled = bool(hubRaw.spendEnabled, false, errors, "hub.spendEnabled");
+  const spendUrl = str(hubRaw.spendUrl, "", errors, "hub.spendUrl");
+  if (spendUrl !== "" && !/^https?:\/\//.test(spendUrl)) {
+    errors.push(`hub.spendUrl must start with http:// or https:// (got "${spendUrl}").`);
+  }
+  const spendKey = str(hubRaw.spendKey, "", errors, "hub.spendKey");
+  const lifecycleWebhookKey = str(
+    hubRaw.lifecycleWebhookKey,
+    "",
+    errors,
+    "hub.lifecycleWebhookKey",
+  );
+  if (spendEnabled && (!spendUrl || !spendKey)) {
+    errors.push("hub.spendEnabled requires hub.spendUrl and hub.spendKey.");
+  }
+
   if (errors.length > 0) {
     throw new ConfigLoadError(
       `Invalid ${CONFIG_RELATIVE_PATH}:\n  - ${errors.join("\n  - ")}`,
@@ -351,6 +380,12 @@ export function validateAndNormalize(raw: unknown): {
     },
     admin: {
       roleTiers,
+    },
+    hub: {
+      spendEnabled,
+      spendUrl,
+      spendKey,
+      lifecycleWebhookKey,
     },
   };
 }
@@ -436,3 +471,4 @@ export const auth: AuthConfig = cfg.auth;
 export const oidc: OidcConfig = cfg.oidc;
 export const ai: AiConfig = cfg.ai;
 export const admin: AdminConfig = cfg.admin;
+export const hub: HubConfig = cfg.hub;

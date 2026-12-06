@@ -1,9 +1,7 @@
 name: Deploy Alpha
 
-# Deploy only the commit CI has already verified on main, plus manual dispatch.
-# The heavy lifting stays in scripts/update.sh on the host (pull, npm ci when the
-# lockfile changed, build, restart the service, release cache smoke); this
-# workflow triggers it and then proves the result.
+# Deploy only one immutable SHA that CI (or an explicit dispatch) selected.
+# The host updater checks out that SHA *before* build/restart — never branch tip.
 on:
   workflow_run:
     workflows: ["CI"]
@@ -44,6 +42,16 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Reject malformed expected SHA
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          if ! [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::EXPECTED_SHA must be a full 40-char commit (got '$EXPECTED_SHA')."
+            exit 1
+          fi
+          echo "Exact-commit deploy target: $EXPECTED_SHA"
+
       - name: Report skipped deployment
         if: steps.config.outputs.ready != 'true'
         run: |
@@ -71,19 +79,30 @@ jobs:
           ssh-keyscan -H "$ALPHA_HOST" > "$RUNNER_TEMP/known_hosts" 2>/dev/null
           test -s "$RUNNER_TEMP/known_hosts"
 
-      - name: Run the Alpha updater
+      - name: Run the Alpha updater (bootstrapped from verified SHA)
         if: steps.config.outputs.ready == 'true'
         run: |
           set -euo pipefail
+          # Ship this revision's updater so an old host script cannot ignore EXPECTED_SHA.
+          scp -i "$RUNNER_TEMP/alpha_key" \
+            -o IdentitiesOnly=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            scripts/update.sh \
+            "$ALPHA_USER@$ALPHA_HOST:/tmp/paws-update-$EXPECTED_SHA.sh"
           ssh -i "$RUNNER_TEMP/alpha_key" \
             -o IdentitiesOnly=yes \
             -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=15 \
             "$ALPHA_USER@$ALPHA_HOST" \
-            "set -euo pipefail; cd '$ALPHA_REPO_DIR'; bash scripts/update.sh; git rev-parse HEAD" \
+            "set -euo pipefail; chmod 700 '/tmp/paws-update-$EXPECTED_SHA.sh'; cd '$ALPHA_REPO_DIR'; EXPECTED_SHA='$EXPECTED_SHA' bash '/tmp/paws-update-$EXPECTED_SHA.sh'; rm -f '/tmp/paws-update-$EXPECTED_SHA.sh'" \
             | tee "$RUNNER_TEMP/deploy.log"
-          deployed="$(grep -Eo '^[0-9a-f]{40}$' "$RUNNER_TEMP/deploy.log" | tail -n 1 || true)"
+          deployed="$(grep -Eo 'DEPLOYED_SHA=[0-9a-f]{40}' "$RUNNER_TEMP/deploy.log" | tail -n 1 | cut -d= -f2 || true)"
+          if [ -z "$deployed" ]; then
+            deployed="$(grep -Eo '^[0-9a-f]{40}$' "$RUNNER_TEMP/deploy.log" | tail -n 1 || true)"
+          fi
           if [ -z "$deployed" ]; then
             echo "::error::The updater did not report the deployed commit."
             exit 1

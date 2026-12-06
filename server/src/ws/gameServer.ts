@@ -12,6 +12,13 @@ import type { MonsterBrain } from "../ai/MonsterBrain.ts";
 import type { ZoneScene } from "../ai/prompts.ts";
 import type { QuestMutationResult, QuestProgression, QuestSnapshot, QuestInventoryItem } from "../models/Quest.ts";
 import type { EquipmentMutationResult, InventoryState } from "../models/Equipment.ts";
+import type {
+  EntitlementSnapshot,
+  EquipCosmeticResult,
+  LoadoutSnapshot,
+  UnequipCosmeticResult,
+} from "../models/CosmeticEntitlements.ts";
+
 import { logger } from "../middleware/logger.ts";
 import { server as serverConfig } from "../config/index.ts";
 import { getGameplayRates } from "../models/GameplayRates.ts";
@@ -140,6 +147,12 @@ export interface GameServerDeps {
   moveInventoryItem?: (characterId: number, itemInstanceId: number, targetSlot: number) => EquipmentMutationResult;
   equipItem?: (characterId: number, itemInstanceId: number, requestedSlot?: string) => EquipmentMutationResult;
   unequipItem?: (characterId: number, slot: string) => EquipmentMutationResult;
+  getCosmeticsState?: (characterId: number) => {
+    entitlements: EntitlementSnapshot[];
+    loadout: LoadoutSnapshot;
+  } | null;
+  equipCosmetic?: (characterId: number, cosmeticKey: string) => EquipCosmeticResult;
+  unequipCosmetic?: (characterId: number, slot: string) => UnequipCosmeticResult;
   /** Server-side map-object tile lookup used to validate search interactions. */
   getObjectPosition?: (objectId: string, zoneId: string) => { x: number; y: number } | null;
   /** Reset fragile tutorial parcels when a courier is defeated. */
@@ -185,6 +198,13 @@ interface Session {
   msgTimes: number[];
   /** Consecutive authenticate failures before the connection is dropped. */
   authFailures: number;
+  /** Set when the socket is closed or kicked so an in-flight authenticate cannot finish. */
+  closed: boolean;
+  /** Account/character claimed while loadCharacter is awaited. */
+  pendingAccountId: number | null;
+  pendingCharacterId: number | null;
+  /** True while authenticate awaits the character row. */
+  authInFlight: boolean;
 }
 
 /**
@@ -278,33 +298,58 @@ export class GameServer {
   disconnectAccount(accountId: number): number {
     const characterIds = new Set<number>();
     let closed = 0;
+    let firstError: unknown;
     for (const [socket, session] of [...this.sessions]) {
-      if (session.accountId !== accountId) continue;
+      if (session.accountId !== accountId && session.pendingAccountId !== accountId) continue;
       if (session.characterId !== null) characterIds.add(session.characterId);
+      if (session.pendingCharacterId !== null) characterIds.add(session.pendingCharacterId);
+      // Abort any in-flight authenticate before close so a late load cannot finish.
+      session.closed = true;
       session.authenticated = false;
-      session.characterId = null;
+      session.authInFlight = false;
       session.zoneId = null;
-      this.sessions.delete(socket);
-      socket.close();
-      closed += 1;
+      try {
+        socket.close();
+        session.accountId = null;
+        session.characterId = null;
+        session.pendingAccountId = null;
+        session.pendingCharacterId = null;
+        this.sessions.delete(socket);
+        closed += 1;
+      } catch (err) {
+        firstError ??= err;
+      }
     }
     for (const characterId of characterIds) {
       for (const zoneId of this.zones.zoneIds()) {
         if (this.zones.get(zoneId, characterId) !== null) this.removeFromZone(zoneId, characterId);
       }
     }
+    if (firstError !== undefined) throw firstError;
     return closed;
   }
 
   /** Admin kick: close every live socket for the character and remove them from their zones. */
   disconnectCharacter(characterId: number): number {
     let closed = 0;
+    let firstError: unknown;
     for (const [socket, session] of [...this.sessions]) {
-      if (session.characterId !== characterId) continue;
+      if (session.characterId !== characterId && session.pendingCharacterId !== characterId) continue;
+      session.closed = true;
       session.authenticated = false;
-      this.sessions.delete(socket);
-      socket.close();
-      closed += 1;
+      session.authInFlight = false;
+      session.zoneId = null;
+      try {
+        socket.close();
+        session.accountId = null;
+        session.characterId = null;
+        session.pendingAccountId = null;
+        session.pendingCharacterId = null;
+        this.sessions.delete(socket);
+        closed += 1;
+      } catch (err) {
+        firstError ??= err;
+      }
     }
     // Remove from all zones immediately so snapshots stop including them.
     for (const zoneId of this.zones.zoneIds()) {
@@ -312,6 +357,7 @@ export class GameServer {
         this.removeFromZone(zoneId, characterId);
       }
     }
+    if (firstError !== undefined) throw firstError;
     return closed;
   }
 
@@ -363,6 +409,10 @@ export class GameServer {
       authenticated: false,
       msgTimes: [],
       authFailures: 0,
+      closed: false,
+      pendingAccountId: null,
+      pendingCharacterId: null,
+      authInFlight: false,
     });
   }
 
@@ -503,7 +553,10 @@ export class GameServer {
     while (times.length > 0 && now - times[0] >= MSG_WINDOW_MS) times.shift();
     if (times.length >= MSG_WINDOW_LIMIT) {
       this.sendError(session, "RATE_LIMITED", "Too many messages — connection closed");
+      session.closed = true;
       session.socket.close();
+      // Detach immediately so a late TCP close cannot yank a replacement courier.
+      this.onClose(socket);
       return;
     }
     times.push(now);
@@ -536,6 +589,10 @@ export class GameServer {
     const session = this.sessions.get(socket);
     this.sessions.delete(socket);
     if (session === undefined) return;
+    session.closed = true;
+    session.pendingAccountId = null;
+    session.pendingCharacterId = null;
+    session.authInFlight = false;
     this.startGrace(session);
   }
 
@@ -578,6 +635,15 @@ export class GameServer {
       case "unequip_item":
         await this.handleUnequipItem(session, msg);
         return;
+      case "request_cosmetics":
+        this.handleRequestCosmetics(session);
+        return;
+      case "equip_cosmetic":
+        this.handleEquipCosmetic(session, msg);
+        return;
+      case "unequip_cosmetic":
+        this.handleUnequipCosmetic(session, msg);
+        return;
       case "request_inventory":
         this.handleRequestInventory(session);
         return;
@@ -612,8 +678,13 @@ export class GameServer {
     session: Session,
     msg: Record<string, unknown>,
   ): Promise<void> {
+    if (session.closed) return;
     if (session.authenticated) {
       this.sendError(session, "ALREADY_AUTHENTICATED", "This connection is already authenticated", "authenticate");
+      return;
+    }
+    if (session.authInFlight) {
+      this.sendError(session, "AUTH_IN_PROGRESS", "Authentication is already in progress", "authenticate");
       return;
     }
     const token = typeof msg.token === "string" ? msg.token : "";
@@ -625,43 +696,66 @@ export class GameServer {
     if (identity === null) {
       session.authFailures += 1;
       this.sendError(session, "INVALID_TOKEN", "WS token is invalid, expired, or already used");
-      if (session.authFailures >= MAX_AUTH_FAILURES) session.socket.close();
+      if (session.authFailures >= MAX_AUTH_FAILURES) {
+        session.closed = true;
+        session.socket.close();
+      }
       return;
     }
-    const character = await this.deps.loadCharacter(identity.characterId);
-    if (character === null || character.accountId !== identity.accountId) {
-      session.authFailures += 1;
-      this.sendError(session, "INVALID_TOKEN", "Character no longer exists for this account");
-      if (session.authFailures >= MAX_AUTH_FAILURES) session.socket.close();
-      return;
+    session.authInFlight = true;
+    session.pendingAccountId = identity.accountId;
+    session.pendingCharacterId = identity.characterId;
+    try {
+      const character = await this.deps.loadCharacter(identity.characterId);
+      if (session.closed || !this.sessions.has(session.socket)) return;
+      if (character === null || character.accountId !== identity.accountId) {
+        session.authFailures += 1;
+        session.pendingAccountId = null;
+        session.pendingCharacterId = null;
+        this.sendError(session, "INVALID_TOKEN", "Character no longer exists for this account");
+        if (session.authFailures >= MAX_AUTH_FAILURES) {
+          session.closed = true;
+          session.socket.close();
+        }
+        return;
+      }
+      if (session.authenticated) {
+        // A concurrent authenticate won the race while this one awaited the DB.
+        this.sendError(session, "ALREADY_AUTHENTICATED", "This connection is already authenticated", "authenticate");
+        return;
+      }
+      session.authFailures = 0;
+      session.accountId = character.accountId;
+      session.characterId = character.characterId;
+      session.zoneId = character.zoneId;
+      session.authenticated = true;
+      session.pendingAccountId = null;
+      session.pendingCharacterId = null;
+      // One session per character: a half-open socket that never reached the
+      // server's close event (the client reconnected before the heartbeat
+      // noticed) would otherwise stay in the map and yank the live player's
+      // zone state when its late onClose fires.
+      this.expireDuplicateSessions(character.characterId, session);
+      session.socket.send({
+        type: "authenticated",
+        accountId: character.accountId,
+        characterId: character.characterId,
+        zoneId: character.zoneId,
+        hp: character.hp,
+        maxHp: character.maxHp,
+      });
+      logger.info("WS session authenticated", {
+        accountId: character.accountId,
+        characterId: character.characterId,
+      });
+    } finally {
+      session.authInFlight = false;
+      // Keep pending ids when closed so a failed socket.close can still be retried.
+      if (!session.authenticated && !session.closed) {
+        session.pendingAccountId = null;
+        session.pendingCharacterId = null;
+      }
     }
-    if (session.authenticated) {
-      // A concurrent authenticate won the race while this one awaited the DB.
-      this.sendError(session, "ALREADY_AUTHENTICATED", "This connection is already authenticated", "authenticate");
-      return;
-    }
-    session.authFailures = 0;
-    session.accountId = character.accountId;
-    session.characterId = character.characterId;
-    session.zoneId = character.zoneId;
-    session.authenticated = true;
-    // One session per character: a half-open socket that never reached the
-    // server's close event (the client reconnected before the heartbeat
-    // noticed) would otherwise stay in the map and yank the live player's
-    // zone state when its late onClose fires.
-    this.expireDuplicateSessions(character.characterId, session);
-    session.socket.send({
-      type: "authenticated",
-      accountId: character.accountId,
-      characterId: character.characterId,
-      zoneId: character.zoneId,
-      hp: character.hp,
-      maxHp: character.maxHp,
-    });
-    logger.info("WS session authenticated", {
-      accountId: character.accountId,
-      characterId: character.characterId,
-    });
   }
 
   private async handleJoinZone(
@@ -836,6 +930,9 @@ export class GameServer {
         : await this.deps.getQuestState(characterId),
       inventory: this.deps.getQuestInventory?.(characterId) ?? [],
       ...(this.deps.getInventoryState === undefined ? {} : { inventoryState: this.deps.getInventoryState(characterId) }),
+      ...(this.deps.getCosmeticsState === undefined
+        ? {}
+        : { cosmetics: this.deps.getCosmeticsState(characterId) }),
     });
   }
 
@@ -947,6 +1044,65 @@ export class GameServer {
       return;
     }
     this.sendInventoryState(session, this.deps.getInventoryState(characterId));
+  }
+
+  private handleRequestCosmetics(session: Session): void {
+    if (!this.requireAuth(session)) return;
+    const characterId = session.characterId;
+    if (characterId === null || this.deps.getCosmeticsState === undefined) {
+      this.sendError(session, "INTERNAL_ERROR", "Cosmetics service is unavailable", "request_cosmetics");
+      return;
+    }
+    const state = this.deps.getCosmeticsState(characterId);
+    if (state === null) {
+      this.sendError(session, "CHARACTER_NOT_FOUND", "Character not found", "request_cosmetics");
+      return;
+    }
+    this.sendCosmeticsState(session, state.entitlements, state.loadout);
+  }
+
+  private handleEquipCosmetic(session: Session, msg: Record<string, unknown>): void {
+    if (!this.requireAuth(session)) return;
+    const characterId = session.characterId;
+    if (characterId === null || this.deps.equipCosmetic === undefined) {
+      this.sendError(session, "INTERNAL_ERROR", "Cosmetics service is unavailable", "equip_cosmetic");
+      return;
+    }
+    const cosmeticKey = typeof msg.cosmeticKey === "string" ? msg.cosmeticKey : "";
+    const result = this.deps.equipCosmetic(characterId, cosmeticKey);
+    if (!result.ok) {
+      this.sendError(session, result.reason, "Cosmetic equip rejected", "equip_cosmetic");
+      return;
+    }
+    this.sendCosmeticsState(session, result.entitlements, result.loadout);
+  }
+
+  private handleUnequipCosmetic(session: Session, msg: Record<string, unknown>): void {
+    if (!this.requireAuth(session)) return;
+    const characterId = session.characterId;
+    if (characterId === null || this.deps.unequipCosmetic === undefined) {
+      this.sendError(session, "INTERNAL_ERROR", "Cosmetics service is unavailable", "unequip_cosmetic");
+      return;
+    }
+    const slot = typeof msg.slot === "string" ? msg.slot : "";
+    const result = this.deps.unequipCosmetic(characterId, slot);
+    if (!result.ok) {
+      this.sendError(session, result.reason, "Cosmetic unequip rejected", "unequip_cosmetic");
+      return;
+    }
+    this.sendCosmeticsState(session, result.entitlements, result.loadout);
+  }
+
+  private sendCosmeticsState(
+    session: Session,
+    entitlements: EntitlementSnapshot[],
+    loadout: LoadoutSnapshot,
+  ): void {
+    session.socket.send({
+      type: "cosmetics_updated",
+      entitlements,
+      loadout,
+    });
   }
 
   private handleCraftState(session: Session): void {
@@ -1731,7 +1887,11 @@ export class GameServer {
       if (!player.connected) continue;
       if (player.characterId === excludeCharacterId) continue;
       const session = this.findSession(player.characterId);
-      session?.socket.send(payload);
+      try {
+        session?.socket.send(payload);
+      } catch {
+        // A broken peer must not block logout/kick teardown for everyone else.
+      }
     }
   }
 
@@ -1752,12 +1912,23 @@ export class GameServer {
   private expireDuplicateSessions(characterId: number, keep: Session): void {
     for (const [socket, session] of [...this.sessions]) {
       if (session === keep || session.characterId !== characterId) continue;
+      // A prior failed close stays in the map for disconnectCharacter retry.
+      if (session.closed) continue;
       this.startGrace(session);
-      session.characterId = null;
+      session.closed = true;
       session.zoneId = null;
       session.authenticated = false;
-      this.sessions.delete(socket);
-      socket.close();
+      session.authInFlight = false;
+      try {
+        socket.close();
+        session.accountId = null;
+        session.characterId = null;
+        session.pendingAccountId = null;
+        session.pendingCharacterId = null;
+        this.sessions.delete(socket);
+      } catch {
+        // Replacement auth still wins; a later kick can finish a stubborn peer.
+      }
     }
   }
 

@@ -16,11 +16,72 @@ const ACCOUNT_KEY = "paws.auth.account";
 const CHARACTERS_KEY = "paws.auth.characters";
 const GENERATION_KEY = "paws.auth.sessionGeneration";
 const AUTO_TRANSITION_KEY = "paws.auth.autoTransition";
+const REVOKE_TARGET_KEY = "paws.auth.revokeTarget";
+/** Keep enough automatic hops for queued logout, but fail closed once pruned. */
+const AUTO_TRANSITION_LIMIT = 64;
 
 /** Generation is a uniqueness marker, not a secret or an authentication token. */
 function newSessionGeneration(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
   return `${Date.now()}-${Math.random()}-${Math.random()}`;
+}
+
+interface AutoTransitionHop {
+  from: string | null;
+  to: string;
+  /** Automatic clear/promotion vs an explicit login attempt in this tab. */
+  kind?: "auto" | "login";
+}
+
+function readAutoTransitionHistory(storage: Storage): AutoTransitionHop[] {
+  try {
+    const raw = storage.getItem(AUTO_TRANSITION_KEY);
+    if (raw === null) return [];
+    const parsed: unknown = JSON.parse(raw);
+    const asHop = (value: unknown): AutoTransitionHop | null => {
+      if (typeof value !== "object" || value === null) return null;
+      const hop = value as AutoTransitionHop;
+      if (typeof hop.to !== "string") return null;
+      if (hop.from !== null && typeof hop.from !== "string") return null;
+      if (hop.kind !== undefined && hop.kind !== "auto" && hop.kind !== "login") return null;
+      return hop;
+    };
+    if (Array.isArray(parsed)) return parsed.map(asHop).filter((hop): hop is AutoTransitionHop => hop !== null);
+    const single = asHop(parsed);
+    return single === null ? [] : [single];
+  } catch { /* treat as empty */ }
+  return [];
+}
+
+function appendAutoTransition(
+  storage: Storage,
+  from: string | null,
+  to: string,
+  kind: "auto" | "login" = "auto",
+): void {
+  const history = readAutoTransitionHistory(storage);
+  history.push({ from, to, kind });
+  storage.setItem(AUTO_TRANSITION_KEY, JSON.stringify(history.slice(-AUTO_TRANSITION_LIMIT)));
+}
+
+function transitionConnects(
+  storage: Storage,
+  from: string | null,
+  to: string | null,
+  allowed: ReadonlySet<"auto" | "login">,
+): boolean {
+  if (from === to) return true;
+  if (to === null) return false;
+  const history = readAutoTransitionHistory(storage).filter((hop) => allowed.has(hop.kind ?? "auto"));
+  let cursor: string | null = from;
+  const used = new Set<number>();
+  while (cursor !== to) {
+    const idx = history.findIndex((hop, index) => !used.has(index) && hop.from === cursor);
+    if (idx < 0) return false;
+    used.add(idx);
+    cursor = history[idx]?.to ?? null;
+  }
+  return !history.some((hop) => hop.from === to);
 }
 
 /** Persistent auth storage survives page refreshes for the server JWT TTL. */
@@ -182,9 +243,7 @@ export function storeAuthTokenIfCurrent(
   const generation = snapshot.generation ?? newSessionGeneration();
   try {
     const previous = storage.getItem(GENERATION_KEY);
-    if (previous !== generation) {
-      storage.setItem(AUTO_TRANSITION_KEY, JSON.stringify({ from: previous, to: generation }));
-    }
+    if (previous !== generation) appendAutoTransition(storage, previous, generation, "auto");
   } catch { return false; }
   return writeAuthValues(token, account, characters, generation);
 }
@@ -196,9 +255,12 @@ export function markAuthSessionChanged(automatic = false): boolean {
   try {
     const shared = persistentStore();
     if (shared !== null) {
-      if (automatic) {
-        shared.setItem(AUTO_TRANSITION_KEY, JSON.stringify({ from: shared.getItem(GENERATION_KEY), to: generation }));
-      }
+      appendAutoTransition(
+        shared,
+        shared.getItem(GENERATION_KEY),
+        generation,
+        automatic ? "auto" : "login",
+      );
       shared.setItem(GENERATION_KEY, generation);
       sharedMarked = shared.getItem(GENERATION_KEY) === generation;
     }
@@ -209,8 +271,17 @@ export function markAuthSessionChanged(automatic = false): boolean {
 
 /** Clear local state only; caller must hold the lock except on an explicit failure path. */
 function clearLocalAuthStorage(automatic = false): boolean {
+  const persistent = persistentStore();
+  let tokenToRevoke: string | null = null;
+  try {
+    const raw = persistent?.getItem(TOKEN_KEY) ?? null;
+    if (raw !== null && raw.trim() !== "") tokenToRevoke = raw;
+  } catch { /* reported by caller paths that require coordination */ }
   let cleared = markAuthSessionChanged(automatic);
-  for (const storage of [persistentStore(), tabStore()]) {
+  if (automatic && tokenToRevoke !== null && persistent !== null) {
+    try { persistent.setItem(REVOKE_TARGET_KEY, tokenToRevoke); } catch { cleared = false; }
+  }
+  for (const storage of [persistent, tabStore()]) {
     try {
       storage?.removeItem(TOKEN_KEY);
       storage?.removeItem(ACCOUNT_KEY);
@@ -226,37 +297,76 @@ export type LogoutResult = "confirmed" | "unconfirmed" | "local_failed" | "coord
 /** Await server acknowledgement before navigation, but clear locally even on failure. */
 export async function clearAuthStorage(): Promise<LogoutResult> {
   let requestedGeneration: string | null;
-  try { requestedGeneration = persistentStore()?.getItem(GENERATION_KEY) ?? null; }
-  catch { return "coordination_failed"; }
+  let requestedToken: string | null;
+  try {
+    const storage = persistentStore();
+    if (storage === null) return "coordination_failed";
+    requestedGeneration = storage.getItem(GENERATION_KEY);
+    try {
+      requestedToken = storage.getItem(TOKEN_KEY);
+    } catch {
+      return "coordination_failed";
+    }
+    if ((requestedToken === null || requestedToken === undefined) &&
+        (requestedGeneration === null || requestedGeneration === undefined)) {
+      try {
+        requestedToken = tabStore()?.getItem(TOKEN_KEY) ?? null;
+        requestedGeneration = tabStore()?.getItem(GENERATION_KEY) ?? null;
+      } catch {
+        return "coordination_failed";
+      }
+    }
+  } catch {
+    return "coordination_failed";
+  }
   try {
     return await withAuthSessionLock(async () => {
-      // A later login or completed sign-out supersedes this request. Refresh
-      // and completion of an already-started login retain the same generation.
       const storage = persistentStore();
-      const currentGeneration = storage?.getItem(GENERATION_KEY) ?? null;
-      if (currentGeneration !== requestedGeneration) {
-        let automaticTransition = false;
-        try {
-          const raw = storage?.getItem(AUTO_TRANSITION_KEY);
-          const transition = raw ? JSON.parse(raw) as { from?: unknown; to?: unknown } : null;
-          automaticTransition = transition?.from === requestedGeneration && transition.to === currentGeneration;
-        } catch { /* a malformed record cannot authorize a different session */ }
-        if (!automaticTransition) return "superseded";
-      }
-      const current = captureAuthSession();
-      let confirmed = false;
+      if (storage === null) return "coordination_failed";
+      let currentGeneration: string | null;
+      let currentToken: string | null;
       try {
-        const res = await fetch(apiPath("/api/auth/logout"), {
-          method: "POST", credentials: "include", signal: AbortSignal.timeout(15_000),
-          ...(current !== null ? { headers: { Authorization: `Bearer ${current.token}` } } : {}),
-        });
-        // A proxy or fallback page can return HTTP 200 without revoking this
-        // session. Confirm the server's explicit logout acknowledgement too.
-        const payload: unknown = res.ok ? await res.json() : null;
-        confirmed = res.ok && payload !== null && typeof payload === "object" &&
-          (payload as { ok?: unknown }).ok === true;
-      } catch { /* local sign-out still proceeds; caller shows a warning */ }
+        currentGeneration = storage.getItem(GENERATION_KEY);
+        currentToken = storage.getItem(TOKEN_KEY);
+      } catch {
+        return "coordination_failed";
+      }
+      let revokeTarget: string | null = null;
+      try { revokeTarget = storage.getItem(REVOKE_TARGET_KEY); } catch { /* optional */ }
+
+      let bearer: string | null = null;
+      if (currentGeneration === requestedGeneration) {
+        if (requestedToken !== currentToken) return "superseded";
+        bearer = requestedToken ?? revokeTarget;
+      } else if (transitionConnects(storage, requestedGeneration, currentGeneration, new Set(["auto"]))) {
+        // Another active credential under an automatic hop means a different session won.
+        if (currentToken !== null && currentToken !== requestedToken) return "superseded";
+        bearer = requestedToken ?? revokeTarget;
+      } else if (transitionConnects(storage, requestedGeneration, currentGeneration, new Set(["login"]))) {
+        // Explicit login in this tab completed while sign-out waited — revoke that login.
+        bearer = (currentToken !== null && currentToken.trim() !== "") ? currentToken : (requestedToken ?? revokeTarget);
+      } else {
+        return "superseded";
+      }
+
+      const trimmed = bearer?.trim() ?? "";
+      let confirmed = false;
+      if (trimmed !== "") {
+        try {
+          const res = await fetch(apiPath("/api/auth/logout"), {
+            method: "POST", credentials: "include", signal: AbortSignal.timeout(15_000),
+            headers: { Authorization: `Bearer ${trimmed}` },
+          });
+          // A proxy or fallback page can return HTTP 200 without revoking this
+          // session. Confirm the server's explicit logout acknowledgement too.
+          const payload: unknown = res.ok ? await res.json() : null;
+          confirmed = res.ok && payload !== null && typeof payload === "object" &&
+            (payload as { ok?: unknown }).ok === true;
+        } catch { /* local sign-out still proceeds; caller shows a warning */ }
+      }
       const cleared = clearLocalAuthStorage();
+      try { storage.removeItem(REVOKE_TARGET_KEY); } catch { /* best effort */ }
+      try { storage.removeItem(AUTO_TRANSITION_KEY); } catch { /* best effort */ }
       return !cleared ? "local_failed" : confirmed ? "confirmed" : "unconfirmed";
     });
   } catch {

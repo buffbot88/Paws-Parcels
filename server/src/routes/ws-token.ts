@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { requireAccount } from "../middleware/auth.ts";
+import { requireAccountSession } from "../middleware/auth.ts";
 import { errorResponse, jsonResponse } from "../middleware/index.ts";
 import { getCharacterById } from "../models/Character.ts";
 import { setLastPlayedCharacter } from "../models/Account.ts";
@@ -17,8 +17,9 @@ export async function wsTokenHandler(
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  const account = await requireAccount(req, res);
-  if (account === null) return;
+  const authed = await requireAccountSession(req, res);
+  if (authed === null) return;
+  const { account, session } = authed;
 
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   const raw = url.searchParams.get("characterId") ?? "";
@@ -38,7 +39,7 @@ export async function wsTokenHandler(
   // The server, not tab storage, owns the last courier selection. This is
   // what makes refreshes and new devices resume the same character.
   await setLastPlayedCharacter(account.id, characterId);
-  const wsToken = issueWsToken(account.id, characterId);
+  const wsToken = issueWsToken(account.id, characterId, session.sessionId);
   jsonResponse(res, 200, {
     wsToken,
     expiresIn: WS_TOKEN_TTL_SECONDS,

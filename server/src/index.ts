@@ -45,6 +45,11 @@ import {
   visitDeliveryStop,
 } from "./models/Quest.ts";
 import { getInventoryState, moveInventoryItem, equipItem, unequipItem } from "./models/Equipment.ts";
+import {
+  getCosmeticsState,
+  equipCosmetic,
+  unequipCosmetic,
+} from "./models/CosmeticEntitlements.ts";
 import { craftRecipe, getCraftingState, upgradeGear } from "./models/Crafting.ts";
 import {
   activeRunForCharacter,
@@ -236,6 +241,9 @@ async function main(): Promise<void> {
     moveInventoryItem,
     equipItem,
     unequipItem,
+    getCosmeticsState,
+    equipCosmetic,
+    unequipCosmetic,
     monsterBrain,
   });
 

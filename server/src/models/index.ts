@@ -40,3 +40,36 @@ export {
   equipItem,
   unequipItem,
 } from "./Equipment.ts";
+export {
+  type CosmeticSlot,
+  type CosmeticGrantSource,
+  type EntitlementSnapshot,
+  type LoadoutSnapshot,
+  type GrantCosmeticResult,
+  type EquipCosmeticResult,
+  type UnequipCosmeticResult,
+  COSMETIC_SLOTS,
+  isKnownCosmetic,
+  slotForCosmetic,
+  listAccountEntitlements,
+  getCharacterLoadout,
+  grantCosmeticEntitlement,
+  revokeCosmeticEntitlement,
+  equipCosmetic,
+  unequipCosmetic,
+  getCosmeticsState,
+} from "./CosmeticEntitlements.ts";
+export {
+  type CosmeticProduct,
+  type CatalogQuoteResult,
+  listCosmeticProducts,
+  getCosmeticProduct,
+  getProductForCosmeticKey,
+  quoteCosmeticProduct,
+} from "./CosmeticCatalog.ts";
+export {
+  type LifecycleBanResult,
+  type LifecycleDeleteResult,
+  applyHubBanStatus,
+  hardDeleteByAshatUserId,
+} from "./AccountLifecycle.ts";

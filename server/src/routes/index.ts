@@ -16,6 +16,11 @@ import {
   unlockSkillHandler,
 } from "./characters.ts";
 import { wsTokenHandler } from "./ws-token.ts";
+import { cosmeticsCatalogHandler, cosmeticsQuoteHandler } from "./cosmetics.ts";
+import {
+  hubLifecycleBanHandler,
+  hubLifecycleDeleteHandler,
+} from "./hubLifecycle.ts";
 import { createNpcTalkHandler } from "./npc.ts";
 import { createVisualCaptureHandler } from "./visual-capture.ts";
 import {
@@ -160,6 +165,13 @@ export function createRouter(deps?: RouterDeps): Router {
 
   // Phase 2 — WebSocket handshake token (30s, single-use).
   router.get("/api/ws-token", wsTokenHandler);
+
+  // Cosmetic shop catalog (prices/availability are server-authoritative).
+  router.get("/api/cosmetics/catalog", cosmeticsCatalogHandler);
+  router.post("/api/cosmetics/quote", cosmeticsQuoteHandler);
+
+  router.post("/api/hub/lifecycle/ban", hubLifecycleBanHandler);
+  router.post("/api/hub/lifecycle/delete", hubLifecycleDeleteHandler);
 
   // Phase 4 experimental — AI game engine: dynamic NPC dialogue.
   router.post("/api/admin/visual-capture", createVisualCaptureHandler());
