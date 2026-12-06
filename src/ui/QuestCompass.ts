@@ -1,6 +1,6 @@
 import { GAME_HEIGHT, GAME_WIDTH } from "../game/GameConfig.ts";
 import { createIcon } from "./hud/icons.ts";
-import { hudLayer } from "./hud/layer.ts";
+import { worldHudLayer } from "./hud/layer.ts";
 import {
   COMPASS_SIZE_PX,
   clampToCanvas,
@@ -48,7 +48,7 @@ export class QuestCompass {
     this.arrow.appendChild(createIcon("navigation", { size: 20 }));
 
     this.root.appendChild(this.arrow);
-    hudLayer()?.appendChild(this.root);
+    worldHudLayer()?.appendChild(this.root);
   }
 
   /**

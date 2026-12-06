@@ -1,32 +1,14 @@
-/* HUD v4 — the canvas-relative world HUD layer.
+/* HUD v4 — shared styles for persistent world HUD and the viewport-aware host.
  *
- * This is the stylesheet that the world HUD components in src/ui/*.ts have
- * always described in their own doc comments but that never existed: nothing
- * in this project defined .player-card, .minimap, .skill-bar, .quest-tracker,
- * .chat-box, .inventory-button or the .skill-slot family. The only
- * surviving trace was an orphaned reduced-motion block at the end of
- * game-ui.css referencing .minimap__server and .skill-slot__cooldown.
- *
- * The consequences were not cosmetic. With no positioning of their own, the
- * panels were ordinary in-flow children of #game-container: the status card
- * stretched to the full window width, and because the container clips its
- * overflow while the canvas filled its whole height, every component mounted
- * after the canvas was pushed out of sight. The world HUD now lives in
- * #hud-layer (see src/styles/global.css), which is absolutely positioned, and
- * every rule below is absolute within it.
- *
- * Sizing is authored against the 960x540 internal canvas and multiplied by
- * --hud-scale, so the HUD keeps the same footprint relative to the world on
- * every device rather than drifting with device pixels. --hud-scale has a
- * legibility floor: on a small phone the window scales down, and text must not
- * scale with it into illegibility.
- *
- * Layout (per design/UI.png): compact status card top-left, minimap
- * top-right, skill boxes bottom-centre, inventory bottom-right, and a
- * bottom-left column holding the quest tracker above the village chat.
+ * The player-facing panels mount in #hud-viewport-layer so portrait screens can
+ * use space outside the clipped 16:9 canvas. The quest compass remains in
+ * #hud-layer because its coordinates are fractions of the rendered game world.
+ * Desktop layout still follows the world bounds; portrait layout uses a readable
+ * touch scale and places secondary panels below the world.
  */
 
-#hud-layer {
+#hud-layer,
+#hud-viewport-layer {
   --hud-scale: max(var(--game-scale, 1), 0.55);
   --hud-edge: calc(var(--hud-scale) * 12px);
   --hud-gap: calc(var(--hud-scale) * 8px);
@@ -395,10 +377,9 @@
   gap: var(--hud-gap);
 }
 
-/* A column is a layout box, not a surface: it spans more of the world than
-   the panels it holds, so it must not swallow canvas clicks. (`#hud-layer > *`
-   turns pointer events on for every direct child, hence the id.) */
-#hud-layer > .hud-column { pointer-events: none; }
+/* A column is a layout box, not a surface: it spans more than its panels, so
+   it must not swallow clicks intended for the world or neighboring controls. */
+#hud-viewport-layer > .hud-column { pointer-events: none; }
 .hud-column > * { pointer-events: auto; }
 
 .hud-column--bottom-left {
@@ -1005,6 +986,113 @@
    certain scale the right-hand column would collide, so the tracker and the
    chat log step back and leave the world readable. */
 @media (max-width: 560px) {
+  #hud-viewport-layer[data-layout="portrait"] {
+    --hud-scale: max(1, var(--game-scale, 1));
+    --hud-edge: 12px;
+    --hud-gap: 8px;
+    --hud-radius: 14px;
+    --hud-inventory-size: var(--hud-touch-target);
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .player-card__name,
+  #hud-viewport-layer[data-layout="portrait"] .player-card__level {
+    font-size: var(--hud-label-size, 12px);
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .player-card__bar .hud-progress {
+    height: 12px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .player-card__bar-value {
+    font-size: 10px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .minimap {
+    top: calc(var(--hud-world-bottom, 180px) + var(--hud-edge));
+    width: min(128px, calc(50% - 20px));
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .minimap__header {
+    height: var(--hud-touch-target);
+    font-size: var(--hud-label-size, 12px);
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .minimap__footer {
+    height: 28px;
+    font-size: 11px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .hud-column--bottom-left {
+    bottom: var(--hud-edge);
+    width: min(160px, calc(50% - 20px));
+    max-height: calc(100% - var(--hud-world-bottom, 180px) - 20px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .quest-tracker__title {
+    font-size: 14px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .quest-tracker__objective,
+  #hud-viewport-layer[data-layout="portrait"] .quest-tracker__status {
+    display: -webkit-box;
+    font-size: 12px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .chat-box__log {
+    display: flex;
+    height: 72px;
+    font-size: 12px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .chat-box__header {
+    font-size: 12px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .chat-box__input {
+    min-height: var(--hud-touch-target);
+    font-size: var(--hud-body-size);
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .chat-box__send,
+  #hud-viewport-layer[data-layout="portrait"] .chat-box__toggle,
+  #hud-viewport-layer[data-layout="portrait"] .quest-tracker__toggle,
+  #hud-viewport-layer[data-layout="portrait"] .quest-tracker__tab,
+  #hud-viewport-layer[data-layout="portrait"] .inventory-button,
+  #hud-viewport-layer[data-layout="portrait"] .skill-slot {
+    min-width: var(--hud-touch-target);
+    min-height: var(--hud-touch-target);
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .inventory-button {
+    bottom: calc(100% - var(--hud-world-bottom, 180px) + var(--hud-edge));
+    width: var(--hud-touch-target);
+    height: var(--hud-touch-target);
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .skill-bar {
+    bottom: calc(100% - var(--hud-world-bottom, 180px) + var(--hud-edge));
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .skill-slot {
+    width: var(--hud-touch-target);
+    height: var(--hud-touch-target);
+    border-radius: 10px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .skill-slot__icon {
+    font-size: 18px;
+  }
+
+  #hud-viewport-layer[data-layout="portrait"] .skill-slot__key {
+    font-size: 10px;
+  }
+
+}
+
+/* Keep the compact game-relative layout for narrow landscape windows. */
+@media (max-width: 560px) and (orientation: landscape) {
   .chat-box__log { display: none; }
   .quest-tracker__objective { display: none; }
 }

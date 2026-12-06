@@ -139,7 +139,7 @@
 }
 .hud-icon-btn:hover { color: var(--brown-900); background: rgba(201, 154, 50, 0.16); }
 .hud-icon-btn:active { transform: scale(0.97); }
-.hud-icon-btn:focus-visible { outline: 2px solid var(--gold-500); outline-offset: 1px; }
+.hud-icon-btn:focus-visible { outline: var(--hud-focus-ring); outline-offset: 1px; }
 
 .hud-icon-btn--dark {
   color: rgba(247, 235, 203, 0.75);

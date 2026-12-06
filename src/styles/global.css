@@ -334,8 +334,7 @@ body {
 
 /* The Phaser canvas is the floor of the game window: it fills the box exactly
    and takes no part in its flow, so no DOM panel can displace or clip it.
-   Scoped to the direct child so the minimap's nested canvases keep their own
-   layout inside #hud-layer. */
+   Scoped to the direct child so HUD-owned canvases do not match this rule. */
 #game-container > canvas {
   display: block;
   position: absolute;
@@ -355,6 +354,17 @@ body {
 }
 
 #hud-layer > * { pointer-events: auto; }
+
+/* Persistent HUD is outside the clipped game box so portrait screens can use
+   the space around the 16:9 world without changing the world itself. */
+#hud-viewport-layer {
+  position: fixed;
+  z-index: 100;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#hud-viewport-layer > * { pointer-events: auto; }
 
 /* The world opens in 3D: the sprite camera is hidden from the first frame, so
    this covers the window (above the HUD) until the WebGL world attaches. It
@@ -458,3 +468,23 @@ body {
 }
 
 #hud-overlays > * { pointer-events: auto; }
+
+@media (max-width: 560px) {
+  .top-navbar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 0.55rem;
+    padding: 0.35rem 0.55rem;
+  }
+
+  .top-navbar::after { display: none; }
+  .top-navbar__brand-copy small { display: none; }
+  .top-navbar__brand-copy strong { font-size: 0.98rem; }
+  .top-navbar__world { gap: 0.3rem; font-size: 0.72rem; }
+  .top-navbar__account { gap: 0.4rem; }
+  .top-navbar__identity { gap: 0.35rem; }
+  .top-navbar__account-label { max-width: 5.5rem; }
+  .top-navbar__avatar { width: 1.75rem; height: 1.75rem; }
+  .top-navbar__sound { width: var(--hud-touch-target); height: var(--hud-touch-target); }
+  .top-navbar button { min-height: var(--hud-touch-target); padding: 0.4rem 0.6rem; }
+}

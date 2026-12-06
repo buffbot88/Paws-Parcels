@@ -1541,10 +1541,8 @@ export class OverworldScene extends Phaser.Scene {
     const now = Date.now();
     if (now - this.lastSceneSnapshotAt < SCENE_SNAPSHOT_MIN_INTERVAL_MS) return null;
     this.lastSceneSnapshotAt = now;
-    // Direct child: #hud-layer now precedes the Phaser canvas inside
-    // #game-container, so a plain descendant selector would pick up the
-    // minimap's canvas and send the model a 75x75 map thumbnail instead of
-    // the world the courier is looking at.
+    // The minimap now lives in the viewport HUD host outside #game-container.
+    // Keep this a direct-child query so only the game canvas is captured.
     const canvas = document.querySelector("#game-container > canvas");
     if (!(canvas instanceof HTMLCanvasElement) || canvas.width === 0) return null;
     try {

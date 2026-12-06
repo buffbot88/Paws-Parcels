@@ -364,10 +364,9 @@
 
     <!-- HUD v4: the top bar is built by src/ui/TopBar.ts at boot. -->
     <div id="game-container">
-      <!-- DOM-over-Canvas UI mounts here (dialogue, login, menus) — Phase 3+.
-           #hud-layer holds the canvas-relative world HUD (status card, minimap,
-           skill bar, quest tracker, chat, inventory). It is absolutely
-           positioned so a HUD panel can never displace or clip the canvas. -->
+      <!-- Canvas-relative indicators (such as the quest compass) stay in this
+           layer. Persistent panels mount in a viewport-aware sibling created
+           by the HUD runtime, so they cannot displace or clip the 16:9 canvas. -->
       <div id="hud-layer"></div>
       <div id="ui-overlay"></div>
 

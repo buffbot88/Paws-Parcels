@@ -1533,7 +1533,7 @@ summary.quest-log__heading { cursor: pointer; }
 /* ============================================================== */
 /* Toast stack (HUD layer) and chat unread badge                   */
 /* ============================================================== */
-#hud-layer > .toast-stack {
+#hud-viewport-layer > .toast-stack {
   position: absolute;
   top: calc(var(--hud-edge, 12px) * 2.5 + var(--hud-scale, 1) * 72px);
   left: 50%;

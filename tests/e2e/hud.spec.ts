@@ -78,6 +78,15 @@ test.describe("HUD lifecycle", () => {
 
     const container = await page.locator(SEL.gameContainer).boundingBox();
     expect(container).not.toBeNull();
+    const viewportLayer = page.locator("#hud-viewport-layer");
+    await expect(viewportLayer).toHaveAttribute("data-layout", "game");
+    const viewportLayerBox = await viewportLayer.boundingBox();
+    expect(viewportLayerBox).not.toBeNull();
+    expect(Math.abs(viewportLayerBox!.x - container!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(viewportLayerBox!.y - container!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(viewportLayerBox!.width - container!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(viewportLayerBox!.height - container!.height)).toBeLessThanOrEqual(1);
+    expect(await viewportLayer.evaluate((node) => getComputedStyle(node).position)).toBe("fixed");
 
     // The canvas fills the game window exactly. This is the assertion the
     // suite was missing: before the HUD layer existed, the status card was a
@@ -362,6 +371,57 @@ test.describe("HUD lifecycle", () => {
     expect(probe.authCharacterId).not.toBeNull();
     expect(probe.networkStatus).toBe("joined");
 
+    collector.expectClean();
+  });
+
+  test("portrait HUD uses viewport space without resizing the world", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const collector = await bootToOverworld(page);
+    const viewportLayer = page.locator("#hud-viewport-layer");
+    await expect(viewportLayer).toHaveAttribute("data-layout", "portrait");
+
+    const navbar = await page.locator(SEL.topBar).boundingBox();
+    const layer = await viewportLayer.boundingBox();
+    const world = await page.locator(SEL.gameContainer).boundingBox();
+    expect(navbar).not.toBeNull();
+    expect(layer).not.toBeNull();
+    expect(world).not.toBeNull();
+    expect(Math.abs(layer!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(layer!.y - (navbar!.y + navbar!.height))).toBeLessThanOrEqual(1);
+    expect(Math.abs(layer!.width - 320)).toBeLessThanOrEqual(1);
+    expect(Math.abs(layer!.y + layer!.height - 568)).toBeLessThanOrEqual(1);
+    expect(Math.abs(world!.width - 320)).toBeLessThanOrEqual(1);
+    expect(Math.abs(world!.height - world!.width * 9 / 16)).toBeLessThanOrEqual(1);
+
+    const minimap = await page.locator(SEL.minimap).boundingBox();
+    const column = await page.locator("#hud-column-bottom-left").boundingBox();
+    expect(minimap).not.toBeNull();
+    expect(column).not.toBeNull();
+    expect(minimap!.y).toBeGreaterThanOrEqual(world!.y + world!.height);
+    const sideBySide = column!.x + column!.width <= minimap!.x + 1 ||
+      minimap!.x + minimap!.width <= column!.x + 1;
+    expect(sideBySide, "the lower panels use separate columns").toBe(true);
+
+    const touchTargets = [
+      page.locator(SEL.inventoryButton),
+      page.locator(`${SEL.skillBar} ${SEL.skillSlot}`).first(),
+      page.locator(".minimap__header"),
+      page.locator(".quest-tracker__toggle"),
+      page.locator(".chat-box__toggle"),
+    ];
+    for (const target of touchTargets) {
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width, "portrait control width").toBeGreaterThanOrEqual(44);
+      expect(box!.height, "portrait control height").toBeGreaterThanOrEqual(44);
+    }
+
+    // World-space guidance stays in the canvas-relative mount after the split.
+    await expect(page.locator("#quest-compass")).toHaveCount(1);
+    expect(await page.locator("#quest-compass").evaluate((node) => node.parentElement?.id))
+      .toBe("hud-layer");
+
+    await screenshot(page, "hud-portrait.png");
     collector.expectClean();
   });
 });

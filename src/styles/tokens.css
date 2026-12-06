@@ -88,5 +88,9 @@
 
   /* Layout */
   --hud-gap: 20px;
+  --hud-touch-target: 44px;
+  --hud-label-size: 12px;
+  --hud-body-size: 14px;
+  --hud-focus-ring: 2px solid var(--gold-500);
   --topbar-height: 72px;
 }
