@@ -22,6 +22,10 @@ body {
   min-width: 320px;
 }
 
+body.game-view {
+  background: linear-gradient(180deg, var(--forest-900), var(--forest-950));
+}
+
 .top-navbar {
   width: 100%;
   min-height: 3.75rem;

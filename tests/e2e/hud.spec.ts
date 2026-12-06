@@ -40,7 +40,7 @@ const HUD_COVERAGE_BUDGET = 0.4;
 
 test.describe("HUD lifecycle", () => {
   test("no pre-auth player HUD", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     // Pre-auth: no player status card, no skill bar, no minimap HUD.
     await expect(page.locator(SEL.playerStatusCard)).toHaveCount(0);
     await expect(page.locator(SEL.skillBar)).toHaveCount(0);
@@ -141,7 +141,7 @@ test.describe("HUD lifecycle", () => {
     // world-brain scene snapshot when the layer landed.
     await expect(page.locator(SEL.spriteCanvas)).toHaveCount(1);
     await expect(page.locator(SEL.world3dCanvas)).toHaveCount(1);
-    await expect(page.locator(`${SEL.hudLayer} canvas`)).toHaveCount(2);
+    await expect(page.locator("#hud-viewport-layer canvas")).toHaveCount(2);
 
     // The HUD layer is the canvas-relative parent, and it is not in the
     // container's flow (that was the whole defect).
@@ -422,6 +422,30 @@ test.describe("HUD lifecycle", () => {
       .toBe("hud-layer");
 
     await screenshot(page, "hud-portrait.png");
+
+    // A second phone size still uses the viewport host and keeps 16:9 framing.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(viewportLayer).toHaveAttribute("data-layout", "portrait");
+    const phoneWorld = await page.locator(SEL.gameContainer).boundingBox();
+    expect(phoneWorld).not.toBeNull();
+    expect(Math.abs(phoneWorld!.width - 390)).toBeLessThanOrEqual(1);
+    expect(Math.abs(phoneWorld!.height - phoneWorld!.width * 9 / 16)).toBeLessThanOrEqual(1);
+
+    // Tablet and landscape return to a HUD frame that tracks only the game box.
+    for (const size of [{ width: 768, height: 1024 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(size);
+      await expect(viewportLayer).toHaveAttribute("data-layout", "game");
+      const gameBox = await page.locator(SEL.gameContainer).boundingBox();
+      const hudBox = await viewportLayer.boundingBox();
+      expect(gameBox).not.toBeNull();
+      expect(hudBox).not.toBeNull();
+      expect(Math.abs(gameBox!.height - gameBox!.width * 9 / 16)).toBeLessThanOrEqual(1);
+      expect(Math.abs(hudBox!.x - gameBox!.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(hudBox!.y - gameBox!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(hudBox!.width - gameBox!.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(hudBox!.height - gameBox!.height)).toBeLessThanOrEqual(1);
+    }
+
     collector.expectClean();
   });
 });

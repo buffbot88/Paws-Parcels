@@ -982,9 +982,8 @@
 /* Narrow game windows                                                 */
 /* ------------------------------------------------------------------ */
 
-/* The world window can get genuinely small (a phone in portrait). Below a
-   certain scale the right-hand column would collide, so the tracker and the
-   chat log step back and leave the world readable. */
+/* Narrow landscape windows keep the compact world-relative layout; portrait
+   screens use the viewport-specific arrangement below. */
 @media (max-width: 560px) {
   #hud-viewport-layer[data-layout="portrait"] {
     --hud-scale: max(1, var(--game-scale, 1));

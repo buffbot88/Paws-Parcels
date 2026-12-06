@@ -30,7 +30,7 @@ export function worldHudLayer(): HTMLElement | null {
  * village chat for any height either of them ends up with.
  *
  * The column itself is a layout box rather than a surface: it spans more of
- * the world than the panels it holds, so it must not take pointer events.
+ * the viewport than the panels it holds, so it must not take pointer events.
  */
 export function hudColumn(name: "bottom-left"): HTMLElement | null {
   const layer = hudLayer();
